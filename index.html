@@ -412,38 +412,56 @@ async function carregaZxing() {
   await new Promise((ok, falha) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js'; s.onload = ok; s.onerror = falha; document.head.appendChild(s); });
   return window.ZXing;
 }
-async function lerQuadro(fonte) {
-  if (detector) { const r = await detector.detect(fonte); return r[0]?.rawValue || ''; }
+async function lerZxing(fonte, faixa) {
   if (!zx) {
     const Z = await carregaZxing();
-    const hints = new Map(); hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.CODE_128, Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.CODE_39, Z.BarcodeFormat.ITF, Z.BarcodeFormat.UPC_A]);
+    const B = Z.BarcodeFormat;
+    const hints = new Map(); hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [B.CODE_128, B.CODE_39, B.CODE_93, B.CODABAR, B.ITF, B.EAN_13, B.EAN_8, B.UPC_A, B.UPC_E, B.QR_CODE]);
     hints.set(Z.DecodeHintType.TRY_HARDER, true);
     zx = new Z.MultiFormatReader(); zx.setHints(hints); zx._Z = Z;
   }
   const Z = zx._Z, cv = document.createElement('canvas');
   const w = fonte.videoWidth || fonte.naturalWidth || fonte.width, h = fonte.videoHeight || fonte.naturalHeight || fonte.height;
-  const esc2 = Math.min(1, 1280 / Math.max(w, h)); cv.width = w * esc2; cv.height = h * esc2;
-  cv.getContext('2d').drawImage(fonte, 0, 0, cv.width, cv.height);
+  // faixa: só o meio da imagem (onde fica a mira), em boa resolução; senão a imagem inteira
+  const sy = faixa ? h * 0.3 : 0, sh = faixa ? h * 0.4 : h;
+  const k = Math.min(faixa ? 2 : 1, 1600 / w); cv.width = w * k; cv.height = sh * k;
+  cv.getContext('2d').drawImage(fonte, 0, sy, w, sh, 0, 0, cv.width, cv.height);
   try { const lum = new Z.HTMLCanvasElementLuminanceSource(cv); return zx.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(lum))).getText(); } catch (e) { return ''; }
+}
+let quadro = 0;
+async function lerQuadro(fonte) {
+  quadro++;
+  if (detector) { try { const r = await detector.detect(fonte); if (r[0]?.rawValue) return r[0].rawValue; } catch (e) {} }
+  // reforço com o ZXing: alterna entre a faixa da mira e a imagem inteira
+  if (fonte.videoWidth) return lerZxing(fonte, quadro % 2 === 0);
+  return (await lerZxing(fonte, true)) || lerZxing(fonte, false);   // foto: tenta a faixa e depois a imagem inteira
 }
 async function preparaDetector() {
   if (detector !== null || !('BarcodeDetector' in window)) return;
-  try { const f = await BarcodeDetector.getSupportedFormats(); detector = new BarcodeDetector({ formats: ['code_128', 'ean_13', 'ean_8', 'code_39', 'itf', 'upc_a', 'qr_code'].filter(x => f.includes(x)) }); } catch (e) { detector = null; }
+  try { const f = await BarcodeDetector.getSupportedFormats(); detector = new BarcodeDetector({ formats: ['code_128', 'code_39', 'code_93', 'codabar', 'itf', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code'].filter(x => f.includes(x)) }); } catch (e) { detector = null; }
 }
 $('btCam').addEventListener('click', async () => {
   if (semVideo) { $('iFoto').click(); preparaDetector(); return; }   // este navegador não deixa vídeo: tira foto
   await preparaDetector();
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
   } catch (e) { semVideo = true; $('btCam').textContent = 'Foto'; $('iFoto').click(); return; }
+  try { const tr = stream.getVideoTracks()[0]; const cap = tr.getCapabilities ? tr.getCapabilities() : {};
+    if (cap.focusMode && cap.focusMode.includes('continuous')) await tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
   const v = $('vid'); v.srcObject = stream; await v.play().catch(() => {});
-  $('cam').classList.add('on'); $('camInfo').textContent = 'Aponte para o código de barras da etiqueta'; rodando = true;
+  $('cam').classList.add('on'); $('camInfo').textContent = 'Aponte o código de barras para dentro do quadro, a uns 15 cm'; rodando = true;
   let ultimoLido = '', quando = 0;
   const passo = async () => {
     if (!rodando) return;
     if (v.readyState >= 2) {
       const t = await lerQuadro(v).catch(() => '');
-      if (t && (t !== ultimoLido || Date.now() - quando > 1500)) { ultimoLido = t; quando = Date.now(); bipar(t); if (!atual || $('alerta').classList.contains('on')) { if ($('alerta').classList.contains('erro')) fecharCam(); } }
+      // o mesmo código só conta de novo depois que sair da câmera por 1,5 s (tirar uma peça e mostrar a próxima)
+      const mesmo = t && t === ultimoLido && Date.now() - quando < 1500;
+      if (t) quando = Date.now();
+      if (t && !mesmo) {
+        ultimoLido = t; $('camInfo').textContent = 'Lido: ' + t; bipar(t);
+        if ($('alerta').classList.contains('on')) fecharCam();
+      }
     }
     setTimeout(passo, detector ? 120 : 250);
   };
