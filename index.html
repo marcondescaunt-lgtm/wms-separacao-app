@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#00463c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Separação Caunt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--verde:#00463c;--lima:#e6f5c8;--coral:#ff6f59;--ok:#1f9d55;--bg:#ffffff;--ink:#0f1f1c;--sub:#5b6b67;--linha:#dfe7e4;--card:#f4f8f6}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Inter Tight",Inter,system-ui,sans-serif}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:0 18px;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+input{font:inherit;font-size:18px;width:100%;min-height:52px;border:2px solid var(--linha);border-radius:14px;padding:0 14px;background:#fff;color:var(--ink)}
+label{display:block;font-weight:600;margin:14px 0 6px}
+header{background:var(--verde);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header h1{font-size:22px;margin:0;flex:1;line-height:1.1}
+header small{display:block;font:500 13px Inter,sans-serif;color:var(--lima);opacity:.9}
+.hb{background:rgba(255,255,255,.14);color:#fff;min-height:44px;padding:0 14px}
+main{padding:16px;max-width:720px;margin:0 auto;padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+.tela{display:none}.tela.on{display:block}
+.prim{background:var(--verde);color:#fff;width:100%;min-height:58px;font-size:18px}
+.sec{background:var(--card);color:var(--ink);border:2px solid var(--linha)}
+.perigo{background:#fff;color:#b3261e;border:2px solid #f3c2bb}
+.msg{padding:12px 14px;border-radius:12px;margin:12px 0;font-weight:500}
+.msg.erro{background:#fde8e4;color:#8c1d12}
+.msg.info{background:var(--lima);color:var(--verde)}
+.vazio{text-align:center;color:var(--sub);padding:40px 10px}
+.card{display:block;width:100%;text-align:left;background:var(--card);border:2px solid var(--linha);border-radius:16px;padding:14px;margin:0 0 12px;min-height:auto;font-weight:400;color:var(--ink)}
+.card .l1{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card .num{font-size:22px;font-weight:800}
+.card .pc{font-weight:700;color:var(--verde);white-space:nowrap}
+.card .l2{color:var(--sub);font-size:15px;margin-top:2px}
+.tag{display:inline-block;font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;margin:6px 6px 0 0;background:#fff;border:1px solid var(--linha)}
+.tag.res{background:#fff4d6;border-color:#f0d48a}
+.tag.loja{background:#eef2ff;border-color:#c7d0f5;color:#2a3a8c}
+.tag.aviso{background:#fff0e0;border-color:#f5c48a;color:#8a4b00}
+.tag.falta{background:#fde8e4;border-color:#f3c2bb;color:#8c1d12}
+.topo{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+.topo .cont{flex:1;color:var(--sub);font-size:15px}
+.ped h2{font-size:30px;margin:0;line-height:1.05}
+.ped .cli{color:var(--sub);margin:4px 0 10px}
+.prog{height:10px;background:var(--linha);border-radius:99px;overflow:hidden;margin:10px 0 16px}
+.prog i{display:block;height:100%;background:var(--ok);width:0;transition:width .2s}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:14px;border:2px solid var(--linha);border-radius:16px;margin-bottom:10px;background:#fff}
+.item .d{font-weight:600;line-height:1.25}
+.item .c{grid-column:1;color:var(--sub);font-size:13px;font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.item .q{grid-row:1/3;grid-column:2;font:800 26px "Inter Tight",sans-serif;text-align:right}
+.item.feito{border-color:var(--ok);background:#eaf7ef}
+.item.feito .q{color:var(--ok)}
+.item.ult{animation:pisca .5s}
+@keyframes pisca{0%{background:var(--lima)}100%{background:inherit}}
+.barra{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--linha);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:6}
+.barra .in{max-width:720px;margin:0 auto;display:grid;gap:8px}
+.barra .linha{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+.scan{font-size:18px;font-family:ui-monospace,Menlo,monospace}
+#alerta{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;color:#fff}
+#alerta.on{display:flex}
+#alerta.erro{background:#b3261e}
+#alerta.ok{background:var(--ok)}
+#alerta h3{font-size:38px;margin:0 0 10px;line-height:1.05}
+#alerta p{font-size:18px;max-width:30em;margin:0 0 8px}
+#alerta button{margin-top:22px;background:#fff;color:#b3261e;min-width:220px;min-height:60px;font-size:20px}
+#alerta.ok button{color:var(--ok)}
+#cam{position:fixed;inset:0;background:#000;z-index:15;display:none}
+#cam.on{display:block}
+#cam video{width:100%;height:100%;object-fit:cover}
+#cam .mira{position:absolute;left:8%;right:8%;top:38%;height:24%;border:3px solid var(--lima);border-radius:16px;box-shadow:0 0 0 2000px rgba(0,0,0,.35)}
+#cam .info{position:absolute;top:calc(16px + env(safe-area-inset-top));left:16px;right:16px;color:#fff;text-align:center;font-weight:600}
+#cam button{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#fff;color:var(--ink);min-width:200px}
+dialog{border:0;border-radius:18px;padding:20px;max-width:440px;width:calc(100% - 32px)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h3{margin:0 0 8px;font-size:22px}
+dialog .bts{display:grid;gap:8px;margin-top:16px}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--linha);font-weight:500;margin:0}
+.chk input{width:24px;min-height:24px;height:24px;flex:none}
+.rod{color:var(--sub);font-size:13px;text-align:center;margin-top:24px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titulo">Separação<small id="subt">Varejo e Shopify · Caunt</small></h1>
+  <button class="hb" id="btSair" hidden>Sair</button>
+</header>
+
+<main>
+  <!-- Entrar -->
+  <section class="tela on" id="tEntrar">
+    <h2 style="font-size:30px;margin:8px 0 4px">Entrar</h2>
+    <p style="color:var(--sub);margin:0 0 8px">Use o nome e o PIN que o Marcondes cadastrou para você.</p>
+    <form id="fEntrar">
+      <label for="iNome">Seu nome</label>
+      <input id="iNome" autocomplete="username" autocapitalize="words" required>
+      <label for="iPin">PIN</label>
+      <input id="iPin" type="password" inputmode="numeric" autocomplete="current-password" required>
+      <div id="mEntrar"></div>
+      <button class="prim" style="margin-top:18px" id="btEntrar">Entrar</button>
+    </form>
+  </section>
+
+  <!-- Lista -->
+  <section class="tela" id="tLista">
+    <div class="topo">
+      <div class="cont" id="contLista">Carregando…</div>
+      <button class="sec" id="btAtualizar">Atualizar</button>
+    </div>
+    <div id="mLista"></div>
+    <div id="lista"></div>
+    <p class="rod">Pedidos do Varejo e da Shopify na situação <b>Separar</b> do Bling. A lista atualiza sozinha a cada minuto.</p>
+  </section>
+
+  <!-- Separação -->
+  <section class="tela ped" id="tSep">
+    <h2 class="num" id="sNum"></h2>
+    <div class="cli" id="sCli"></div>
+    <div class="prog"><i id="sProg"></i></div>
+    <div id="mSep"></div>
+    <div id="itens"></div>
+    <button class="perigo" id="btFalta" style="width:100%;margin-top:6px">Falta peça</button>
+    <button class="sec" id="btVoltar" style="width:100%;margin-top:8px">Voltar para a lista</button>
+  </section>
+</main>
+
+<div class="barra" id="barra" hidden>
+  <div class="in">
+    <form class="linha" id="fScan">
+      <input id="iScan" class="scan" inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Bipe a peça">
+      <button type="button" class="sec" id="btTeclado" aria-label="Digitar o código">123</button>
+      <button type="button" class="prim" id="btCam" style="width:auto">Câmera</button>
+    </form>
+    <button class="prim" id="btConcluir" hidden>Concluir: mandar para Separado</button>
+  </div>
+</div>
+
+<div id="cam">
+  <video id="vid" playsinline muted></video>
+  <div class="mira"></div>
+  <div class="info" id="camInfo">Aponte para o código de barras da etiqueta</div>
+  <button id="btFecharCam">Fechar câmera</button>
+</div>
+<input type="file" id="iFoto" accept="image/*" capture="environment" hidden>
+
+<div id="alerta" role="alertdialog" aria-live="assertive">
+  <h3 id="aTit"></h3>
+  <p id="aTxt"></p>
+  <p id="aTxt2" style="opacity:.9;font-size:16px"></p>
+  <button id="aOk">Entendi</button>
+</div>
+
+<dialog id="dlg">
+  <h3 id="dTit"></h3>
+  <div id="dCorpo"></div>
+  <div class="bts" id="dBts"></div>
+</dialog>
+
+<script>
+{
+// A API fica sempre no n8n. A página pode vir do próprio n8n ou do GitHub Pages (onde a câmera ao vivo funciona).
+const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-separacao-api';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = c => String(c || '').trim().replace(/\s+/g, '').replace(/^0+/, '').toUpperCase();
+const guarda = {
+  get(k, d) { try { const v = localStorage.getItem('wms_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('wms_' + k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem('wms_' + k); } catch (e) {} }
+};
+
+let sessao = guarda.get('sessao', null);   // {nome, pin}
+let pedidos = [];
+let atual = null;                           // pedido em separação
+let bip = {};                               // codigo normalizado -> qtd
+let erros = 0, inicio = 0, ultimo = '';
+let timerLista = null, ocupado = false;
+
+// ---------- som e vibração ----------
+let actx = null;
+function som(tipo) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.connect(g); g.connect(actx.destination);
+    const t = actx.currentTime;
+    if (tipo === 'ok') { o.frequency.value = 1320; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .12); o.start(t); o.stop(t + .13); }
+    else if (tipo === 'fim') { o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1320, t + .12); o.frequency.setValueAtTime(1760, t + .24); g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .45); o.start(t); o.stop(t + .46); }
+    else { o.type = 'square'; o.frequency.value = 220; g.gain.setValueAtTime(.3, t); g.gain.setValueAtTime(.3, t + .5); g.gain.exponentialRampToValueAtTime(.001, t + .7); o.start(t); o.stop(t + .71); }
+  } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate(tipo === 'erro' ? [300, 100, 300] : 40); } catch (e) {}
+}
+
+// ---------- API ----------
+async function api(acao, dados = {}) {
+  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, ...dados }) });
+  let j = null;
+  try { j = await r.json(); } catch (e) {}
+  if (!j) throw new Error('O servidor não respondeu direito (HTTP ' + r.status + ').');
+  return j;
+}
+function msg(el, texto, tipo = 'erro') { $(el).innerHTML = texto ? `<div class="msg ${tipo}">${esc(texto)}</div>` : ''; }
+
+// ---------- telas ----------
+function tela(id) {
+  for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id);
+  $('btSair').hidden = id === 'tEntrar';
+  $('barra').hidden = id !== 'tSep';
+  clearInterval(timerLista);
+  if (id === 'tLista') timerLista = setInterval(() => !ocupado && carregarLista(true), 60000);
+  if (id === 'tSep') focaScan();
+}
+function cabec(t, s) { $('titulo').innerHTML = esc(t) + `<small>${esc(s)}</small>`; }
+
+// ---------- entrar ----------
+$('fEntrar').addEventListener('submit', async e => {
+  e.preventDefault();
+  sessao = { nome: $('iNome').value.trim(), pin: $('iPin').value.trim() };
+  $('btEntrar').disabled = true; msg('mEntrar', '');
+  try {
+    const j = await api('entrar');
+    if (!j.ok) { msg('mEntrar', j.erro || 'Não deu para entrar.'); sessao = null; return; }
+    sessao.nome = j.nome; guarda.set('sessao', sessao); $('iPin').value = '';
+    abrirLista();
+  } catch (err) { msg('mEntrar', err.message); sessao = null; }
+  finally { $('btEntrar').disabled = false; }
+});
+$('btSair').addEventListener('click', () => {
+  if (atual && !confirmaSaida()) return;
+  guarda.del('sessao'); sessao = null; atual = null; cabec('Separação', 'Varejo e Shopify · Caunt'); tela('tEntrar');
+});
+function confirmaSaida() { return Object.keys(bip).length === 0; }
+
+// ---------- lista ----------
+function abrirLista() { cabec('Separar', sessao.nome + ' · Varejo e Shopify'); tela('tLista'); carregarLista(); }
+$('btAtualizar').addEventListener('click', () => carregarLista());
+async function carregarLista(silencioso) {
+  ocupado = true;
+  if (!silencioso) { $('contLista').textContent = 'Buscando no Bling…'; $('btAtualizar').disabled = true; }
+  try {
+    const j = await api('listar');
+    if (!j.ok) { if (/PIN/.test(j.erro || '')) { guarda.del('sessao'); tela('tEntrar'); msg('mEntrar', j.erro); return; } msg('mLista', j.erro); return; }
+    msg('mLista', '');
+    pedidos = j.pedidos || [];
+    desenharLista();
+  } catch (err) { msg('mLista', 'Sem conexão com o servidor. ' + err.message); }
+  finally { ocupado = false; $('btAtualizar').disabled = false; }
+}
+function desenharLista() {
+  const pecas = pedidos.reduce((s, p) => s + p.itens.reduce((a, i) => a + i.quantidade, 0), 0);
+  $('contLista').textContent = pedidos.length ? `${pedidos.length} pedido${pedidos.length > 1 ? 's' : ''} · ${pecas} peça${pecas > 1 ? 's' : ''}` : 'Nada para separar';
+  if (!pedidos.length) { $('lista').innerHTML = '<div class="vazio"><b>Nenhum pedido em Separar.</b><br>Quando entrar pedido novo, ele aparece aqui.</div>'; return; }
+  $('lista').innerHTML = pedidos.map(p => {
+    const q = p.itens.reduce((a, i) => a + i.quantidade, 0);
+    const res = p.reserva && p.reserva !== sessao.nome ? `<span class="tag res">Com ${esc(p.reserva)}</span>` : p.reserva ? '<span class="tag res">Com você</span>' : '';
+    const fal = p.falta ? `<span class="tag falta">Falta: ${esc(p.falta.nome)}</span>` : '';
+    const andamento = guarda.get('bip_' + p.id, null) ? '<span class="tag">Em andamento</span>' : '';
+    return `<button class="card" data-id="${esc(p.id)}">
+      <div class="l1"><span class="num">#${esc(p.numero)}</span><span class="pc">${q} peça${q > 1 ? 's' : ''}</span></div>
+      <div class="l2">${esc(p.cliente)}${p.servico ? ' · ' + esc(p.servico) : ''} · ${esc(dataBr(p.data))}</div>
+      ${p.loja ? `<span class="tag loja">${esc(p.loja)}</span>` : ''}${p.aviso ? `<span class="tag aviso">Aguardando: ${esc(p.aviso)}</span>` : ''}${res}${fal}${andamento}</button>`;
+  }).join('');
+}
+$('lista').addEventListener('click', e => { const b = e.target.closest('.card'); if (b) pegar(b.dataset.id); });
+function dataBr(d) { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}` : d; }
+
+async function pegar(id) {
+  const p = pedidos.find(x => String(x.id) === String(id)); if (!p) return;
+  if (p.reserva && p.reserva !== sessao.nome) {
+    const ok = await pergunta('Pedido com outra pessoa', `O pedido #${p.numero} está com ${p.reserva}. Só pegue se tiver certeza de que ele parou.`, ['Pegar mesmo assim', 'Cancelar']);
+    if (ok !== 0) return;
+  }
+  try {
+    const j = await api('pegar', { pedidoId: p.id, forcar: !!p.reserva });
+    if (!j.ok) { msg('mLista', j.erro); return; }
+  } catch (err) { msg('mLista', err.message); return; }
+  atual = p;
+  const salvo = guarda.get('bip_' + p.id, null);
+  bip = salvo?.bip || {}; erros = salvo?.erros || 0; inicio = salvo?.inicio || Date.now(); ultimo = '';
+  abrirSep();
+}
+
+// ---------- separação ----------
+function abrirSep() {
+  cabec('Pedido #' + atual.numero, sessao.nome);
+  $('sNum').textContent = '#' + atual.numero + (atual.loja ? '  ·  ' + atual.loja : '') + (atual.numeroLoja ? ' ' + atual.numeroLoja : '');
+  $('sCli').textContent = [atual.cliente, atual.servico, atual.obs].filter(Boolean).join(' · ');
+  msg('mSep', atual.aviso ? 'Atenção: ' + atual.aviso + '. Só separe se a peça já estiver na prateleira.' : '', 'info'); tela('tSep'); desenharItens();
+}
+function precisa() { const m = {}; for (const i of atual.itens) m[norm(i.codigo)] = (m[norm(i.codigo)] || 0) + i.quantidade; return m; }
+function desenharItens() {
+  const pr = precisa();
+  let tot = 0, feito = 0;
+  const vistos = new Set();
+  const linhas = [];
+  for (const i of atual.itens) {
+    const c = norm(i.codigo); if (vistos.has(c)) continue; vistos.add(c);
+    const q = pr[c], b = Math.min(bip[c] || 0, q); tot += q; feito += b;
+    linhas.push({ i, c, q, b });
+  }
+  linhas.sort((a, b) => (a.b >= a.q) - (b.b >= b.q));
+  $('itens').innerHTML = linhas.map(({ i, c, q, b }) => `<div class="item${b >= q ? ' feito' : ''}${c === ultimo ? ' ult' : ''}">
+      <div class="d">${esc(i.descricao)}</div><div class="c">${esc(i.codigo)}</div><div class="q">${b}/${q}</div></div>`).join('');
+  $('sProg').style.width = (tot ? feito / tot * 100 : 0) + '%';
+  const pronto = tot > 0 && feito === tot;
+  $('btConcluir').hidden = !pronto;
+  $('fScan').hidden = pronto;
+  guarda.set('bip_' + atual.id, { bip, erros, inicio });
+  return pronto;
+}
+function focaScan() { setTimeout(() => { if (!$('alerta').classList.contains('on') && !$('dlg').open && $('tSep').classList.contains('on')) $('iScan').focus({ preventScroll: true }); }, 60); }
+
+function bipar(codigoLido) {
+  if (!atual) return;
+  const c = norm(codigoLido); if (!c) return;
+  const pr = precisa();
+  if (!(c in pr)) {
+    erros++; som('erro');
+    const esperado = atual.itens.filter(i => (bip[norm(i.codigo)] || 0) < i.quantidade).map(i => i.descricao).join(' · ');
+    alerta('erro', 'PEÇA ERRADA', `O código ${codigoLido} não é deste pedido. Devolva a peça.`, esperado ? 'Falta pegar: ' + esperado : '');
+    guarda.set('bip_' + atual.id, { bip, erros, inicio });
+    return;
+  }
+  if ((bip[c] || 0) >= pr[c]) {
+    erros++; som('erro');
+    const it = atual.itens.find(i => norm(i.codigo) === c);
+    alerta('erro', 'PEÇA A MAIS', `Você já pegou ${pr[c]} de ${it.descricao}. Devolva esta.`, '');
+    guarda.set('bip_' + atual.id, { bip, erros, inicio });
+    return;
+  }
+  bip[c] = (bip[c] || 0) + 1; ultimo = c;
+  const pronto = desenharItens();
+  if (pronto) { som('fim'); fecharCam(); alerta('ok', 'Tudo certo!', 'Todas as peças conferem.', 'Toque em Concluir para mandar o pedido para Separado.'); }
+  else som('ok');
+}
+$('fScan').addEventListener('submit', e => { e.preventDefault(); const v = $('iScan').value; $('iScan').value = ''; bipar(v); focaScan(); });
+$('iScan').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); const v = $('iScan').value; $('iScan').value = ''; bipar(v); } });
+$('btTeclado').addEventListener('click', () => { const i = $('iScan'); i.inputMode = i.inputMode === 'none' ? 'text' : 'none'; i.blur(); setTimeout(() => i.focus(), 30); });
+document.addEventListener('click', e => { if ($('tSep').classList.contains('on') && !e.target.closest('input,button,dialog,#alerta,#cam')) focaScan(); });
+
+function alerta(tipo, tit, txt, txt2) {
+  $('alerta').className = 'on ' + tipo; $('aTit').textContent = tit; $('aTxt').textContent = txt; $('aTxt2').textContent = txt2 || '';
+  $('aOk').textContent = tipo === 'ok' ? 'OK' : 'Entendi';
+  $('iScan').blur(); setTimeout(() => $('aOk').focus(), 50);
+}
+$('aOk').addEventListener('click', () => { $('alerta').className = ''; focaScan(); });
+
+$('btConcluir').addEventListener('click', async () => {
+  const bt = $('btConcluir'); bt.disabled = true; bt.textContent = 'Enviando ao Bling…'; msg('mSep', '');
+  try {
+    const j = await api('concluir', { pedidoId: atual.id, numero: atual.numero, bipados: bip, erros, segundos: Math.round((Date.now() - inicio) / 1000) });
+    if (!j.ok) { som('erro'); msg('mSep', j.erro || 'Não deu para concluir.'); return; }
+    guarda.del('bip_' + atual.id);
+    som('fim'); alerta('ok', 'Separado!', `Pedido #${atual.numero} foi para Separado no Bling.`, 'Leve as peças para o balcão.');
+    atual = null; bip = {}; abrirLista();
+  } catch (err) { msg('mSep', 'Sem conexão. Tente de novo. ' + err.message); }
+  finally { bt.disabled = false; bt.textContent = 'Concluir: mandar para Separado'; }
+});
+
+$('btVoltar').addEventListener('click', async () => {
+  if (Object.keys(bip).length) {
+    const r = await pergunta('Voltar para a lista?', 'As peças já bipadas ficam guardadas neste celular. O pedido fica livre para outra pessoa.', ['Voltar', 'Continuar separando']);
+    if (r !== 0) return;
+  }
+  try { await api('liberar', { pedidoId: atual.id }); } catch (e) {}
+  atual = null; bip = {}; abrirLista();
+});
+
+$('btFalta').addEventListener('click', async () => {
+  const pr = precisa();
+  const falt = []; const vistos = new Set();
+  for (const i of atual.itens) { const c = norm(i.codigo); if (vistos.has(c)) continue; vistos.add(c); const f = pr[c] - (bip[c] || 0); if (f > 0) falt.push({ i, c, f }); }
+  if (!falt.length) { msg('mSep', 'Não falta nada: todas as peças foram bipadas.', 'info'); return; }
+  $('dTit').textContent = 'Qual peça faltou?';
+  $('dCorpo').innerHTML = falt.map((x, n) => `<label class="chk"><input type="checkbox" id="fal${n}" checked> <span>${esc(x.i.descricao)} <b>(${x.f})</b></span></label>`).join('') +
+    '<p style="color:var(--sub);font-size:14px">O pedido continua em Separar e fica marcado com falta. Guarde as peças já pegas separadas.</p>';
+  const r = await pergunta(null, null, ['Registrar falta', 'Cancelar'], true);
+  if (r !== 0) return;
+  const itens = falt.filter((x, n) => $('fal' + n).checked).map(x => `${x.i.codigo} ${x.i.descricao} (${x.f})`);
+  if (!itens.length) return;
+  try {
+    const j = await api('falta', { pedidoId: atual.id, numero: atual.numero, itens, bipados: bip, erros, segundos: Math.round((Date.now() - inicio) / 1000) });
+    if (!j.ok) { msg('mSep', j.erro); return; }
+    alerta('ok', 'Falta registrada', `Pedido #${atual.numero} ficou marcado com falta.`, 'O Marcondes vai decidir: trocar, cancelar o item ou esperar.');
+    atual = null; bip = {}; abrirLista();
+  } catch (err) { msg('mSep', err.message); }
+});
+
+// diálogo simples (sem alert/confirm)
+function pergunta(tit, txt, botoes, manterCorpo) {
+  return new Promise(res => {
+    const d = $('dlg');
+    if (tit !== null) $('dTit').textContent = tit;
+    if (!manterCorpo) $('dCorpo').innerHTML = txt ? `<p>${esc(txt)}</p>` : '';
+    $('dBts').innerHTML = botoes.map((b, n) => `<button class="${n === 0 ? 'prim' : 'sec'}" data-n="${n}">${esc(b)}</button>`).join('');
+    $('dBts').onclick = e => { const b = e.target.closest('button'); if (!b) return; d.close(); res(Number(b.dataset.n)); focaScan(); };
+    d.oncancel = () => res(-1);
+    d.showModal();
+  });
+}
+
+// ---------- câmera ----------
+let stream = null, detector = null, zx = null, rodando = false, semVideo = false;
+async function carregaZxing() {
+  if (window.ZXing) return window.ZXing;
+  await new Promise((ok, falha) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js'; s.onload = ok; s.onerror = falha; document.head.appendChild(s); });
+  return window.ZXing;
+}
+async function lerQuadro(fonte) {
+  if (detector) { const r = await detector.detect(fonte); return r[0]?.rawValue || ''; }
+  if (!zx) {
+    const Z = await carregaZxing();
+    const hints = new Map(); hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.CODE_128, Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.CODE_39, Z.BarcodeFormat.ITF, Z.BarcodeFormat.UPC_A]);
+    hints.set(Z.DecodeHintType.TRY_HARDER, true);
+    zx = new Z.MultiFormatReader(); zx.setHints(hints); zx._Z = Z;
+  }
+  const Z = zx._Z, cv = document.createElement('canvas');
+  const w = fonte.videoWidth || fonte.naturalWidth || fonte.width, h = fonte.videoHeight || fonte.naturalHeight || fonte.height;
+  const esc2 = Math.min(1, 1280 / Math.max(w, h)); cv.width = w * esc2; cv.height = h * esc2;
+  cv.getContext('2d').drawImage(fonte, 0, 0, cv.width, cv.height);
+  try { const lum = new Z.HTMLCanvasElementLuminanceSource(cv); return zx.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(lum))).getText(); } catch (e) { return ''; }
+}
+async function preparaDetector() {
+  if (detector !== null || !('BarcodeDetector' in window)) return;
+  try { const f = await BarcodeDetector.getSupportedFormats(); detector = new BarcodeDetector({ formats: ['code_128', 'ean_13', 'ean_8', 'code_39', 'itf', 'upc_a', 'qr_code'].filter(x => f.includes(x)) }); } catch (e) { detector = null; }
+}
+$('btCam').addEventListener('click', async () => {
+  if (semVideo) { $('iFoto').click(); preparaDetector(); return; }   // este navegador não deixa vídeo: tira foto
+  await preparaDetector();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  } catch (e) { semVideo = true; $('btCam').textContent = 'Foto'; $('iFoto').click(); return; }
+  const v = $('vid'); v.srcObject = stream; await v.play().catch(() => {});
+  $('cam').classList.add('on'); $('camInfo').textContent = 'Aponte para o código de barras da etiqueta'; rodando = true;
+  let ultimoLido = '', quando = 0;
+  const passo = async () => {
+    if (!rodando) return;
+    if (v.readyState >= 2) {
+      const t = await lerQuadro(v).catch(() => '');
+      if (t && (t !== ultimoLido || Date.now() - quando > 1500)) { ultimoLido = t; quando = Date.now(); bipar(t); if (!atual || $('alerta').classList.contains('on')) { if ($('alerta').classList.contains('erro')) fecharCam(); } }
+    }
+    setTimeout(passo, detector ? 120 : 250);
+  };
+  passo();
+});
+function fecharCam() { rodando = false; if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } $('cam').classList.remove('on'); focaScan(); }
+$('btFecharCam').addEventListener('click', fecharCam);
+$('iFoto').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const img = new Image(); img.src = URL.createObjectURL(f); await img.decode().catch(() => {});
+  let t = '';
+  try { t = detector ? (await detector.detect(img))[0]?.rawValue || '' : await lerQuadro(img); } catch (er) {}
+  URL.revokeObjectURL(img.src);
+  if (t) bipar(t); else { som('erro'); msg('mSep', 'Não consegui ler o código na foto. Tente de novo mais perto, ou digite o código.'); }
+});
+
+// ---------- início ----------
+if (sessao) { $('iNome').value = sessao.nome; abrirLista(); } else { const n = guarda.get('ultimoNome', ''); if (n) $('iNome').value = n; }
+$('iNome').addEventListener('change', () => guarda.set('ultimoNome', $('iNome').value.trim()));
+}
+</script>
+</body>
+</html>
