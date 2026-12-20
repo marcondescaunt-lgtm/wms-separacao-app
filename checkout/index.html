@@ -79,6 +79,13 @@ button.st{border:0}
 .item.feito .q{color:var(--ok)}
 .item.ult{animation:flash .5s}
 @keyframes flash{0%{background:var(--lima)}}
+.etq{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:12px;align-items:start;margin-top:10px;border:2px solid var(--linha);border-radius:14px;padding:12px}
+.etq img{width:190px;border:1px solid var(--linha);border-radius:6px;background:#fff}
+.passo{display:flex;gap:10px;align-items:center;font-weight:600;padding:6px 0}
+.passo i{width:14px;height:14px;border-radius:50%;background:var(--linha);flex:none}
+.passo.rodando i{background:#f0b429;animation:pisca 1s infinite}.passo.ok i{background:var(--ok)}.passo.erro i{background:var(--erro)}
+.passo span small{display:block;font-weight:400;color:var(--sub)}
+.bts2{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .acoes{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
 #alerta{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;color:#fff}
 #alerta.on{display:flex}
@@ -166,6 +173,22 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
         <button class="prim grande" id="btFinalizar" disabled>Finalizar: conferido e embalado</button>
         <button class="perigo" id="btCancelar">Cancelar</button>
       </div>
+      <div id="vEtq" hidden>
+        <div class="etq">
+          <div>
+            <div class="passo" id="psNf"><i></i><span>Nota fiscal</span></div>
+            <div class="passo" id="psEtq"><i></i><span>Etiqueta</span></div>
+            <div class="passo" id="psImp"><i></i><span>Impressão</span></div>
+            <div id="mEtq"></div>
+            <div class="bts2">
+              <button class="sec" id="btImprimir" disabled>Imprimir de novo</button>
+              <button class="sec" id="btTentar" hidden>Tentar de novo</button>
+            </div>
+          </div>
+          <img id="imgEtq" alt="Prévia da etiqueta" hidden>
+        </div>
+        <button class="prim grande" id="btProximo" style="margin-top:10px">Etiqueta colada: próximo pedido</button>
+      </div>
       <p class="dica" id="dicaFim">Bipe cada peça. Quando tudo estiver bipado e a caixa fechada, aperte Finalizar (ou Enter com o campo vazio).</p>
     </div>
   </div>
@@ -182,6 +205,7 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
   <label for="cCam">Webcam</label>
   <select id="cCam"></select>
   <label class="chk"><input type="checkbox" id="cMic"> Gravar o som também (microfone da webcam)</label>
+  <label class="chk"><input type="checkbox" id="cNfe"> Ao finalizar, gerar a NF-e e imprimir a etiqueta única</label>
   <label>Pasta onde os vídeos ficam salvos</label>
   <div style="display:flex;gap:8px;align-items:center">
     <div id="cPasta" style="flex:1;color:var(--sub)">Nenhuma pasta escolhida</div>
@@ -202,6 +226,7 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
   </div>
 </dialog>
 
+<script src="etiqueta.js"></script>
 <script>
 'use strict';
 const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-checkout-api';
@@ -213,7 +238,8 @@ const loja = { get(k, d) { try { const v = localStorage.getItem('ck_' + k); retu
 
 let sessao = loja.get('sessao', null);
 let pedidos = [], atual = null, bip = {}, erros = 0, inicio = 0, eventos = [], ocupado = false, timerLista = null;
-let cfg = Object.assign({ nome: 'Balcão 1', cam: '', mic: true }, loja.get('cfg', {}));
+let cfg = Object.assign({ nome: 'Balcão 1', cam: '', mic: true, nfe: true }, loja.get('cfg', {}));
+let fase = 'bipando'; // bipando | etiqueta
 
 // ---------- som ----------
 let actx = null;
@@ -415,7 +441,7 @@ $('fEntrar').onsubmit = async e => {
 };
 $('btSair').onclick = async () => {
   if (atual && !(await confirma('Sair com pedido aberto?', 'A gravação deste pedido para e o vídeo é salvo como cancelado.', 'Sair'))) return;
-  if (atual) await cancelar(true);
+  if (atual) { if (fase === 'etiqueta') await proximo(); else await cancelar(true); }
   loja.del('sessao'); sessao = null; pararCamera(); clearInterval(timerLista); mostrar(false);
 };
 
@@ -514,6 +540,12 @@ $('fScan').onsubmit = async e => {
     if (!p) { som('erro'); return alerta('Pedido não encontrado', `O pedido ${v} não está em Separado nem em Separar (Varejo e Shopify). Confira o número.`); }
     return abrir(p.id);
   }
+  if (fase === 'etiqueta') {
+    if (!v) return;
+    const prox = acharPedido(v);
+    if (prox && prox.id !== atual.id) { await proximo(); return abrir(prox.id); }
+    return alerta('Etiqueta deste pedido', 'Cole a etiqueta e aperte "próximo pedido", ou bipe o número do próximo pedido.');
+  }
   if (!v) { if (!$('btFinalizar').disabled) finalizar(); return; }
   const c = norm(v), precisa = faltando();
   const hora = new Date().toLocaleTimeString('pt-BR');
@@ -533,24 +565,140 @@ $('fScan').onsubmit = async e => {
 
 // ---------- finalizar e cancelar ----------
 async function finalizar() {
-  if (ocupado || !atual) return;
+  if (ocupado || !atual || fase !== 'bipando') return;
   ocupado = true; $('btFinalizar').disabled = true; msg('mScan', 'Mudando para Conferido no Bling…', 'info');
   const p = atual, segundos = Math.round((Date.now() - inicio) / 1000);
-  const nome = nomeVideo();
+  p.video = nomeVideo();
   try {
     const r = await api('concluir', { pedidoId: p.id, numero: String(p.numero), loja: p.loja, bipados: bip, erros, segundos,
-      video: stream ? nome : '', detalhe: eventos.join('; ') });
+      video: stream ? p.video : '', detalhe: eventos.join('; ') });
     if (!r.ok) { msg('mScan', ''); som('erro'); ocupado = false; desenharItens(); await alerta('Não deu para finalizar', r.erro); return; }
-    ultimoEvento = { t: Date.now(), ok: true, txt: 'CONFERIDO' };
-    await new Promise(r => setTimeout(r, 1200)); // deixa o "CONFERIDO" aparecer no fim do vídeo
-    const blob = await pararGravacao();
-    const s = await salvarVideo(blob, nome);
-    anotarSalvo(p, s);
+    ultimoEvento = { t: Date.now(), ok: true, txt: 'CONFERIDO' }; eventos.push(new Date().toLocaleTimeString('pt-BR') + ' CONFERIDO');
     msg('mScan', `Pedido ${p.numero} conferido.`, 'ok'); som('fim');
-    fechar();
-  } catch (e) { msg('mScan', 'Sem conexão com o servidor: ' + e.message + '. Tente Finalizar de novo.'); desenharItens(); }
-  finally { ocupado = false; foco(); }
+    if (!cfg.nfe) { ocupado = false; return proximo(); }
+    // a câmera continua gravando até a etiqueta estar colada
+    fase = 'etiqueta'; $('btFinalizar').hidden = true; $('btCancelar').hidden = true; $('dicaFim').hidden = true;
+    $('vEtq').hidden = false; $('iScan').placeholder = 'Bipe o próximo pedido quando a etiqueta estiver colada';
+    ocupado = false;
+    notaEEtiqueta(p);
+  } catch (e) { msg('mScan', 'Sem conexão com o servidor: ' + e.message + '. Tente Finalizar de novo.'); desenharItens(); ocupado = false; }
+  finally { foco(); }
 }
+
+// ---------- nota fiscal, etiqueta e impressão ----------
+const espera = ms => new Promise(r => setTimeout(r, ms));
+function passo(id, estado, texto, sub) { const el = $(id); el.className = 'passo ' + (estado || ''); el.querySelector('span').innerHTML = esc(texto) + (sub ? `<small>${esc(sub)}</small>` : ''); }
+let zplAtual = '', pngAtual = '', trabalho = 0;
+async function notaEEtiqueta(p) {
+  const meu = ++trabalho;
+  const vivo = () => meu === trabalho && atual === p;
+  $('btTentar').hidden = true; $('btImprimir').disabled = true; $('imgEtq').hidden = true; msg('mEtq', '');
+  passo('psNf', 'rodando', 'Nota fiscal', 'gerando e enviando para a SEFAZ…'); passo('psEtq', '', 'Etiqueta'); passo('psImp', '', 'Impressão');
+  let nf = null;
+  try {
+    const fim = Date.now() + 120e3;
+    while (vivo()) {
+      const r = await api('nfe', { pedidoId: p.id });
+      if (!r.ok) throw new Error(r.erro || 'A NF-e não saiu.');
+      nf = r;
+      if (r.autorizada) break;
+      passo('psNf', 'rodando', 'Nota fiscal ' + (r.nfeNumero || ''), 'esperando a SEFAZ autorizar…');
+      if (Date.now() > fim) throw new Error(`A SEFAZ ainda não autorizou a NF-e ${r.nfeNumero || ''}. Tente de novo em 1 minuto.`);
+      await espera(4000);
+    }
+    if (!vivo()) return;
+    passo('psNf', 'ok', 'Nota fiscal ' + nf.nfeNumero, 'autorizada');
+    ultimoEvento = { t: Date.now(), ok: true, txt: 'NF ' + nf.nfeNumero }; eventos.push(new Date().toLocaleTimeString('pt-BR') + ' NF ' + nf.nfeNumero);
+    passo('psEtq', 'rodando', 'Etiqueta', 'esperando a etiqueta da transportadora…');
+    let et = null; const fim2 = Date.now() + 150e3;
+    while (vivo()) {
+      const r = await api('etiqueta', { pedidoId: p.id, nfeId: nf.nfeId });
+      if (!r.ok) throw new Error(r.erro || 'A etiqueta não saiu.');
+      if (r.pronta) { et = r; break; }
+      passo('psEtq', 'rodando', 'Etiqueta', r.aviso || 'esperando a etiqueta da transportadora…');
+      if (Date.now() > fim2) throw new Error((r.aviso || 'A etiqueta ainda não saiu.') + ' Confira a logística do pedido no Bling e tente de novo.');
+      await espera(5000);
+    }
+    if (!vivo()) return;
+    if (!et.zpl) { passo('psEtq', 'erro', 'Etiqueta', et.aviso || 'não veio em ZPL'); if (et.link) msg('mEtq', 'Abra o link da etiqueta no Bling para imprimir.', 'erro'); throw new Error(et.aviso || 'Etiqueta sem ZPL.'); }
+    zplAtual = await EtiquetaUnica.montarEtiquetaUnica(et.zpl, et.danfe);
+    passo('psEtq', 'ok', 'Etiqueta', 'DANFE simplificado + etiqueta num adesivo só');
+    previa(zplAtual);
+    await imprimir();
+  } catch (e) {
+    if (!vivo()) return;
+    som('erro');
+    for (const id of ['psNf', 'psEtq', 'psImp']) if ($(id).classList.contains('rodando')) passo(id, 'erro', $(id).querySelector('span').firstChild.textContent, 'parou');
+    msg('mEtq', e.message);
+    $('btTentar').hidden = false;
+  }
+}
+// prévia na tela (desenha o ZPL; o arquivo do desenho fica guardado no navegador)
+let zplRender = null;
+async function previa(zpl) {
+  try {
+    if (!zplRender) { zplRender = await import('./vendor/zpl/zpl-renderer.esm.js'); await zplRender.init({ wasmUrl: new URL('vendor/zpl/zebrash.wasm', location.href).href }); }
+    pngAtual = 'data:image/png;base64,' + await zplRender.zplToBase64Async(zpl.split('\n')[0], 100, 150, 8);
+    $('imgEtq').src = pngAtual; $('imgEtq').hidden = false;
+  } catch (e) { console.warn('prévia', e); pngAtual = ''; }
+}
+// impressão: direto na Zebra pelo Zebra Browser Print (sem janela); se não estiver instalado, pela janela de impressão do Chrome
+async function zebraBP() {
+  for (const base of ['http://127.0.0.1:9100', 'https://127.0.0.1:9101']) {
+    try {
+      const c = new AbortController(); setTimeout(() => c.abort(), 1500);
+      const r = await fetch(base + '/default?type=printer', { signal: c.signal });
+      if (!r.ok) continue;
+      const dev = await r.json();
+      if (dev && dev.uid) return { base, dev };
+    } catch (e) {}
+  }
+  return null;
+}
+async function imprimir() {
+  if (!zplAtual) return;
+  passo('psImp', 'rodando', 'Impressão', 'mandando para a Zebra…'); $('btImprimir').disabled = true;
+  try {
+    const bp = await zebraBP();
+    if (bp) {
+      const r = await fetch(bp.base + '/write', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ device: bp.dev, data: zplAtual }) });
+      if (!r.ok) throw new Error('A Zebra recusou (HTTP ' + r.status + ').');
+      passo('psImp', 'ok', 'Impressão', 'enviada para ' + (bp.dev.name || 'a Zebra'));
+    } else {
+      if (!pngAtual) await previa(zplAtual);
+      if (!pngAtual) throw new Error('Não consegui desenhar a etiqueta para imprimir.');
+      await imprimirImagem(pngAtual);
+      passo('psImp', 'ok', 'Impressão', 'janela de impressão aberta (escolha a ZDesigner)');
+    }
+    ultimoEvento = { t: Date.now(), ok: true, txt: 'ETIQUETA IMPRESSA' }; eventos.push(new Date().toLocaleTimeString('pt-BR') + ' ETIQUETA');
+    som('ok');
+  } catch (e) { passo('psImp', 'erro', 'Impressão', e.message); }
+  finally { $('btImprimir').disabled = false; foco(); }
+}
+function imprimirImagem(src) {
+  return new Promise(res => {
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    document.body.appendChild(f);
+    const d = f.contentDocument;
+    d.open(); d.write('<!DOCTYPE html><html><head><style>@page{size:100mm 150mm;margin:0}html,body{margin:0}img{width:100mm;height:150mm;display:block;image-rendering:pixelated}</style></head><body><img></body></html>'); d.close();
+    const img = d.querySelector('img');
+    img.onload = () => { setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => { f.remove(); res(); }, 1000); }, 50); };
+    img.src = src;
+  });
+}
+async function proximo() {
+  if (!atual) return;
+  const p = atual;
+  trabalho++; // para a espera da nota/etiqueta deste pedido
+  const blob = await pararGravacao();
+  const s = await salvarVideo(blob, p.video || nomeVideo());
+  anotarSalvo(p, s);
+  fechar();
+}
+$('btImprimir').onclick = imprimir;
+$('btTentar').onclick = () => atual && notaEEtiqueta(atual);
+$('btProximo').onclick = () => proximo();
 async function cancelar(semPerguntar) {
   if (!atual) return;
   if (!semPerguntar && !(await confirma('Cancelar este checkout?', 'O pedido continua onde está no Bling. O vídeo até aqui é salvo com "cancelado" no nome.', 'Cancelar checkout'))) return foco();
@@ -564,7 +712,8 @@ async function cancelar(semPerguntar) {
   fechar();
 }
 function fechar() {
-  atual = null; bip = {}; ultimoEvento = null;
+  atual = null; bip = {}; ultimoEvento = null; fase = 'bipando'; zplAtual = ''; pngAtual = '';
+  $('vEtq').hidden = true; $('btFinalizar').hidden = false; $('btCancelar').hidden = false; $('dicaFim').hidden = false; $('imgEtq').hidden = true;
   $('vPed').hidden = true; $('vLista').hidden = false; $('iScan').placeholder = 'Bipe ou digite o nº do pedido';
   carregarLista(); foco();
 }
@@ -579,7 +728,7 @@ $('btCancelar').onclick = () => cancelar(false);
 
 // ---------- configurar ----------
 async function abrirConfig() {
-  $('cNome').value = cfg.nome || ''; $('cMic').checked = !!cfg.mic;
+  $('cNome').value = cfg.nome || ''; $('cMic').checked = !!cfg.mic; $('cNfe').checked = cfg.nfe !== false;
   try {
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
     $('cCam').innerHTML = '<option value="">Padrão do computador</option>' + devs.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Câmera ' + (i + 1))}</option>`).join('');
@@ -592,7 +741,7 @@ $('btConfig').onclick = abrirConfig;
 $('btPasta').onclick = escolherPasta;
 $('btConfigOk').onclick = async () => {
   const mudouCam = cfg.cam !== $('cCam').value || cfg.mic !== $('cMic').checked;
-  cfg = { nome: $('cNome').value.trim() || 'Balcão 1', cam: $('cCam').value, mic: $('cMic').checked };
+  cfg = { nome: $('cNome').value.trim() || 'Balcão 1', cam: $('cCam').value, mic: $('cMic').checked, nfe: $('cNfe').checked };
   loja.set('cfg', cfg); $('dConfig').close(); mostrar(true);
   if (mudouCam && !atual) await ligarCamera();
   foco();

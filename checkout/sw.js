@@ -1,6 +1,6 @@
 // Service worker do Checkout: guarda a tela para abrir rápido; sempre tenta a versão nova primeiro.
-const CACHE = 'checkout-v1';
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'manifest.webmanifest', 'icone-192.png']))); });
+const CACHE = 'checkout-v2';
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'manifest.webmanifest', 'icone-192.png', 'etiqueta.js']))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
