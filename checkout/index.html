@@ -211,8 +211,10 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
     <div id="cPasta" style="flex:1;color:var(--sub)">Nenhuma pasta escolhida</div>
     <button class="sec" id="btPasta" type="button">Escolher pasta</button>
   </div>
+  <p class="dica" id="cTeste" style="font-weight:600"></p>
   <p class="dica">Cada dia ganha uma subpasta (ex.: 2026-12-20). O vídeo leva o número do pedido, a data, a hora e o nome de quem embalou.</p>
   <div class="bts">
+    <button class="sec" id="btTesteImp" type="button">Imprimir etiqueta de teste</button>
     <button class="prim" id="btConfigOk">Salvar</button>
   </div>
 </dialog>
@@ -450,18 +452,24 @@ async function abrirCaixa() {
   await ligarCamera();
   await atualizarPasta();
   await carregarLista();
-  clearInterval(timerLista); timerLista = setInterval(() => { if (!atual) carregarLista(); }, 60e3);
+  clearInterval(timerLista); timerLista = setInterval(() => { if (!atual && !document.hidden) carregarLista(); }, 30e3);
   foco();
 }
 
 // ---------- lista de pedidos ----------
+// Atualiza sozinha a cada 30 s (só com nenhum pedido aberto e a janela à vista) e quando a janela volta a aparecer.
+let carregandoLista = false;
+document.addEventListener('visibilitychange', () => { if (!document.hidden && sessao && !atual) carregarLista(); });
 async function carregarLista() {
+  if (carregandoLista) return;
+  carregandoLista = true;
   try {
     const r = await api('listar');
     if (!r.ok) { if (/PIN/.test(r.erro || '')) { loja.del('sessao'); location.reload(); } throw new Error(r.erro); }
     pedidos = r.pedidos || [];
     const sep = pedidos.filter(p => p.separado).length;
-    $('contLista').textContent = pedidos.length ? `${sep} separados prontos para embalar · ${pedidos.length - sep} ainda em Separar` : 'Nenhum pedido esperando.';
+    const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    $('contLista').textContent = (pedidos.length ? `${sep} separados prontos para embalar · ${pedidos.length - sep} ainda em Separar` : 'Nenhum pedido esperando.') + ` · atualizado ${hora}`;
     $('lista').innerHTML = pedidos.length ? pedidos.map(p => `
       <button class="card" data-id="${p.id}">
         <div class="l1"><span class="num">${esc(p.numero)}</span>
@@ -469,6 +477,7 @@ async function carregarLista() {
         <div class="l2">${esc(p.cliente)} · ${esc(String(p.data || '').split('-').reverse().join('/'))}</div>
       </button>`).join('') : '<div class="vazio">Nada para embalar agora.</div>';
   } catch (e) { $('contLista').textContent = 'Não consegui carregar: ' + e.message; }
+  finally { carregandoLista = false; }
 }
 $('lista').onclick = e => { const b = e.target.closest('.card'); if (b) abrir(Number(b.dataset.id)); };
 $('btAtualizar').onclick = () => carregarLista().then(foco);
@@ -659,6 +668,14 @@ async function imprimir() {
   if (!zplAtual) return;
   passo('psImp', 'rodando', 'Impressão', 'mandando para a Zebra…'); $('btImprimir').disabled = true;
   try {
+    // programa do Windows (Checkout Caunt): manda o ZPL direto para a fila da Zebra, sem janela
+    if (window.caixaDesktop && window.caixaDesktop.imprimirZpl) {
+      const r = await window.caixaDesktop.imprimirZpl(zplAtual).catch(err => { throw new Error(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); });
+      passo('psImp', 'ok', 'Impressão', 'enviada para ' + (r.impressora || 'a Zebra'));
+      ultimoEvento = { t: Date.now(), ok: true, txt: 'ETIQUETA IMPRESSA' }; eventos.push(new Date().toLocaleTimeString('pt-BR') + ' ETIQUETA');
+      som('ok');
+      return;
+    }
     const bp = await zebraBP();
     if (bp) {
       const r = await fetch(bp.base + '/write', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ device: bp.dev, data: zplAtual }) });
@@ -738,6 +755,30 @@ async function abrirConfig() {
   $('dConfig').showModal();
 }
 $('btConfig').onclick = abrirConfig;
+// etiqueta de teste: confere a impressão direta sem bipar e sem emitir nota
+$('btTesteImp').onclick = async () => {
+  const agora = new Date().toLocaleString('pt-BR');
+  const zpl = `^XA^CI28^PW800^LL1200^FO40,40^GB720,1120,6^FS^CF0,70^FO80,120^FDTESTE DE IMPRESSAO^FS^CF0,45^FO80,230^FDCheckout Caunt - ${cfg.nome || ''}^FS^FO80,300^FD${agora}^FS^FO80,420^BCN,160,Y,N,N^FD123456789^FS^CF0,40^FO80,700^FDSe saiu sem abrir janela,^FS^FO80,760^FDa impressao direta funciona.^FS^XZ`;
+  const bt = $('btTesteImp'); bt.disabled = true; $('cTeste').textContent = 'Mandando para a impressora…';
+  try {
+    if (window.caixaDesktop && window.caixaDesktop.imprimirZpl) {
+      const r = await window.caixaDesktop.imprimirZpl(zpl).catch(err => { throw new Error(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); });
+      $('cTeste').textContent = 'Etiqueta de teste enviada direto para ' + (r.impressora || 'a Zebra') + '.';
+    } else {
+      const bp = await zebraBP();
+      if (bp) {
+        const r = await fetch(bp.base + '/write', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ device: bp.dev, data: zpl }) });
+        if (!r.ok) throw new Error('A Zebra recusou (HTTP ' + r.status + ').');
+        $('cTeste').textContent = 'Etiqueta de teste enviada pelo Zebra Browser Print para ' + (bp.dev.name || 'a Zebra') + '.';
+      } else {
+        await previa(zpl);
+        if (!pngAtual) throw new Error('Não consegui desenhar a etiqueta.');
+        await imprimirImagem(pngAtual);
+      }
+    }
+  } catch (e) { $('cTeste').textContent = 'Não imprimiu: ' + e.message; }
+  finally { bt.disabled = false; }
+};
 $('btPasta').onclick = escolherPasta;
 $('btConfigOk').onclick = async () => {
   const mudouCam = cfg.cam !== $('cCam').value || cfg.mic !== $('cMic').checked;
