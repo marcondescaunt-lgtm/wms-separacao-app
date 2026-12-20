@@ -465,9 +465,11 @@ $('btCam').addEventListener('click', async () => {
   } catch (e) { semVideo = true; $('btCam').textContent = 'Foto'; $('iFoto').click(); return; }
   try { const tr = stream.getVideoTracks()[0]; const cap = tr.getCapabilities ? tr.getCapabilities() : {};
     if (cap.focusMode && cap.focusMode.includes('continuous')) await tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+    // iPhone Pro não foca de perto: aproxima com zoom para ler de uns 25 cm
+    if (cap.zoom && cap.zoom.max >= 1.5) await tr.applyConstraints({ advanced: [{ zoom: Math.min(2, cap.zoom.max) }] });
     $('btLuz').hidden = !cap.torch; } catch (e) {}
   const v = $('vid'); v.srcObject = stream; await v.play().catch(() => {});
-  $('cam').classList.add('on'); $('camInfo').textContent = 'Aponte o código de barras para dentro do quadro, a uns 15 cm'; rodando = true;
+  $('cam').classList.add('on'); $('camInfo').textContent = 'Aponte o código de barras para o quadro, a uns 25 cm (um palmo e meio)'; rodando = true;
   let ultimoLido = '', quando = 0, lidos = 0;
   const passo = async () => {
     if (!rodando) return;
