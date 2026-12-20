@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#00463c">
+<title>Checkout Caunt</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--verde:#00463c;--lima:#e6f5c8;--coral:#ff6f59;--ok:#1f9d55;--erro:#b3261e;--ink:#0f1f1c;--sub:#5b6b67;--linha:#dfe7e4;--card:#f4f8f6}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.45 Inter,system-ui,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+h1,h2,h3,.num{font-family:"Inter Tight",Inter,system-ui,sans-serif}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+input,select{font:inherit;font-size:17px;width:100%;min-height:48px;border:2px solid var(--linha);border-radius:12px;padding:0 12px;background:#fff;color:var(--ink)}
+label{display:block;font-weight:600;margin:14px 0 6px}
+header{background:var(--verde);color:#fff;padding:10px 18px;display:flex;align-items:center;gap:12px;flex:none}
+header h1{font-size:21px;margin:0;line-height:1.1}
+header small{display:block;font:500 13px Inter,sans-serif;color:var(--lima)}
+header .esp{flex:1}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;background:rgba(255,255,255,.12);border-radius:999px;padding:5px 12px;min-height:32px;color:#fff}
+.st i{width:9px;height:9px;border-radius:50%;background:#9aa;display:inline-block}
+.st.ok i{background:#5ee08f}.st.ruim i{background:#ff8a7a}
+button.st{border:0}
+.hb{background:rgba(255,255,255,.14);color:#fff;min-height:36px;padding:0 12px}
+.prim{background:var(--verde);color:#fff}
+.grande{min-height:60px;font-size:19px;width:100%}
+.sec{background:var(--card);color:var(--ink);border:2px solid var(--linha)}
+.perigo{background:#fff;color:var(--erro);border:2px solid #f3c2bb}
+.msg{padding:10px 14px;border-radius:12px;margin:10px 0;font-weight:500}
+.msg.erro{background:#fde8e4;color:#8c1d12}
+.msg.info{background:var(--lima);color:var(--verde)}
+.msg.ok{background:#e3f6ea;color:#11643a}
+.vazio{text-align:center;color:var(--sub);padding:30px 10px}
+
+#tEntrar{max-width:420px;margin:40px auto;padding:0 18px;width:100%}
+#tCaixa{flex:1;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(380px,1fr);gap:18px;padding:18px;min-height:0}
+@media (max-width:980px){#tCaixa{grid-template-columns:1fr}}
+.camcol{display:flex;flex-direction:column;gap:10px;min-height:0}
+.tv{position:relative;background:#0b1513;border-radius:16px;overflow:hidden;aspect-ratio:16/9;width:100%}
+.tv canvas,.tv video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.tv .semcam{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#cfe;text-align:center;padding:20px;gap:12px}
+.rec{position:absolute;top:12px;right:12px;background:var(--erro);color:#fff;font-weight:700;border-radius:999px;padding:4px 12px;font-size:14px;display:flex;gap:8px;align-items:center}
+.rec i{width:10px;height:10px;border-radius:50%;background:#fff;animation:pisca 1s infinite}
+@keyframes pisca{50%{opacity:.2}}
+.salvos{font-size:14px;color:var(--sub)}
+.salvos b{color:var(--ink)}
+.col{display:flex;flex-direction:column;min-height:0}
+.scanbox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.scan{font-size:22px;font-family:ui-monospace,Consolas,Menlo,monospace;min-height:60px;border-color:var(--verde)}
+.lista{overflow:auto;margin-top:12px;flex:1;min-height:120px}
+.card{display:block;width:100%;text-align:left;background:var(--card);border:2px solid var(--linha);border-radius:14px;padding:10px 14px;margin:0 0 8px;min-height:auto;font-weight:400;color:var(--ink)}
+.card:hover{border-color:var(--verde)}
+.card .l1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card .num{font-size:20px;font-weight:800}
+.card .l2{color:var(--sub);font-size:14px}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 9px;margin-left:6px;background:#fff;border:1px solid var(--linha)}
+.tag.loja{background:#eef2ff;border-color:#c7d0f5;color:#2a3a8c}
+.tag.sep{background:#e3f6ea;border-color:#a9dcbb;color:#11643a}
+.tag.nsep{background:#fff4d6;border-color:#f0d48a;color:#7a5600}
+.tag.res{background:#fde8e4;border-color:#f3c2bb;color:#8c1d12}
+.ped h2{font-size:34px;margin:0;line-height:1.05}
+.ped .cli{color:var(--sub);margin:2px 0 8px}
+.prog{height:10px;background:var(--linha);border-radius:99px;overflow:hidden;margin:8px 0 12px}
+.prog i{display:block;height:100%;background:var(--ok);width:0;transition:width .2s}
+.itens{overflow:auto;flex:1;min-height:80px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 14px;border:2px solid var(--linha);border-radius:14px;margin-bottom:8px}
+.item .d{font-weight:600;line-height:1.25}
+.item .c{color:var(--sub);font-size:13px;font-family:ui-monospace,Consolas,monospace}
+.item .q{grid-row:1/3;grid-column:2;font:800 26px "Inter Tight",sans-serif}
+.item.feito{border-color:var(--ok);background:#eaf7ef}
+.item.feito .q{color:var(--ok)}
+.item.ult{animation:flash .5s}
+@keyframes flash{0%{background:var(--lima)}}
+.etq{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:12px;align-items:start;margin-top:10px;border:2px solid var(--linha);border-radius:14px;padding:12px}
+.etq img{width:190px;border:1px solid var(--linha);border-radius:6px;background:#fff}
+.passo{display:flex;gap:10px;align-items:center;font-weight:600;padding:6px 0}
+.passo i{width:14px;height:14px;border-radius:50%;background:var(--linha);flex:none}
+.passo.rodando i{background:#f0b429;animation:pisca 1s infinite}.passo.ok i{background:var(--ok)}.passo.erro i{background:var(--erro)}
+.passo span small{display:block;font-weight:400;color:var(--sub)}
+.bts2{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.acoes{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+#alerta{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;color:#fff}
+#alerta.on{display:flex}
+#alerta.erro{background:rgba(179,38,30,.96)}
+#alerta.ok{background:rgba(31,157,85,.96)}
+#alerta h3{font-size:48px;margin:0 0 10px;line-height:1.05}
+#alerta p{font-size:20px;max-width:34em;margin:0 0 8px}
+#alerta button{margin-top:20px;background:#fff;color:var(--erro);min-width:240px;min-height:60px;font-size:20px}
+#alerta.ok button{color:var(--ok)}
+dialog{border:0;border-radius:18px;padding:22px;max-width:520px;width:calc(100% - 32px)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h3{margin:0 0 8px;font-size:22px}
+dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.chk{display:flex;gap:10px;align-items:center;font-weight:500;margin:12px 0}
+.chk input{width:22px;min-height:22px;height:22px;flex:none}
+.dica{color:var(--sub);font-size:14px;margin:4px 0 0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Checkout<small id="subt">Varejo e Shopify · Caunt</small></h1></div>
+  <div class="esp"></div>
+  <button class="st" id="stCam" hidden title="Webcam"><i></i><span>Câmera</span></button>
+  <button class="st" id="stPasta" hidden title="Pasta dos vídeos"><i></i><span>Pasta</span></button>
+  <button class="hb" id="btInstalar" hidden>Instalar app</button>
+  <button class="hb" id="btConfig" hidden>Configurar</button>
+  <button class="hb" id="btSair" hidden>Sair</button>
+</header>
+
+<!-- Entrar -->
+<section id="tEntrar">
+  <h2 style="font-size:30px;margin:8px 0 4px">Entrar</h2>
+  <p style="color:var(--sub);margin:0 0 8px">Use o mesmo nome e PIN do app de separação.</p>
+  <form id="fEntrar">
+    <label for="iNome">Seu nome</label>
+    <input id="iNome" autocomplete="username" required>
+    <label for="iPin">PIN</label>
+    <input id="iPin" type="password" inputmode="numeric" autocomplete="current-password" required>
+    <div id="mEntrar"></div>
+    <button class="prim grande" style="margin-top:18px">Entrar</button>
+  </form>
+</section>
+
+<!-- Caixa -->
+<section id="tCaixa" hidden>
+  <div class="camcol">
+    <div class="tv">
+      <canvas id="tela" width="1280" height="720"></canvas>
+      <div class="semcam" id="semCam">
+        <div id="semCamTxt">Ligando a webcam…</div>
+        <button class="sec" id="btLigarCam" hidden>Ligar a webcam</button>
+      </div>
+      <div class="rec" id="rec" hidden><i></i><span id="recT">GRAVANDO</span></div>
+    </div>
+    <div id="mCam"></div>
+    <div class="salvos" id="salvos">Nenhum vídeo salvo ainda nesta sessão.</div>
+  </div>
+
+  <div class="col">
+    <form class="scanbox" id="fScan" autocomplete="off">
+      <input id="iScan" class="scan" autocomplete="off" spellcheck="false" placeholder="Bipe ou digite o nº do pedido">
+      <button class="prim" style="min-height:60px">OK</button>
+    </form>
+    <div id="mScan"></div>
+
+    <!-- sem pedido aberto -->
+    <div class="col" id="vLista" style="flex:1">
+      <div style="display:flex;align-items:center;gap:8px;margin-top:12px">
+        <div id="contLista" style="flex:1;color:var(--sub);font-size:15px">Carregando pedidos…</div>
+        <button class="sec" id="btAtualizar">Atualizar</button>
+      </div>
+      <div class="lista" id="lista"></div>
+    </div>
+
+    <!-- pedido aberto -->
+    <div class="col ped" id="vPed" style="flex:1" hidden>
+      <div style="margin-top:12px">
+        <h2 class="num" id="pNum"></h2>
+        <div class="cli" id="pCli"></div>
+      </div>
+      <div class="prog"><i id="pProg"></i></div>
+      <div class="itens" id="itens"></div>
+      <div class="acoes">
+        <button class="prim grande" id="btFinalizar" disabled>Finalizar: conferido e embalado</button>
+        <button class="perigo" id="btCancelar">Cancelar</button>
+      </div>
+      <div id="vEtq" hidden>
+        <div class="etq">
+          <div>
+            <div class="passo" id="psNf"><i></i><span>Nota fiscal</span></div>
+            <div class="passo" id="psEtq"><i></i><span>Etiqueta</span></div>
+            <div class="passo" id="psImp"><i></i><span>Impressão</span></div>
+            <div id="mEtq"></div>
+            <div class="bts2">
+              <button class="sec" id="btImprimir" disabled>Imprimir de novo</button>
+              <button class="sec" id="btTentar" hidden>Tentar de novo</button>
+            </div>
+          </div>
+          <img id="imgEtq" alt="Prévia da etiqueta" hidden>
+        </div>
+        <button class="prim grande" id="btProximo" style="margin-top:10px">Etiqueta colada: próximo pedido</button>
+      </div>
+      <p class="dica" id="dicaFim">Bipe cada peça. Quando tudo estiver bipado e a caixa fechada, aperte Finalizar (ou Enter com o campo vazio).</p>
+    </div>
+  </div>
+</section>
+
+<div id="alerta" role="alertdialog" aria-modal="true">
+  <h3 id="aTit"></h3><p id="aTxt"></p><button id="aOk">OK</button>
+</div>
+
+<dialog id="dConfig">
+  <h3>Configurar este computador</h3>
+  <label for="cNome">Nome deste checkout (aparece no vídeo)</label>
+  <input id="cNome" placeholder="Balcão 1">
+  <label for="cCam">Webcam</label>
+  <select id="cCam"></select>
+  <label class="chk"><input type="checkbox" id="cMic"> Gravar o som também (microfone da webcam)</label>
+  <label class="chk"><input type="checkbox" id="cNfe"> Ao finalizar, gerar a NF-e e imprimir a etiqueta única</label>
+  <label>Pasta onde os vídeos ficam salvos</label>
+  <div style="display:flex;gap:8px;align-items:center">
+    <div id="cPasta" style="flex:1;color:var(--sub)">Nenhuma pasta escolhida</div>
+    <button class="sec" id="btPasta" type="button">Escolher pasta</button>
+  </div>
+  <p class="dica">Cada dia ganha uma subpasta (ex.: 2026-12-20). O vídeo leva o número do pedido, a data, a hora e o nome de quem embalou.</p>
+  <div class="bts">
+    <button class="prim" id="btConfigOk">Salvar</button>
+  </div>
+</dialog>
+
+<dialog id="dConfirma">
+  <h3 id="dcTit"></h3>
+  <p id="dcTxt" style="margin:0"></p>
+  <div class="bts">
+    <button class="sec" id="dcNao">Voltar</button>
+    <button class="prim" id="dcSim">Sim</button>
+  </div>
+</dialog>
+
+<script src="etiqueta.js"></script>
+<script>
+'use strict';
+const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-checkout-api';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = c => String(c || '').trim().replace(/\s+/g, '').replace(/^0+/, '').toUpperCase();
+const loja = { get(k, d) { try { const v = localStorage.getItem('ck_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('ck_' + k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem('ck_' + k); } catch (e) {} } };
+
+let sessao = loja.get('sessao', null);
+let pedidos = [], atual = null, bip = {}, erros = 0, inicio = 0, eventos = [], ocupado = false, timerLista = null;
+let cfg = Object.assign({ nome: 'Balcão 1', cam: '', mic: true, nfe: true }, loja.get('cfg', {}));
+let fase = 'bipando'; // bipando | etiqueta
+
+// ---------- som ----------
+let actx = null;
+function som(tipo) {
+  try {
+    actx = actx || new AudioContext();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.connect(g); g.connect(actx.destination);
+    const t = actx.currentTime;
+    if (tipo === 'ok') { o.frequency.value = 1320; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .12); o.start(t); o.stop(t + .13); }
+    else if (tipo === 'fim') { o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1320, t + .12); o.frequency.setValueAtTime(1760, t + .24); g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .45); o.start(t); o.stop(t + .46); }
+    else { o.type = 'square'; o.frequency.value = 220; g.gain.setValueAtTime(.3, t); g.gain.setValueAtTime(.3, t + .5); g.gain.exponentialRampToValueAtTime(.001, t + .7); o.start(t); o.stop(t + .71); }
+  } catch (e) {}
+}
+
+// ---------- API ----------
+async function api(acao, dados = {}) {
+  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, ...dados }) });
+  let j = null;
+  try { j = await r.json(); } catch (e) {}
+  if (!j) throw new Error('O servidor não respondeu direito (HTTP ' + r.status + ').');
+  return j;
+}
+function msg(el, texto, tipo = 'erro') { $(el).innerHTML = texto ? `<div class="msg ${tipo}">${esc(texto)}</div>` : ''; }
+function alerta(tit, txt, tipo = 'erro') {
+  $('aTit').textContent = tit; $('aTxt').textContent = txt || '';
+  $('alerta').className = 'on ' + tipo; $('aOk').focus();
+  return new Promise(res => { $('aOk').onclick = () => { $('alerta').className = ''; foco(); res(); }; });
+}
+function confirma(tit, txt, sim = 'Sim') {
+  $('dcTit').textContent = tit; $('dcTxt').textContent = txt; $('dcSim').textContent = sim;
+  $('dConfirma').showModal();
+  return new Promise(res => {
+    $('dcSim').onclick = () => { $('dConfirma').close(); res(true); };
+    $('dcNao').onclick = () => { $('dConfirma').close(); res(false); };
+  });
+}
+const foco = () => { if (!$('alerta').classList.contains('on') && !document.querySelector('dialog[open]')) $('iScan').focus(); };
+
+// ---------- webcam e gravação ----------
+// A imagem da webcam é desenhada num canvas com o número do pedido, data, hora e operador por cima.
+// O vídeo gravado é esse canvas (com o som da webcam, se ligado), então a prova já sai legendada.
+const tv = $('tela'), ctx = tv.getContext('2d');
+const vid = document.createElement('video'); vid.muted = true; vid.playsInline = true;
+let stream = null, gravador = null, pedacos = [], gravInicio = 0, ultimoEvento = null;
+
+async function ligarCamera() {
+  pararCamera();
+  $('semCam').hidden = false; $('semCamTxt').textContent = 'Ligando a webcam…'; $('btLigarCam').hidden = true;
+  try {
+    const video = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 20 } };
+    if (cfg.cam) video.deviceId = { exact: cfg.cam };
+    try { stream = await navigator.mediaDevices.getUserMedia({ video, audio: !!cfg.mic }); }
+    catch (e) { if (cfg.cam && e.name === 'OverconstrainedError') { cfg.cam = ''; delete video.deviceId; stream = await navigator.mediaDevices.getUserMedia({ video, audio: !!cfg.mic }); } else throw e; }
+    vid.srcObject = stream; await vid.play();
+    $('semCam').hidden = true; estado('stCam', true, 'Câmera'); msg('mCam', '');
+  } catch (e) {
+    stream = null; estado('stCam', false, 'Sem câmera');
+    $('semCamTxt').textContent = e.name === 'NotAllowedError' ? 'O Chrome está bloqueando a webcam. Clique no cadeado ao lado do endereço e permita Câmera e Microfone.' : 'Não consegui abrir a webcam: ' + (e.message || e.name);
+    $('btLigarCam').hidden = false;
+  }
+}
+function pararCamera() { if (stream) for (const t of stream.getTracks()) t.stop(); stream = null; }
+
+function fmtData(d = new Date()) { return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR'); }
+function desenhar() {
+  const W = tv.width, H = tv.height;
+  if (stream && vid.videoWidth) {
+    const r = Math.min(W / vid.videoWidth, H / vid.videoHeight), w = vid.videoWidth * r, h = vid.videoHeight * r;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.drawImage(vid, (W - w) / 2, (H - h) / 2, w, h);
+  } else { ctx.fillStyle = '#0b1513'; ctx.fillRect(0, 0, W, H); }
+  ctx.textBaseline = 'top';
+  // faixa de cima: pedido
+  if (atual) {
+    ctx.fillStyle = 'rgba(0,0,0,.62)'; ctx.fillRect(0, 0, W, 86);
+    ctx.fillStyle = '#fff'; ctx.font = '800 40px "Inter Tight", Arial, sans-serif';
+    ctx.fillText(`PEDIDO ${atual.numero}${atual.numeroLoja ? '  ·  ' + atual.loja + ' #' + String(atual.numeroLoja).replace(/^#/, '') : '  ·  ' + atual.loja}`, 20, 10);
+    ctx.font = '500 22px Inter, Arial, sans-serif'; ctx.fillStyle = '#e6f5c8';
+    const tot = atual.itens.reduce((a, i) => a + i.quantidade, 0), feitas = Object.values(bip).reduce((a, q) => a + q, 0);
+    ctx.fillText(`${atual.cliente.slice(0, 40)}   ·   peças ${feitas}/${tot}`, 22, 56);
+  }
+  // faixa de baixo: data, hora, operador, computador
+  ctx.fillStyle = 'rgba(0,0,0,.62)'; ctx.fillRect(0, H - 44, W, 44);
+  ctx.fillStyle = '#fff'; ctx.font = '600 22px Inter, Arial, sans-serif';
+  ctx.fillText(`${fmtData()}   ·   ${sessao ? sessao.nome : ''}   ·   ${cfg.nome || ''}`, 20, H - 36);
+  // último bipe por 4 segundos
+  if (ultimoEvento && Date.now() - ultimoEvento.t < 4000) {
+    ctx.fillStyle = ultimoEvento.ok ? 'rgba(31,157,85,.9)' : 'rgba(179,38,30,.92)';
+    ctx.font = '800 30px "Inter Tight", Arial, sans-serif';
+    const tw = ctx.measureText(ultimoEvento.txt).width;
+    ctx.fillRect(W - tw - 44, 100, tw + 28, 50); ctx.fillStyle = '#fff'; ctx.fillText(ultimoEvento.txt, W - tw - 30, 108);
+  }
+  if (gravador) {
+    const s = Math.floor((Date.now() - gravInicio) / 1000);
+    $('recT').textContent = `GRAVANDO ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
+}
+setInterval(desenhar, 1000 / 15);
+
+function tipoVideo() {
+  const op = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  return op.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+}
+function comecarGravacao() {
+  if (!stream || gravador) return;
+  const s = tv.captureStream(15);
+  for (const t of stream.getAudioTracks()) s.addTrack(t);
+  const mime = tipoVideo();
+  pedacos = [];
+  gravador = new MediaRecorder(s, { mimeType: mime || undefined, videoBitsPerSecond: 1500000, audioBitsPerSecond: 64000 });
+  gravador.ondataavailable = e => { if (e.data && e.data.size) pedacos.push(e.data); };
+  gravador.start(1000);
+  gravInicio = Date.now(); $('rec').hidden = false;
+}
+function pararGravacao() {
+  return new Promise(res => {
+    if (!gravador) return res(null);
+    const g = gravador; gravador = null; $('rec').hidden = true;
+    g.onstop = () => res(new Blob(pedacos, { type: g.mimeType || 'video/webm' }));
+    try { g.stop(); } catch (e) { res(null); }
+  });
+}
+
+// ---------- pasta dos vídeos (fica guardada no navegador) ----------
+let pasta = null;
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open('checkout', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function kv(k, v) {
+  const db = await idb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('kv', v === undefined ? 'readonly' : 'readwrite'), st = tx.objectStore('kv');
+    const r = v === undefined ? st.get(k) : st.put(v, k);
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function pastaPronta(pedir) {
+  if (!pasta) return false;
+  try {
+    let p = await pasta.queryPermission({ mode: 'readwrite' });
+    if (p !== 'granted' && pedir) p = await pasta.requestPermission({ mode: 'readwrite' });
+    return p === 'granted';
+  } catch (e) { return false; }
+}
+async function atualizarPasta() {
+  const ok = await pastaPronta(false);
+  estado('stPasta', ok, !pasta ? 'Escolher pasta' : ok ? 'Pasta: ' + pasta.name : 'Liberar pasta');
+  $('cPasta').textContent = pasta ? pasta.name : 'Nenhuma pasta escolhida';
+}
+async function escolherPasta() {
+  if (!window.showDirectoryPicker) { await alerta('Este navegador não salva em pasta', 'Use o Google Chrome ou o Edge no computador. Os vídeos vão para Downloads.'); return; }
+  try { pasta = await window.showDirectoryPicker({ id: 'videos-checkout', mode: 'readwrite', startIn: 'videos' }); await kv('pasta', pasta); }
+  catch (e) { if (e.name !== 'AbortError') msg('mCam', 'Não consegui usar essa pasta: ' + e.message); }
+  await atualizarPasta();
+}
+async function salvarVideo(blob, nome) {
+  if (!blob || !blob.size) return { ok: false, onde: 'sem vídeo' };
+  const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm';
+  const dia = new Date().toLocaleDateString('sv-SE');
+  const arquivo = `${nome}.${ext}`;
+  if (await pastaPronta(true)) {
+    try {
+      const sub = await pasta.getDirectoryHandle(dia, { create: true });
+      const fh = await sub.getFileHandle(arquivo, { create: true });
+      const w = await fh.createWritable(); await w.write(blob); await w.close();
+      return { ok: true, onde: `${pasta.name}/${dia}/${arquivo}`, mb: blob.size / 1e6 };
+    } catch (e) { console.warn('pasta falhou', e); }
+  }
+  // sem pasta liberada: baixa para Downloads
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${dia}_${arquivo}`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+  return { ok: true, onde: `Downloads/${dia}_${arquivo}`, mb: blob.size / 1e6 };
+}
+function nomeVideo(sufixo = '') {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const limpa = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+  const lojaNum = atual.numeroLoja ? `_${limpa(atual.loja)}-${limpa(atual.numeroLoja)}` : `_${limpa(atual.loja)}`;
+  return `pedido-${atual.numero}${lojaNum}_${d.toLocaleDateString('sv-SE')}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}_${limpa(sessao.nome)}${sufixo}`;
+}
+
+// ---------- estado do topo ----------
+function estado(id, ok, txt) { const b = $(id); b.hidden = false; b.className = 'st ' + (ok ? 'ok' : 'ruim'); b.querySelector('span').textContent = txt; }
+
+// ---------- telas ----------
+function mostrar(logado) {
+  $('tEntrar').hidden = logado; $('tCaixa').hidden = !logado;
+  for (const id of ['btConfig', 'btSair']) $(id).hidden = !logado;
+  $('subt').textContent = logado ? `${sessao.nome} · ${cfg.nome || 'Checkout'}` : 'Varejo e Shopify · Caunt';
+}
+async function entrar(nome, pin) {
+  sessao = { nome, pin };
+  const r = await api('entrar');
+  if (!r.ok) { sessao = null; throw new Error(r.erro || 'Não deu para entrar.'); }
+  sessao.nome = r.nome; loja.set('sessao', sessao);
+}
+$('fEntrar').onsubmit = async e => {
+  e.preventDefault(); msg('mEntrar', '');
+  try { await entrar($('iNome').value.trim(), $('iPin').value.trim()); await abrirCaixa(); }
+  catch (err) { msg('mEntrar', err.message); }
+};
+$('btSair').onclick = async () => {
+  if (atual && !(await confirma('Sair com pedido aberto?', 'A gravação deste pedido para e o vídeo é salvo como cancelado.', 'Sair'))) return;
+  if (atual) { if (fase === 'etiqueta') await proximo(); else await cancelar(true); }
+  loja.del('sessao'); sessao = null; pararCamera(); clearInterval(timerLista); mostrar(false);
+};
+
+async function abrirCaixa() {
+  mostrar(true);
+  await ligarCamera();
+  await atualizarPasta();
+  await carregarLista();
+  clearInterval(timerLista); timerLista = setInterval(() => { if (!atual) carregarLista(); }, 60e3);
+  foco();
+}
+
+// ---------- lista de pedidos ----------
+async function carregarLista() {
+  try {
+    const r = await api('listar');
+    if (!r.ok) { if (/PIN/.test(r.erro || '')) { loja.del('sessao'); location.reload(); } throw new Error(r.erro); }
+    pedidos = r.pedidos || [];
+    const sep = pedidos.filter(p => p.separado).length;
+    $('contLista').textContent = pedidos.length ? `${sep} separados prontos para embalar · ${pedidos.length - sep} ainda em Separar` : 'Nenhum pedido esperando.';
+    $('lista').innerHTML = pedidos.length ? pedidos.map(p => `
+      <button class="card" data-id="${p.id}">
+        <div class="l1"><span class="num">${esc(p.numero)}</span>
+          <span>${p.separado ? '<span class="tag sep">Separado</span>' : '<span class="tag nsep">Ainda em Separar</span>'}<span class="tag loja">${esc(p.loja)}${p.numeroLoja ? ' ' + esc(p.numeroLoja) : ''}</span>${p.reserva ? `<span class="tag res">Com ${esc(p.reserva)}</span>` : ''}</span></div>
+        <div class="l2">${esc(p.cliente)} · ${esc(String(p.data || '').split('-').reverse().join('/'))}</div>
+      </button>`).join('') : '<div class="vazio">Nada para embalar agora.</div>';
+  } catch (e) { $('contLista').textContent = 'Não consegui carregar: ' + e.message; }
+}
+$('lista').onclick = e => { const b = e.target.closest('.card'); if (b) abrir(Number(b.dataset.id)); };
+$('btAtualizar').onclick = () => carregarLista().then(foco);
+
+function acharPedido(txt) {
+  const t = String(txt).trim().replace(/^#/, '').toUpperCase();
+  return pedidos.find(p => String(p.numero) === t) || pedidos.find(p => String(p.numeroLoja).replace(/^#/, '').toUpperCase() === t) || null;
+}
+
+// ---------- abrir pedido ----------
+async function abrir(id, forcar = false) {
+  if (ocupado || atual) return;
+  ocupado = true; msg('mScan', 'Abrindo o pedido…', 'info');
+  try {
+    const r = await api('abrir', { pedidoId: id, forcar });
+    if (!r.ok) {
+      msg('mScan', '');
+      if (r.reservado && await confirma('Pedido aberto em outro checkout', `${r.erro} Abrir aqui mesmo assim?`, 'Abrir aqui')) { ocupado = false; return abrir(id, true); }
+      if (!r.reservado) await alerta('Não deu para abrir', r.erro);
+      return;
+    }
+    msg('mScan', '');
+    atual = r.pedido; bip = {}; erros = 0; eventos = []; inicio = Date.now();
+    if (!stream) await ligarCamera();
+    comecarGravacao();
+    if (!stream) msg('mScan', 'Sem webcam: este pedido NÃO está sendo filmado.', 'erro');
+    $('vLista').hidden = true; $('vPed').hidden = false;
+    $('pNum').textContent = `Pedido ${atual.numero}`;
+    $('pCli').innerHTML = `${esc(atual.cliente)} <span class="tag loja">${esc(atual.loja)}${atual.numeroLoja ? ' ' + esc(atual.numeroLoja) : ''}</span>${atual.separado ? '' : '<span class="tag nsep">Não passou pela separação</span>'}${atual.servico ? '<br>Envio: ' + esc(atual.servico) : ''}${atual.obs ? '<br>Obs.: ' + esc(atual.obs) : ''}`;
+    $('iScan').placeholder = 'Bipe a peça';
+    som('ok'); desenharItens();
+  } catch (e) { msg('mScan', 'Sem conexão com o servidor: ' + e.message); }
+  finally { ocupado = false; foco(); }
+}
+
+function faltando() {
+  const precisa = {};
+  for (const i of atual.itens) precisa[norm(i.codigo)] = (precisa[norm(i.codigo)] || 0) + i.quantidade;
+  return precisa;
+}
+function desenharItens(ultimo) {
+  const precisa = faltando();
+  let tot = 0, feitas = 0;
+  const usados = {};
+  $('itens').innerHTML = atual.itens.map(i => {
+    const c = norm(i.codigo);
+    const disp = (bip[c] || 0) - (usados[c] || 0);
+    const q = Math.max(0, Math.min(i.quantidade, disp)); usados[c] = (usados[c] || 0) + q;
+    tot += i.quantidade; feitas += q;
+    return `<div class="item ${q >= i.quantidade ? 'feito' : ''} ${c === ultimo ? 'ult' : ''}">
+      <div class="d">${esc(i.descricao)}</div><div class="c">${esc(i.codigo)}</div><div class="q">${q}/${i.quantidade}</div></div>`;
+  }).join('');
+  $('pProg').style.width = tot ? (feitas / tot * 100) + '%' : '0';
+  const completo = tot > 0 && feitas === tot && Object.keys(bip).every(c => bip[c] === (precisa[c] || 0));
+  $('btFinalizar').disabled = !completo;
+  $('dicaFim').textContent = completo ? 'Tudo bipado. Feche a caixa na frente da câmera e aperte Finalizar (ou Enter).' : 'Bipe cada peça. Quando tudo estiver bipado e a caixa fechada, aperte Finalizar.';
+  return completo;
+}
+
+// ---------- bipagem ----------
+$('fScan').onsubmit = async e => {
+  e.preventDefault();
+  const v = $('iScan').value.trim(); $('iScan').value = '';
+  if (ocupado) return;
+  if (!atual) {
+    if (!v) return;
+    let p = acharPedido(v);
+    if (!p) { msg('mScan', 'Procurando o pedido…', 'info'); await carregarLista(); p = acharPedido(v); msg('mScan', ''); }
+    if (!p) { som('erro'); return alerta('Pedido não encontrado', `O pedido ${v} não está em Separado nem em Separar (Varejo e Shopify). Confira o número.`); }
+    return abrir(p.id);
+  }
+  if (fase === 'etiqueta') {
+    if (!v) return;
+    const prox = acharPedido(v);
+    if (prox && prox.id !== atual.id) { await proximo(); return abrir(prox.id); }
+    return alerta('Etiqueta deste pedido', 'Cole a etiqueta e aperte "próximo pedido", ou bipe o número do próximo pedido.');
+  }
+  if (!v) { if (!$('btFinalizar').disabled) finalizar(); return; }
+  const c = norm(v), precisa = faltando();
+  const hora = new Date().toLocaleTimeString('pt-BR');
+  if (!precisa[c]) {
+    erros++; eventos.push(`${hora} ERRADA ${v}`); ultimoEvento = { t: Date.now(), ok: false, txt: `PEÇA ERRADA ${v}` };
+    som('erro'); return alerta('PEÇA ERRADA', `O código ${v} não é deste pedido. Tire a peça da caixa.`);
+  }
+  if ((bip[c] || 0) >= precisa[c]) {
+    erros++; eventos.push(`${hora} A MAIS ${v}`); ultimoEvento = { t: Date.now(), ok: false, txt: `PEÇA A MAIS ${v}` };
+    som('erro'); return alerta('PEÇA A MAIS', `Este pedido só leva ${precisa[c]} de ${v}. Tire a peça a mais da caixa.`);
+  }
+  bip[c] = (bip[c] || 0) + 1; eventos.push(`${hora} OK ${v}`);
+  ultimoEvento = { t: Date.now(), ok: true, txt: `OK ${v}  ${bip[c]}/${precisa[c]}` };
+  const completo = desenharItens(c);
+  som(completo ? 'fim' : 'ok');
+};
+
+// ---------- finalizar e cancelar ----------
+async function finalizar() {
+  if (ocupado || !atual || fase !== 'bipando') return;
+  ocupado = true; $('btFinalizar').disabled = true; msg('mScan', 'Mudando para Conferido no Bling…', 'info');
+  const p = atual, segundos = Math.round((Date.now() - inicio) / 1000);
+  p.video = nomeVideo();
+  try {
+    const r = await api('concluir', { pedidoId: p.id, numero: String(p.numero), loja: p.loja, bipados: bip, erros, segundos,
+      video: stream ? p.video : '', detalhe: eventos.join('; ') });
+    if (!r.ok) { msg('mScan', ''); som('erro'); ocupado = false; desenharItens(); await alerta('Não deu para finalizar', r.erro); return; }
+    ultimoEvento = { t: Date.now(), ok: true, txt: 'CONFERIDO' }; eventos.push(new Date().toLocaleTimeString('pt-BR') + ' CONFERIDO');
+    msg('mScan', `Pedido ${p.numero} conferido.`, 'ok'); som('fim');
+    if (!cfg.nfe) { ocupado = false; return proximo(); }
+    // a câmera continua gravando até a etiqueta estar colada
+    fase = 'etiqueta'; $('btFinalizar').hidden = true; $('btCancelar').hidden = true; $('dicaFim').hidden = true;
+    $('vEtq').hidden = false; $('iScan').placeholder = 'Bipe o próximo pedido quando a etiqueta estiver colada';
+    ocupado = false;
+    notaEEtiqueta(p);
+  } catch (e) { msg('mScan', 'Sem conexão com o servidor: ' + e.message + '. Tente Finalizar de novo.'); desenharItens(); ocupado = false; }
+  finally { foco(); }
+}
+
+// ---------- nota fiscal, etiqueta e impressão ----------
+const espera = ms => new Promise(r => setTimeout(r, ms));
+function passo(id, estado, texto, sub) { const el = $(id); el.className = 'passo ' + (estado || ''); el.querySelector('span').innerHTML = esc(texto) + (sub ? `<small>${esc(sub)}</small>` : ''); }
+let zplAtual = '', pngAtual = '', trabalho = 0;
+async function notaEEtiqueta(p) {
+  const meu = ++trabalho;
+  const vivo = () => meu === trabalho && atual === p;
+  $('btTentar').hidden = true; $('btImprimir').disabled = true; $('imgEtq').hidden = true; msg('mEtq', '');
+  passo('psNf', 'rodando', 'Nota fiscal', 'gerando e enviando para a SEFAZ…'); passo('psEtq', '', 'Etiqueta'); passo('psImp', '', 'Impressão');
+  let nf = null;
+  try {
+    const fim = Date.now() + 120e3;
+    while (vivo()) {
+      const r = await api('nfe', { pedidoId: p.id });
+      if (!r.ok) throw new Error(r.erro || 'A NF-e não saiu.');
+      nf = r;
+      if (r.autorizada) break;
+      passo('psNf', 'rodando', 'Nota fiscal ' + (r.nfeNumero || ''), 'esperando a SEFAZ autorizar…');
+      if (Date.now() > fim) throw new Error(`A SEFAZ ainda não autorizou a NF-e ${r.nfeNumero || ''}. Tente de novo em 1 minuto.`);
+      await espera(4000);
+    }
+    if (!vivo()) return;
+    passo('psNf', 'ok', 'Nota fiscal ' + nf.nfeNumero, 'autorizada');
+    ultimoEvento = { t: Date.now(), ok: true, txt: 'NF ' + nf.nfeNumero }; eventos.push(new Date().toLocaleTimeString('pt-BR') + ' NF ' + nf.nfeNumero);
+    passo('psEtq', 'rodando', 'Etiqueta', 'esperando a etiqueta da transportadora…');
+    let et = null; const fim2 = Date.now() + 150e3;
+    while (vivo()) {
+      const r = await api('etiqueta', { pedidoId: p.id, nfeId: nf.nfeId });
+      if (!r.ok) throw new Error(r.erro || 'A etiqueta não saiu.');
+      if (r.pronta) { et = r; break; }
+      passo('psEtq', 'rodando', 'Etiqueta', r.aviso || 'esperando a etiqueta da transportadora…');
+      if (Date.now() > fim2) throw new Error((r.aviso || 'A etiqueta ainda não saiu.') + ' Confira a logística do pedido no Bling e tente de novo.');
+      await espera(5000);
+    }
+    if (!vivo()) return;
+    if (!et.zpl) { passo('psEtq', 'erro', 'Etiqueta', et.aviso || 'não veio em ZPL'); if (et.link) msg('mEtq', 'Abra o link da etiqueta no Bling para imprimir.', 'erro'); throw new Error(et.aviso || 'Etiqueta sem ZPL.'); }
+    zplAtual = await EtiquetaUnica.montarEtiquetaUnica(et.zpl, et.danfe);
+    passo('psEtq', 'ok', 'Etiqueta', 'DANFE simplificado + etiqueta num adesivo só');
+    previa(zplAtual);
+    await imprimir();
+  } catch (e) {
+    if (!vivo()) return;
+    som('erro');
+    for (const id of ['psNf', 'psEtq', 'psImp']) if ($(id).classList.contains('rodando')) passo(id, 'erro', $(id).querySelector('span').firstChild.textContent, 'parou');
+    msg('mEtq', e.message);
+    $('btTentar').hidden = false;
+  }
+}
+// prévia na tela (desenha o ZPL; o arquivo do desenho fica guardado no navegador)
+let zplRender = null;
+async function previa(zpl) {
+  try {
+    if (!zplRender) { zplRender = await import('./vendor/zpl/zpl-renderer.esm.js'); await zplRender.init({ wasmUrl: new URL('vendor/zpl/zebrash.wasm', location.href).href }); }
+    pngAtual = 'data:image/png;base64,' + await zplRender.zplToBase64Async(zpl.split('\n')[0], 100, 150, 8);
+    $('imgEtq').src = pngAtual; $('imgEtq').hidden = false;
+  } catch (e) { console.warn('prévia', e); pngAtual = ''; }
+}
+// impressão: direto na Zebra pelo Zebra Browser Print (sem janela); se não estiver instalado, pela janela de impressão do Chrome
+async function zebraBP() {
+  for (const base of ['http://127.0.0.1:9100', 'https://127.0.0.1:9101']) {
+    try {
+      const c = new AbortController(); setTimeout(() => c.abort(), 1500);
+      const r = await fetch(base + '/default?type=printer', { signal: c.signal });
+      if (!r.ok) continue;
+      const dev = await r.json();
+      if (dev && dev.uid) return { base, dev };
+    } catch (e) {}
+  }
+  return null;
+}
+async function imprimir() {
+  if (!zplAtual) return;
+  passo('psImp', 'rodando', 'Impressão', 'mandando para a Zebra…'); $('btImprimir').disabled = true;
+  try {
+    const bp = await zebraBP();
+    if (bp) {
+      const r = await fetch(bp.base + '/write', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ device: bp.dev, data: zplAtual }) });
+      if (!r.ok) throw new Error('A Zebra recusou (HTTP ' + r.status + ').');
+      passo('psImp', 'ok', 'Impressão', 'enviada para ' + (bp.dev.name || 'a Zebra'));
+    } else {
+      if (!pngAtual) await previa(zplAtual);
+      if (!pngAtual) throw new Error('Não consegui desenhar a etiqueta para imprimir.');
+      await imprimirImagem(pngAtual);
+      passo('psImp', 'ok', 'Impressão', 'janela de impressão aberta (escolha a ZDesigner)');
+    }
+    ultimoEvento = { t: Date.now(), ok: true, txt: 'ETIQUETA IMPRESSA' }; eventos.push(new Date().toLocaleTimeString('pt-BR') + ' ETIQUETA');
+    som('ok');
+  } catch (e) { passo('psImp', 'erro', 'Impressão', e.message); }
+  finally { $('btImprimir').disabled = false; foco(); }
+}
+function imprimirImagem(src) {
+  return new Promise(res => {
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    document.body.appendChild(f);
+    const d = f.contentDocument;
+    d.open(); d.write('<!DOCTYPE html><html><head><style>@page{size:100mm 150mm;margin:0}html,body{margin:0}img{width:100mm;height:150mm;display:block;image-rendering:pixelated}</style></head><body><img></body></html>'); d.close();
+    const img = d.querySelector('img');
+    img.onload = () => { setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => { f.remove(); res(); }, 1000); }, 50); };
+    img.src = src;
+  });
+}
+async function proximo() {
+  if (!atual) return;
+  const p = atual;
+  trabalho++; // para a espera da nota/etiqueta deste pedido
+  const blob = await pararGravacao();
+  const s = await salvarVideo(blob, p.video || nomeVideo());
+  anotarSalvo(p, s);
+  fechar();
+}
+$('btImprimir').onclick = imprimir;
+$('btTentar').onclick = () => atual && notaEEtiqueta(atual);
+$('btProximo').onclick = () => proximo();
+async function cancelar(semPerguntar) {
+  if (!atual) return;
+  if (!semPerguntar && !(await confirma('Cancelar este checkout?', 'O pedido continua onde está no Bling. O vídeo até aqui é salvo com "cancelado" no nome.', 'Cancelar checkout'))) return foco();
+  const p = atual, nome = nomeVideo('_cancelado');
+  const blob = await pararGravacao();
+  const s = await salvarVideo(blob, nome);
+  anotarSalvo(p, s);
+  api('cancelar', { pedidoId: p.id, numero: String(p.numero), loja: p.loja, bipados: bip, erros, segundos: Math.round((Date.now() - inicio) / 1000),
+    video: blob ? nome : '', detalhe: eventos.join('; ') }).catch(() => {});
+  msg('mScan', `Checkout do pedido ${p.numero} cancelado.`, 'info');
+  fechar();
+}
+function fechar() {
+  atual = null; bip = {}; ultimoEvento = null; fase = 'bipando'; zplAtual = ''; pngAtual = '';
+  $('vEtq').hidden = true; $('btFinalizar').hidden = false; $('btCancelar').hidden = false; $('dicaFim').hidden = false; $('imgEtq').hidden = true;
+  $('vPed').hidden = true; $('vLista').hidden = false; $('iScan').placeholder = 'Bipe ou digite o nº do pedido';
+  carregarLista(); foco();
+}
+let qtdSalvos = 0;
+function anotarSalvo(p, s) {
+  if (!s || !s.ok) { $('salvos').innerHTML = `<b>Atenção:</b> o pedido ${esc(p.numero)} ficou sem vídeo.`; return; }
+  qtdSalvos++;
+  $('salvos').innerHTML = `Último vídeo: <b>${esc(s.onde)}</b> (${s.mb.toFixed(1)} MB) · ${qtdSalvos} nesta sessão`;
+}
+$('btFinalizar').onclick = finalizar;
+$('btCancelar').onclick = () => cancelar(false);
+
+// ---------- configurar ----------
+async function abrirConfig() {
+  $('cNome').value = cfg.nome || ''; $('cMic').checked = !!cfg.mic; $('cNfe').checked = cfg.nfe !== false;
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    $('cCam').innerHTML = '<option value="">Padrão do computador</option>' + devs.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Câmera ' + (i + 1))}</option>`).join('');
+    $('cCam').value = cfg.cam || '';
+  } catch (e) {}
+  await atualizarPasta();
+  $('dConfig').showModal();
+}
+$('btConfig').onclick = abrirConfig;
+$('btPasta').onclick = escolherPasta;
+$('btConfigOk').onclick = async () => {
+  const mudouCam = cfg.cam !== $('cCam').value || cfg.mic !== $('cMic').checked;
+  cfg = { nome: $('cNome').value.trim() || 'Balcão 1', cam: $('cCam').value, mic: $('cMic').checked, nfe: $('cNfe').checked };
+  loja.set('cfg', cfg); $('dConfig').close(); mostrar(true);
+  if (mudouCam && !atual) await ligarCamera();
+  foco();
+};
+$('stCam').onclick = () => atual ? null : ligarCamera();
+$('btLigarCam').onclick = ligarCamera;
+$('stPasta').onclick = async () => { if (!pasta) await escolherPasta(); else { await pastaPronta(true); await atualizarPasta(); } foco(); };
+$('aOk').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('aOk').click(); } };
+
+// o leitor de código de barras digita como teclado: qualquer clique solto volta o foco para o campo
+document.addEventListener('click', e => { if (!e.target.closest('button,input,select,dialog,a,label')) foco(); });
+window.addEventListener('beforeunload', e => { if (atual) { e.preventDefault(); e.returnValue = ''; } });
+
+// ---------- instalar como app ----------
+let pedidoInstalar = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; $('btInstalar').hidden = false; });
+$('btInstalar').onclick = async () => { if (!pedidoInstalar) return; pedidoInstalar.prompt(); await pedidoInstalar.userChoice; pedidoInstalar = null; $('btInstalar').hidden = true; };
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// ---------- início ----------
+(async () => {
+  try { pasta = (await kv('pasta')) || null; } catch (e) {}
+  if (sessao) { try { await abrirCaixa(); } catch (e) { mostrar(false); } }
+  else { mostrar(false); $('iNome').focus(); }
+})();
+</script>
+</body>
+</html>
