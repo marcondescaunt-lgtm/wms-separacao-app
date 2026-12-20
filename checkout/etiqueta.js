@@ -100,7 +100,18 @@
   const num = v => (v === '' || v === undefined || isNaN(Number(v))) ? null : Number(v);
   const esc = (v, f, min = 0) => { const n = num(v); return n === null ? v : String(Math.max(min, Math.round(n * f))); };
 
+  // Correções no ZPL do Bling antes de reduzir:
+  // - "Pedido: 19113613656349" (número longo da Shopify) passava por cima do "Contrato:": estreita a fonte para caber à esquerda
+  function ajustarBling(zpl) {
+    return zpl.replace(/(\^A0[NRIB]?,)(\d+),(\d+)((?:\^FB[^\^]*)?(?:\^FH\\?)?\^FD)(Pedido: [^\^]*)/g, (t, a, h, w, meio, txt) => {
+      const max = 215; // pontos livres até onde começa o "Contrato:" centralizado
+      const larg = Math.floor(max / (txt.length * 0.56));
+      return larg < Number(w) ? `${a}${h},${Math.max(14, larg)}${meio}${txt}` : t;
+    });
+  }
+
   async function reduzir(zpl, f, ox, oy) {
+    zpl = ajustarBling(zpl);
     const out = [];
     let fonteCod = '0';
     for (const cmd of separarComandos(zpl)) {
@@ -168,7 +179,7 @@
     for (const e of etiquetas) {
       const pw = Number((e.match(/\^PW(\d+)/) || [])[1]) || LARG;
       const ll = Number((e.match(/\^LL(\d+)/) || [])[1]) || 1200;
-      const livre = ALT - DANFE_ALT - 6;
+      const livre = ALT - DANFE_ALT - 6 - 28; // folga no fim: a Zebra cortava a última linha do remetente
       const f = Math.min(LARG / pw, livre / ll, 1);
       const ox = Math.round((LARG - pw * f) / 2), oy = DANFE_ALT + 4;
       const corpo = await reduzir(e, f, ox, oy);
