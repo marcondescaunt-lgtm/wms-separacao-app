@@ -246,12 +246,19 @@ $('btAtualizar').addEventListener('click', () => carregarLista());
 $('iBusca').addEventListener('input', () => desenharLista());
 async function carregarLista(silencioso) {
   ocupado = true;
-  if (!silencioso) { $('contLista').textContent = 'Buscando no Bling…'; $('btAtualizar').disabled = true; }
+  if (!silencioso) {
+    $('btAtualizar').disabled = true;
+    // mostra na hora a última lista guardada no celular enquanto busca a atual
+    const salva = guarda.get('lista', null);
+    if (!pedidos.length && salva && salva.pedidos && salva.pedidos.length) { pedidos = salva.pedidos; desenharLista(); $('contLista').textContent += ' · atualizando…'; }
+    else $('contLista').textContent = 'Buscando no Bling…';
+  }
   try {
     const j = await api('listar');
     if (!j.ok) { if (/PIN/.test(j.erro || '')) { guarda.del('sessao'); tela('tEntrar'); msg('mEntrar', j.erro); return; } msg('mLista', j.erro); return; }
     msg('mLista', '');
     pedidos = j.pedidos || [];
+    guarda.set('lista', { t: Date.now(), pedidos });
     desenharLista();
   } catch (err) { msg('mLista', 'Sem conexão com o servidor. ' + err.message); }
   finally { ocupado = false; $('btAtualizar').disabled = false; }
