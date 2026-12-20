@@ -345,7 +345,7 @@ function bipar(codigoLido) {
   }
   bip[c] = (bip[c] || 0) + 1; ultimo = c;
   const pronto = desenharItens();
-  if (pronto) { som('fim'); fecharCam(); alerta('ok', 'Tudo certo!', 'Todas as peças conferem.', 'Toque em Concluir para mandar o pedido para Separado.'); }
+  if (pronto) { fecharCam(); concluir(); }
   else som('ok');
 }
 $('fScan').addEventListener('submit', e => { e.preventDefault(); const v = $('iScan').value; $('iScan').value = ''; bipar(v); focaScan(); });
@@ -360,17 +360,20 @@ function alerta(tipo, tit, txt, txt2) {
 }
 $('aOk').addEventListener('click', () => { $('alerta').className = ''; focaScan(); });
 
-$('btConcluir').addEventListener('click', async () => {
-  const bt = $('btConcluir'); bt.disabled = true; bt.textContent = 'Enviando ao Bling…'; msg('mSep', '');
+let concluindo = false;
+async function concluir() {
+  if (concluindo || !atual) return; concluindo = true;
+  const bt = $('btConcluir'); bt.hidden = false; bt.disabled = true; bt.textContent = 'Enviando ao Bling…'; msg('mSep', '');
   try {
     const j = await api('concluir', { pedidoId: atual.id, numero: atual.numero, bipados: bip, erros, segundos: Math.round((Date.now() - inicio) / 1000) });
-    if (!j.ok) { som('erro'); msg('mSep', j.erro || 'Não deu para concluir.'); return; }
+    if (!j.ok) { som('erro'); msg('mSep', (j.erro || 'Não deu para mandar ao Bling.') + ' Toque em Concluir para tentar de novo.'); alerta('erro', 'NÃO FOI PARA SEPARADO', j.erro || 'O Bling não aceitou a mudança.', 'Toque em Concluir para tentar de novo.'); return; }
     guarda.del('bip_' + atual.id);
     som('fim'); alerta('ok', 'Separado!', `Pedido #${atual.numero} foi para Separado no Bling.`, 'Leve as peças para o balcão.');
     atual = null; bip = {}; abrirLista();
-  } catch (err) { msg('mSep', 'Sem conexão. Tente de novo. ' + err.message); }
-  finally { bt.disabled = false; bt.textContent = 'Concluir: mandar para Separado'; }
-});
+  } catch (err) { som('erro'); msg('mSep', 'Sem conexão: o pedido NÃO foi para Separado. Toque em Concluir para tentar de novo. ' + err.message); alerta('erro', 'SEM CONEXÃO', 'O pedido ainda não foi para Separado.', 'Toque em Concluir para tentar de novo.'); }
+  finally { concluindo = false; bt.disabled = false; bt.textContent = 'Concluir: mandar para Separado'; }
+}
+$('btConcluir').addEventListener('click', concluir);
 
 $('btVoltar').addEventListener('click', async () => {
   if (Object.keys(bip).length) {
