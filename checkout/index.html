@@ -450,18 +450,24 @@ async function abrirCaixa() {
   await ligarCamera();
   await atualizarPasta();
   await carregarLista();
-  clearInterval(timerLista); timerLista = setInterval(() => { if (!atual) carregarLista(); }, 60e3);
+  clearInterval(timerLista); timerLista = setInterval(() => { if (!atual && !document.hidden) carregarLista(); }, 30e3);
   foco();
 }
 
 // ---------- lista de pedidos ----------
+// Atualiza sozinha a cada 30 s (só com nenhum pedido aberto e a janela à vista) e quando a janela volta a aparecer.
+let carregandoLista = false;
+document.addEventListener('visibilitychange', () => { if (!document.hidden && sessao && !atual) carregarLista(); });
 async function carregarLista() {
+  if (carregandoLista) return;
+  carregandoLista = true;
   try {
     const r = await api('listar');
     if (!r.ok) { if (/PIN/.test(r.erro || '')) { loja.del('sessao'); location.reload(); } throw new Error(r.erro); }
     pedidos = r.pedidos || [];
     const sep = pedidos.filter(p => p.separado).length;
-    $('contLista').textContent = pedidos.length ? `${sep} separados prontos para embalar · ${pedidos.length - sep} ainda em Separar` : 'Nenhum pedido esperando.';
+    const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    $('contLista').textContent = (pedidos.length ? `${sep} separados prontos para embalar · ${pedidos.length - sep} ainda em Separar` : 'Nenhum pedido esperando.') + ` · atualizado ${hora}`;
     $('lista').innerHTML = pedidos.length ? pedidos.map(p => `
       <button class="card" data-id="${p.id}">
         <div class="l1"><span class="num">${esc(p.numero)}</span>
@@ -469,6 +475,7 @@ async function carregarLista() {
         <div class="l2">${esc(p.cliente)} · ${esc(String(p.data || '').split('-').reverse().join('/'))}</div>
       </button>`).join('') : '<div class="vazio">Nada para embalar agora.</div>';
   } catch (e) { $('contLista').textContent = 'Não consegui carregar: ' + e.message; }
+  finally { carregandoLista = false; }
 }
 $('lista').onclick = e => { const b = e.target.closest('.card'); if (b) abrir(Number(b.dataset.id)); };
 $('btAtualizar').onclick = () => carregarLista().then(foco);
