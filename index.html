@@ -75,6 +75,7 @@ main{padding:16px;max-width:720px;margin:0 auto;padding-bottom:calc(120px + env(
 #cam .mira{position:absolute;left:8%;right:8%;top:38%;height:24%;border:3px solid var(--lima);border-radius:16px;box-shadow:0 0 0 2000px rgba(0,0,0,.35)}
 #cam .info{position:absolute;top:calc(16px + env(safe-area-inset-top));left:16px;right:16px;color:#fff;text-align:center;font-weight:600}
 #cam button{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#fff;color:var(--ink);min-width:200px}
+#cam #btLuz{bottom:calc(92px + env(safe-area-inset-bottom))}
 dialog{border:0;border-radius:18px;padding:20px;max-width:440px;width:calc(100% - 32px)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog h3{margin:0 0 8px;font-size:22px}
@@ -144,6 +145,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
   <video id="vid" playsinline muted></video>
   <div class="mira"></div>
   <div class="info" id="camInfo">Aponte para o código de barras da etiqueta</div>
+  <button id="btLuz" hidden>Lanterna</button>
   <button id="btFecharCam">Fechar câmera</button>
 </div>
 <input type="file" id="iFoto" accept="image/*" capture="environment" hidden>
@@ -436,9 +438,24 @@ async function lerQuadro(fonte) {
   if (fonte.videoWidth) return lerZxing(fonte, quadro % 2 === 0);
   return (await lerZxing(fonte, true)) || lerZxing(fonte, false);   // foto: tenta a faixa e depois a imagem inteira
 }
+// Leitor: o nativo do navegador (Android/Chrome) ou o ZXing-C++ em WebAssembly (iPhone), que fica junto da página.
+const VENDOR = 'https://marcondescaunt-lgtm.github.io/wms-separacao-app/vendor/';
+const FORMATOS = ['code_128', 'code_39', 'code_93', 'codabar', 'itf', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code'];
+let motor = 'zxing-js';
 async function preparaDetector() {
-  if (detector !== null || !('BarcodeDetector' in window)) return;
-  try { const f = await BarcodeDetector.getSupportedFormats(); detector = new BarcodeDetector({ formats: ['code_128', 'code_39', 'code_93', 'codabar', 'itf', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code'].filter(x => f.includes(x)) }); } catch (e) { detector = null; }
+  if (detector !== null) return;
+  try {
+    if ('BarcodeDetector' in window) {
+      const f = await BarcodeDetector.getSupportedFormats();
+      if (f.includes('code_128')) { detector = new BarcodeDetector({ formats: FORMATOS.filter(x => f.includes(x)) }); motor = 'nativo'; return; }
+    }
+  } catch (e) {}
+  try {
+    if (!window.BarcodeDetectionAPI) await new Promise((ok, falha) => { const s = document.createElement('script'); s.src = VENDOR + 'barcode-detector.js'; s.onload = ok; s.onerror = falha; document.head.appendChild(s); });
+    const A = window.BarcodeDetectionAPI;
+    await A.prepareZXingModule({ overrides: { locateFile: (arq, pre) => arq.endsWith('.wasm') ? VENDOR + 'zxing_reader.wasm' : pre + arq }, fireImmediately: true });
+    detector = new A.BarcodeDetector({ formats: FORMATOS }); motor = 'zxing-wasm';
+  } catch (e) { detector = null; motor = 'zxing-js'; }
 }
 $('btCam').addEventListener('click', async () => {
   if (semVideo) { $('iFoto').click(); preparaDetector(); return; }   // este navegador não deixa vídeo: tira foto
@@ -447,10 +464,11 @@ $('btCam').addEventListener('click', async () => {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
   } catch (e) { semVideo = true; $('btCam').textContent = 'Foto'; $('iFoto').click(); return; }
   try { const tr = stream.getVideoTracks()[0]; const cap = tr.getCapabilities ? tr.getCapabilities() : {};
-    if (cap.focusMode && cap.focusMode.includes('continuous')) await tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
+    if (cap.focusMode && cap.focusMode.includes('continuous')) await tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+    $('btLuz').hidden = !cap.torch; } catch (e) {}
   const v = $('vid'); v.srcObject = stream; await v.play().catch(() => {});
   $('cam').classList.add('on'); $('camInfo').textContent = 'Aponte o código de barras para dentro do quadro, a uns 15 cm'; rodando = true;
-  let ultimoLido = '', quando = 0;
+  let ultimoLido = '', quando = 0, lidos = 0;
   const passo = async () => {
     if (!rodando) return;
     if (v.readyState >= 2) {
@@ -463,12 +481,15 @@ $('btCam').addEventListener('click', async () => {
         if ($('alerta').classList.contains('on')) fecharCam();
       }
     }
+    if (++lidos % 8 === 0 && !/^Lido/.test($('camInfo').textContent)) $('camInfo').textContent = 'Procurando código… (' + motor + ', ' + (v.videoWidth || 0) + 'x' + (v.videoHeight || 0) + ')';
     setTimeout(passo, detector ? 120 : 250);
   };
   passo();
 });
 function fecharCam() { rodando = false; if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } $('cam').classList.remove('on'); focaScan(); }
 $('btFecharCam').addEventListener('click', fecharCam);
+let luz = false;
+$('btLuz').addEventListener('click', async () => { try { luz = !luz; await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: luz }] }); } catch (e) {} });
 $('iFoto').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const img = new Image(); img.src = URL.createObjectURL(f); await img.decode().catch(() => {});
