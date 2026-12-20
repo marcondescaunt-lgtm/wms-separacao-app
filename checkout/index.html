@@ -211,8 +211,10 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
     <div id="cPasta" style="flex:1;color:var(--sub)">Nenhuma pasta escolhida</div>
     <button class="sec" id="btPasta" type="button">Escolher pasta</button>
   </div>
+  <p class="dica" id="cTeste" style="font-weight:600"></p>
   <p class="dica">Cada dia ganha uma subpasta (ex.: 2026-12-20). O vídeo leva o número do pedido, a data, a hora e o nome de quem embalou.</p>
   <div class="bts">
+    <button class="sec" id="btTesteImp" type="button">Imprimir etiqueta de teste</button>
     <button class="prim" id="btConfigOk">Salvar</button>
   </div>
 </dialog>
@@ -753,6 +755,30 @@ async function abrirConfig() {
   $('dConfig').showModal();
 }
 $('btConfig').onclick = abrirConfig;
+// etiqueta de teste: confere a impressão direta sem bipar e sem emitir nota
+$('btTesteImp').onclick = async () => {
+  const agora = new Date().toLocaleString('pt-BR');
+  const zpl = `^XA^CI28^PW800^LL1200^FO40,40^GB720,1120,6^FS^CF0,70^FO80,120^FDTESTE DE IMPRESSAO^FS^CF0,45^FO80,230^FDCheckout Caunt - ${cfg.nome || ''}^FS^FO80,300^FD${agora}^FS^FO80,420^BCN,160,Y,N,N^FD123456789^FS^CF0,40^FO80,700^FDSe saiu sem abrir janela,^FS^FO80,760^FDa impressao direta funciona.^FS^XZ`;
+  const bt = $('btTesteImp'); bt.disabled = true; $('cTeste').textContent = 'Mandando para a impressora…';
+  try {
+    if (window.caixaDesktop && window.caixaDesktop.imprimirZpl) {
+      const r = await window.caixaDesktop.imprimirZpl(zpl).catch(err => { throw new Error(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); });
+      $('cTeste').textContent = 'Etiqueta de teste enviada direto para ' + (r.impressora || 'a Zebra') + '.';
+    } else {
+      const bp = await zebraBP();
+      if (bp) {
+        const r = await fetch(bp.base + '/write', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ device: bp.dev, data: zpl }) });
+        if (!r.ok) throw new Error('A Zebra recusou (HTTP ' + r.status + ').');
+        $('cTeste').textContent = 'Etiqueta de teste enviada pelo Zebra Browser Print para ' + (bp.dev.name || 'a Zebra') + '.';
+      } else {
+        await previa(zpl);
+        if (!pngAtual) throw new Error('Não consegui desenhar a etiqueta.');
+        await imprimirImagem(pngAtual);
+      }
+    }
+  } catch (e) { $('cTeste').textContent = 'Não imprimiu: ' + e.message; }
+  finally { bt.disabled = false; }
+};
 $('btPasta').onclick = escolherPasta;
 $('btConfigOk').onclick = async () => {
   const mudouCam = cfg.cam !== $('cCam').value || cfg.mic !== $('cMic').checked;
