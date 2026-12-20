@@ -477,6 +477,10 @@ async function preparaDetector() {
 $('btCam').addEventListener('click', async () => {
   if (semVideo) { $('iFoto').click(); preparaDetector(); return; }   // este navegador não deixa vídeo: tira foto
   await preparaDetector();
+  clearTimeout(timerDesligaCam);
+  // a câmera fica ligada entre um pedido e outro: assim o celular não pede permissão de novo a cada vez
+  const viva = stream && stream.getVideoTracks().some(t => t.readyState === 'live');
+  if (!viva) {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
   } catch (e) { semVideo = true; $('btCam').textContent = 'Foto'; $('iFoto').click(); return; }
@@ -485,7 +489,8 @@ $('btCam').addEventListener('click', async () => {
     // iPhone Pro não foca de perto: aproxima com zoom para ler de uns 25 cm
     if (cap.zoom && cap.zoom.max >= 1.5) await tr.applyConstraints({ advanced: [{ zoom: Math.min(2, cap.zoom.max) }] });
     $('btLuz').hidden = !cap.torch; } catch (e) {}
-  const v = $('vid'); v.srcObject = stream; await v.play().catch(() => {});
+  }
+  const v = $('vid'); if (v.srcObject !== stream) v.srcObject = stream; await v.play().catch(() => {});
   $('cam').classList.add('on'); $('camInfo').textContent = 'Aponte o código de barras para o quadro, a uns 25 cm (um palmo e meio)'; rodando = true;
   let ultimoLido = '', quando = 0, lidos = 0;
   const passo = async () => {
@@ -505,9 +510,16 @@ $('btCam').addEventListener('click', async () => {
   };
   passo();
 });
-function fecharCam() { rodando = false; if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } $('cam').classList.remove('on'); focaScan(); }
+// fechar só esconde a câmera; ela desliga de verdade depois de 10 min sem uso ou quando o app sai da tela
+let timerDesligaCam = null, luz = false;
+function desligaCam() { clearTimeout(timerDesligaCam); if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
+function fecharCam() {
+  rodando = false; $('cam').classList.remove('on'); focaScan();
+  if (luz && stream) { luz = false; stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); }
+  clearTimeout(timerDesligaCam); timerDesligaCam = setTimeout(desligaCam, 10 * 60e3);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (rodando) fecharCam(); desligaCam(); } });
 $('btFecharCam').addEventListener('click', fecharCam);
-let luz = false;
 $('btLuz').addEventListener('click', async () => { try { luz = !luz; await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: luz }] }); } catch (e) {} });
 $('iFoto').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
