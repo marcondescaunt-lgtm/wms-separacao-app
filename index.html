@@ -113,6 +113,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
       <div class="cont" id="contLista">Carregando…</div>
       <button class="sec" id="btAtualizar">Atualizar</button>
     </div>
+    <input id="iBusca" type="search" inputmode="search" autocomplete="off" placeholder="Buscar nº do pedido ou nome do cliente" style="margin-bottom:12px">
     <div id="mLista"></div>
     <div id="lista"></div>
     <p class="rod">Pedidos do Varejo e da Shopify na situação <b>Separar</b> do Bling. A lista atualiza sozinha a cada minuto.</p>
@@ -242,6 +243,7 @@ function confirmaSaida() { return Object.keys(bip).length === 0; }
 // ---------- lista ----------
 function abrirLista() { cabec('Separar', sessao.nome + ' · Varejo e Shopify'); tela('tLista'); carregarLista(); }
 $('btAtualizar').addEventListener('click', () => carregarLista());
+$('iBusca').addEventListener('input', () => desenharLista());
 async function carregarLista(silencioso) {
   ocupado = true;
   if (!silencioso) { $('contLista').textContent = 'Buscando no Bling…'; $('btAtualizar').disabled = true; }
@@ -258,7 +260,12 @@ function desenharLista() {
   const pecas = pedidos.reduce((s, p) => s + p.itens.reduce((a, i) => a + i.quantidade, 0), 0);
   $('contLista').textContent = pedidos.length ? `${pedidos.length} pedido${pedidos.length > 1 ? 's' : ''} · ${pecas} peça${pecas > 1 ? 's' : ''}` : 'Nada para separar';
   if (!pedidos.length) { $('lista').innerHTML = '<div class="vazio"><b>Nenhum pedido em Separar.</b><br>Quando entrar pedido novo, ele aparece aqui.</div>'; return; }
-  $('lista').innerHTML = pedidos.map(p => {
+  // busca: número do Bling, número da loja (ex.: 15155 ou 18228) ou nome do cliente
+  const q = $('iBusca').value.trim().toLowerCase().replace(/^#/, '');
+  const sem = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const lista = !q ? pedidos : pedidos.filter(p => String(p.numero).includes(q) || String(p.numeroLoja).includes(q) || sem(p.obs).includes('#' + q) || sem(p.cliente).includes(sem(q)));
+  if (!lista.length) { $('lista').innerHTML = `<div class="vazio"><b>Nenhum pedido em Separar com “${esc(q)}”.</b><br>Confira o número, ou o pedido já pode ter sido separado.</div>`; return; }
+  $('lista').innerHTML = lista.map(p => {
     const q = p.itens.reduce((a, i) => a + i.quantidade, 0);
     const res = p.reserva && p.reserva !== sessao.nome ? `<span class="tag res">Com ${esc(p.reserva)}</span>` : p.reserva ? '<span class="tag res">Com você</span>' : '';
     const fal = p.falta ? `<span class="tag falta">Falta: ${esc(p.falta.nome)}</span>` : '';
