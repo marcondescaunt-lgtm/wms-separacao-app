@@ -107,7 +107,7 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
 </head>
 <body>
 <header>
-  <div><h1>Checkout<small id="subt">Varejo e Shopify · Caunt</small></h1></div>
+  <div><h1>Checkout<small id="subt">Varejo, Shopify e Mercado Livre · Caunt</small></h1></div>
   <div class="esp"></div>
   <button class="st" id="stCam" hidden title="Webcam"><i></i><span>Câmera</span></button>
   <button class="st" id="stPasta" hidden title="Pasta dos vídeos"><i></i><span>Pasta</span></button>
@@ -428,7 +428,7 @@ function estado(id, ok, txt) { const b = $(id); b.hidden = false; b.className = 
 function mostrar(logado) {
   $('tEntrar').hidden = logado; $('tCaixa').hidden = !logado;
   for (const id of ['btConfig', 'btSair']) $(id).hidden = !logado;
-  $('subt').textContent = logado ? `${sessao.nome} · ${cfg.nome || 'Checkout'}` : 'Varejo e Shopify · Caunt';
+  $('subt').textContent = logado ? `${sessao.nome} · ${cfg.nome || 'Checkout'}` : 'Varejo, Shopify e Mercado Livre · Caunt';
 }
 async function entrar(nome, pin) {
   sessao = { nome, pin };
@@ -546,7 +546,7 @@ $('fScan').onsubmit = async e => {
     if (!v) return;
     let p = acharPedido(v);
     if (!p) { msg('mScan', 'Procurando o pedido…', 'info'); await carregarLista(); p = acharPedido(v); msg('mScan', ''); }
-    if (!p) { som('erro'); return alerta('Pedido não encontrado', `O pedido ${v} não está em Separado nem em Separar (Varejo e Shopify). Confira o número.`); }
+    if (!p) { som('erro'); return alerta('Pedido não encontrado', `O pedido ${v} não está em Separado nem em Separar (Varejo, Shopify e Mercado Livre). Confira o número.`); }
     return abrir(p.id);
   }
   if (fase === 'etiqueta') {
@@ -584,7 +584,12 @@ async function finalizar() {
     if (!r.ok) { msg('mScan', ''); som('erro'); ocupado = false; desenharItens(); await alerta('Não deu para finalizar', r.erro); return; }
     ultimoEvento = { t: Date.now(), ok: true, txt: 'CONFERIDO' }; eventos.push(new Date().toLocaleTimeString('pt-BR') + ' CONFERIDO');
     msg('mScan', `Pedido ${p.numero} conferido.`, 'ok'); som('fim');
-    if (!cfg.nfe) { ocupado = false; return proximo(); }
+    if (!cfg.nfe || r.semNfe) {
+      ocupado = false;
+      // Mercado Livre: o checkout só confere; a nota e a etiqueta do Mercado Envios saem como hoje
+      if (r.semNfe) { await proximo(); return alerta('Pedido conferido', r.aviso || 'Imprima a nota e a etiqueta deste pedido como hoje.', 'ok'); }
+      return proximo();
+    }
     // a câmera continua gravando até a etiqueta estar colada
     fase = 'etiqueta'; $('btFinalizar').hidden = true; $('btCancelar').hidden = true; $('dicaFim').hidden = true;
     $('vEtq').hidden = false; $('iScan').placeholder = 'Bipe o próximo pedido quando a etiqueta estiver colada';
