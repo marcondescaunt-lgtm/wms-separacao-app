@@ -177,6 +177,7 @@ const guarda = {
   del(k) { try { localStorage.removeItem('wms_' + k); } catch (e) {} }
 };
 
+const feitos = {};   // id -> quando foi concluído neste celular
 let sessao = guarda.get('sessao', null);   // {nome, pin}
 let pedidos = [];
 let atual = null;                           // pedido em separação
@@ -257,7 +258,9 @@ async function carregarLista(silencioso) {
     const j = await api('listar');
     if (!j.ok) { if (/PIN/.test(j.erro || '')) { guarda.del('sessao'); tela('tEntrar'); msg('mEntrar', j.erro); return; } msg('mLista', j.erro); return; }
     msg('mLista', '');
-    pedidos = j.pedidos || [];
+    // pedido concluído há pouco neste celular não volta para a lista (o Bling demora a atualizar)
+    for (const k in feitos) if (Date.now() - feitos[k] > 15 * 60e3) delete feitos[k];
+    pedidos = (j.pedidos || []).filter(p => !feitos[p.id]);
     guarda.set('lista', { t: Date.now(), pedidos });
     desenharLista();
   } catch (err) { msg('mLista', 'Sem conexão com o servidor. ' + err.message); }
@@ -375,7 +378,8 @@ async function concluir() {
     const j = await api('concluir', { pedidoId: atual.id, numero: atual.numero, bipados: bip, erros, segundos: Math.round((Date.now() - inicio) / 1000) });
     if (!j.ok) { som('erro'); msg('mSep', (j.erro || 'Não deu para mandar ao Bling.') + ' Toque em Concluir para tentar de novo.'); alerta('erro', 'NÃO FOI PARA SEPARADO', j.erro || 'O Bling não aceitou a mudança.', 'Toque em Concluir para tentar de novo.'); return; }
     guarda.del('bip_' + atual.id);
-    som('fim'); alerta('ok', 'Separado!', `Pedido #${atual.numero} foi para Separado no Bling.`, 'Leve as peças para o balcão.');
+    som('fim'); alerta('ok', 'Separado!', j.jaEstava ? `Pedido #${atual.numero} já estava em Separado no Bling.` : `Pedido #${atual.numero} foi para Separado no Bling.`, 'Leve as peças para o balcão.');
+    feitos[atual.id] = Date.now(); pedidos = pedidos.filter(p => p.id !== atual.id); guarda.set('lista', { t: Date.now(), pedidos });
     atual = null; bip = {}; abrirLista();
   } catch (err) { som('erro'); msg('mSep', 'Sem conexão: o pedido NÃO foi para Separado. Toque em Concluir para tentar de novo. ' + err.message); alerta('erro', 'SEM CONEXÃO', 'O pedido ainda não foi para Separado.', 'Toque em Concluir para tentar de novo.'); }
   finally { concluindo = false; bt.disabled = false; bt.textContent = 'Concluir: mandar para Separado'; }
