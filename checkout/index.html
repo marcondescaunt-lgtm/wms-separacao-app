@@ -56,6 +56,10 @@ button.st{border:0}
 .scanbox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .scan{font-size:22px;font-family:ui-monospace,Consolas,Menlo,monospace;min-height:60px;border-color:var(--verde)}
 .lista{overflow:auto;margin-top:12px;flex:1;min-height:120px}
+.abas{display:flex;gap:8px;margin-top:12px}
+.abas button{flex:1;min-height:48px;border-radius:12px;border:2px solid var(--linha);background:var(--card);color:var(--sub);font-weight:600}
+.abas button.on{border-color:#2a3a8c;color:#2a3a8c;background:#eef2ff}
+.card.emb{border-style:dashed}
 .card{display:block;width:100%;text-align:left;background:var(--card);border:2px solid var(--linha);border-radius:14px;padding:10px 14px;margin:0 0 8px;min-height:auto;font-weight:400;color:var(--ink)}
 .card:hover{border-color:var(--verde)}
 .card .l1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
@@ -154,6 +158,10 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
 
     <!-- sem pedido aberto -->
     <div class="col" id="vLista" style="flex:1">
+      <div class="abas">
+        <button type="button" class="on" id="abaEmbalar">Para embalar</button>
+        <button type="button" id="abaEmbalados">Já embalados (reimprimir etiqueta)</button>
+      </div>
       <div style="display:flex;align-items:center;gap:8px;margin-top:12px">
         <div id="contLista" style="flex:1;color:var(--sub);font-size:15px">Carregando pedidos…</div>
         <button class="sec" id="btAtualizar">Atualizar</button>
@@ -243,6 +251,7 @@ const loja = { get(k, d) { try { const v = localStorage.getItem('ck_' + k); retu
   set(k, v) { try { localStorage.setItem('ck_' + k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem('ck_' + k); } catch (e) {} } };
 
 let sessao = loja.get('sessao', null);
+let embalados = [], aba = 'embalar';
 let pedidos = [], atual = null, bip = {}, erros = 0, inicio = 0, eventos = [], ocupado = false, timerLista = null;
 let cfg = Object.assign({ nome: 'Balcão 1', cam: '', mic: true, nfe: true }, loja.get('cfg', {}));
 let fase = 'bipando'; // bipando | etiqueta
@@ -473,19 +482,82 @@ async function carregarLista(forcar) {
     const r = await api('listar', forcar ? { forcarLista: true } : {});
     if (!r.ok) { if (/PIN/.test(r.erro || '')) { loja.del('sessao'); location.reload(); } throw new Error(r.erro); }
     pedidos = r.pedidos || [];
-    const sep = pedidos.filter(p => p.separado).length;
-    const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    $('contLista').textContent = (pedidos.length ? `${sep} separados prontos para embalar · ${pedidos.length - sep} ainda em Separar` : 'Nenhum pedido esperando.') + ` · atualizado ${hora}`;
-    $('lista').innerHTML = pedidos.length ? pedidos.map(p => `
-      <button class="card" data-id="${p.id}">
-        <div class="l1"><span class="num">${esc(p.numero)}</span>
-          <span>${p.separado ? '<span class="tag sep">Separado</span>' : '<span class="tag nsep">Ainda em Separar</span>'}<span class="tag loja">${esc(p.loja)}${p.numeroLoja ? ' ' + esc(p.numeroLoja) : ''}</span>${p.reserva ? `<span class="tag res">Com ${esc(p.reserva)}</span>` : ''}</span></div>
-        <div class="l2">${esc(p.cliente)}${p.cliente ? ' · ' : ''}${esc(String(p.data || '').split('-').reverse().join('/'))}${p.separadoEm ? ' · separado às ' + new Date(p.separadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}</div>
-      </button>`).join('') : '<div class="vazio">Nada para embalar agora.</div>';
+    embalados = r.embalados || [];
+    listaHora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    desenharLista();
   } catch (e) { $('contLista').textContent = 'Não consegui carregar: ' + e.message; }
   finally { carregandoLista = false; }
 }
-$('lista').onclick = e => { const b = e.target.closest('.card'); if (b) abrir(Number(b.dataset.id)); };
+let listaHora = '';
+const horaCurta = iso => iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+function desenharLista() {
+  $('abaEmbalar').classList.toggle('on', aba === 'embalar'); $('abaEmbalados').classList.toggle('on', aba === 'embalados');
+  $('abaEmbalar').textContent = `Para embalar (${pedidos.length})`;
+  $('abaEmbalados').textContent = `Já embalados (${embalados.length}) · reimprimir`;
+  if (aba === 'embalados') {
+    $('contLista').textContent = 'Conferidos aqui nos últimos 2 dias. Toque num pedido para imprimir a mesma etiqueta de novo.' + (listaHora ? ` · atualizado ${listaHora}` : '');
+    $('lista').innerHTML = embalados.length ? embalados.map(p => `
+      <button class="card emb" data-id="${p.id}" data-emb="1">
+        <div class="l1"><span class="num">${esc(p.numero)}</span>
+          <span><span class="tag sep">Embalado</span><span class="tag loja">${esc(p.loja)}</span></span></div>
+        <div class="l2">${p.cliente ? esc(p.cliente) + ' · ' : ''}${esc(new Date(p.em).toLocaleDateString('pt-BR'))} às ${esc(horaCurta(p.em))}${p.operador ? ' · ' + esc(p.operador) : ''}</div>
+      </button>`).join('') : '<div class="vazio">Nenhum pedido embalado nos últimos 2 dias.</div>';
+    return;
+  }
+  const sep = pedidos.filter(p => p.separado).length;
+  $('contLista').textContent = (pedidos.length ? `${sep} separados prontos para embalar · ${pedidos.length - sep} ainda em Separar` : 'Nenhum pedido esperando.') + (listaHora ? ` · atualizado ${listaHora}` : '');
+  $('lista').innerHTML = pedidos.length ? pedidos.map(p => `
+      <button class="card" data-id="${p.id}">
+        <div class="l1"><span class="num">${esc(p.numero)}</span>
+          <span>${p.separado ? '<span class="tag sep">Separado</span>' : '<span class="tag nsep">Ainda em Separar</span>'}<span class="tag loja">${esc(p.loja)}${p.numeroLoja ? ' ' + esc(p.numeroLoja) : ''}</span>${p.reserva ? `<span class="tag res">Com ${esc(p.reserva)}</span>` : ''}</span></div>
+        <div class="l2">${esc(p.cliente)}${p.cliente ? ' · ' : ''}${esc(String(p.data || '').split('-').reverse().join('/'))}${p.separadoEm ? ' · separado às ' + horaCurta(p.separadoEm) : ''}</div>
+      </button>`).join('') : '<div class="vazio">Nada para embalar agora.</div>';
+}
+$('abaEmbalar').onclick = () => { aba = 'embalar'; desenharLista(); foco(); };
+$('abaEmbalados').onclick = () => { aba = 'embalados'; desenharLista(); foco(); };
+$('lista').onclick = e => {
+  const b = e.target.closest('.card'); if (!b) return;
+  if (b.dataset.emb) { const p = embalados.find(x => String(x.id) === b.dataset.id); if (p) pedirReimpressao(p); return; }
+  abrir(Number(b.dataset.id));
+};
+function acharEmbalado(txt) {
+  const t = String(txt).trim().replace(/^#/, '').toUpperCase();
+  return embalados.find(p => String(p.numero) === t) || null;
+}
+async function pedirReimpressao(p) {
+  if (ocupado || atual) return;
+  if (!(await confirma(`Reimprimir a etiqueta do pedido ${p.numero}?`,
+    'Imprime de novo a mesma etiqueta com o DANFE, da nota que já foi emitida. Não emite outra nota nem gera outro envio.', 'Reimprimir'))) return foco();
+  reimprimir(p);
+}
+// Reimpressão: só lê a nota que já existe (soLer: o servidor nunca gera nem envia nota nesse caminho) e a mesma etiqueta do Bling.
+async function reimprimir(p) {
+  if (ocupado || atual) return;
+  ocupado = true;
+  try {
+    msg('mScan', `Pedido ${p.numero}: buscando a nota…`, 'info');
+    let nf;
+    for (let t = 1; ; t++) { nf = await api('nfe', { pedidoId: p.id, soLer: true }); if (nf.ok && nf.ocupado && t < 5) { await espera(2000 * t); continue; } break; }
+    if (!nf.ok) throw new Error(nf.erro || 'Não achei a nota deste pedido.');
+    if (!nf.autorizada) throw new Error(nf.ocupado ? 'O Bling está ocupado. Tente de novo em alguns segundos.' : `A nota ${nf.nfeNumero || ''} ainda não está autorizada.`);
+    msg('mScan', `Pedido ${p.numero}: buscando a etiqueta da nota ${nf.nfeNumero}…`, 'info');
+    let et;
+    for (let t = 1; ; t++) { et = await api('etiqueta', { pedidoId: p.id, nfeId: nf.nfeId }); if (et.ok && !et.pronta && t < 5) { await espera(3000); continue; } break; }
+    if (!et.ok) throw new Error(et.erro || 'A etiqueta não veio.');
+    if (!et.pronta) throw new Error(et.aviso || 'O Bling não devolveu a etiqueta agora. Tente de novo em alguns segundos.');
+    let zpl;
+    if (et.soDanfe) { const ml = await etiquetaMlBling(nf.nfeId); zpl = ml.zpl || EtiquetaUnica.montarSoDanfe(et.danfe); }
+    else { if (!et.zpl) throw new Error(et.aviso || 'A etiqueta não veio em ZPL; imprima pelo Bling.'); zpl = await EtiquetaUnica.montarEtiquetaUnica(et.zpl, et.danfe); }
+    zplAtual = zpl; pngAtual = '';
+    await imprimir();
+    const falhou = $('psImp').classList.contains('erro');
+    const txt = $('psImp').querySelector('small'); 
+    zplAtual = ''; pngAtual = '';
+    if (falhou) throw new Error('A impressão falhou: ' + (txt ? txt.textContent : ''));
+    msg('mScan', `Etiqueta do pedido ${p.numero} (NF ${nf.nfeNumero}) impressa de novo.`, 'ok');
+  } catch (e) { som('erro'); msg('mScan', `Pedido ${p.numero}: ${e.message}`); }
+  finally { ocupado = false; foco(); }
+}
 $('btAtualizar').onclick = () => carregarLista(true).then(foco);
 
 function acharPedido(txt) {
@@ -552,6 +624,7 @@ $('fScan').onsubmit = async e => {
     if (!v) return;
     let p = acharPedido(v);
     if (!p) { msg('mScan', 'Procurando o pedido…', 'info'); await carregarLista(true); p = acharPedido(v); msg('mScan', ''); }
+    if (!p) { const e = acharEmbalado(v); if (e) return pedirReimpressao(e); }
     if (!p) { som('erro'); return alerta('Pedido não encontrado', `O pedido ${v} não está em Separado nem em Separar (Varejo, Shopify e Mercado Livre). Confira o número.`); }
     return abrir(p.id);
   }
