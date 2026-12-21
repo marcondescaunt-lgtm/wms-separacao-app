@@ -83,6 +83,14 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 .chk{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--linha);font-weight:500;margin:0}
 .chk input{width:24px;min-height:24px;height:24px;flex:none}
 .rod{color:var(--sub);font-size:13px;text-align:center;margin-top:24px}
+.saldo{display:flex;align-items:baseline;gap:10px;margin:12px 0}
+.saldo b{font:800 46px "Inter Tight",sans-serif;line-height:1}
+.modos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.modos button{padding:0 6px}
+.modos .on{background:var(--verde);color:#fff;border-color:var(--verde)}
+.qtd{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;gap:8px}
+.qtd input{text-align:center;font:800 28px "Inter Tight",sans-serif;min-height:60px}
+.qtd button{font-size:28px;min-height:60px;padding:0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -113,6 +121,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
       <div class="cont" id="contLista">Carregando…</div>
       <button class="sec" id="btAtualizar">Atualizar</button>
     </div>
+    <button class="sec" id="btEstoque" style="width:100%;margin-bottom:12px">Atualizar estoque</button>
     <input id="iBusca" type="search" inputmode="search" autocomplete="off" placeholder="Buscar nº do pedido ou nome do cliente" style="margin-bottom:12px">
     <div id="mLista"></div>
     <div id="lista"></div>
@@ -128,6 +137,36 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
     <div id="itens"></div>
     <button class="perigo" id="btFalta" style="width:100%;margin-top:6px">Falta peça</button>
     <button class="sec" id="btVoltar" style="width:100%;margin-top:8px">Voltar para a lista</button>
+  </section>
+
+  <!-- Estoque -->
+  <section class="tela" id="tEst">
+    <p id="eDica" style="color:var(--sub);margin:0 0 12px">Bipe a etiqueta da peça, ou toque em 123 e digite o código ou o nome.</p>
+    <div id="mEst"></div>
+    <div id="eLista"></div>
+    <div id="ePeca" hidden>
+      <h2 id="eNome" style="font-size:22px;line-height:1.2;margin:0"></h2>
+      <div id="eCod" style="color:var(--sub);font-family:ui-monospace,Menlo,monospace"></div>
+      <div class="saldo"><b id="eSaldo"></b><span>no estoque do Bling</span></div>
+      <div id="eObs" style="color:var(--sub);font-size:15px"></div>
+      <div id="eMuda">
+        <div class="modos" id="eModos">
+          <button type="button" class="sec" data-m="B">Contei</button>
+          <button type="button" class="sec" data-m="E">Entrou</button>
+          <button type="button" class="sec" data-m="S">Saiu</button>
+        </div>
+        <label for="iQtd" id="eRot"></label>
+        <div class="qtd">
+          <button type="button" class="sec" id="btMenos" aria-label="Diminuir">−</button>
+          <input id="iQtd" inputmode="numeric" autocomplete="off">
+          <button type="button" class="sec" id="btMais" aria-label="Aumentar">+</button>
+        </div>
+        <p id="ePrev" aria-live="polite" style="font-weight:600;min-height:1.5em"></p>
+        <button class="prim" id="btGravar">Gravar no Bling</button>
+      </div>
+      <button class="sec" id="btOutra" style="width:100%;margin-top:8px">Outra peça</button>
+    </div>
+    <button class="sec" id="btVoltarEst" style="width:100%;margin-top:8px">Voltar para os pedidos</button>
   </section>
 </main>
 
@@ -168,6 +207,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 {
 // A API fica sempre no n8n. A página pode vir do próprio n8n ou do GitHub Pages (onde a câmera ao vivo funciona).
 const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-separacao-api';
+const API_ESTOQUE = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-estoque-api';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = c => String(c || '').trim().replace(/\s+/g, '').replace(/^0+/, '').toUpperCase();
@@ -203,9 +243,9 @@ function som(tipo) {
 }
 
 // ---------- API ----------
-async function api(acao, dados = {}) {
+async function api(acao, dados = {}, url = API) {
   // sem resposta em 25 s (60 s no Concluir) desiste, para a lista não ficar travada esperando
-  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(acao === 'concluir' ? 60000 : 25000),
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(acao === 'concluir' || url === API_ESTOQUE ? 60000 : 25000),
     body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, ...dados }) });
   let j = null;
   try { j = await r.json(); } catch (e) {}
@@ -218,10 +258,12 @@ function msg(el, texto, tipo = 'erro') { $(el).innerHTML = texto ? `<div class="
 function tela(id) {
   for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id);
   $('btSair').hidden = id === 'tEntrar';
-  $('barra').hidden = id !== 'tSep';
+  $('barra').hidden = id !== 'tSep' && id !== 'tEst';
   clearInterval(timerLista);
   if (id === 'tLista') timerLista = setInterval(() => !ocupado && !document.hidden && carregarLista(true), 30000);
-  if (id === 'tSep') focaScan();
+  if (id === 'tEst') { $('fScan').hidden = false; $('btConcluir').hidden = true; }
+  $('iScan').placeholder = id === 'tEst' ? 'Bipe ou digite a peça' : 'Bipe a peça';
+  if (id === 'tSep' || id === 'tEst') focaScan();
 }
 function cabec(t, s) { $('titulo').innerHTML = esc(t) + `<small>${esc(s)}</small>`; }
 
@@ -338,12 +380,13 @@ function desenharItens() {
   guarda.set('bip_' + atual.id, { bip, erros, inicio });
   return pronto;
 }
-function focaScan() { setTimeout(() => { if (!$('alerta').classList.contains('on') && !$('dlg').open && $('tSep').classList.contains('on')) $('iScan').focus({ preventScroll: true }); }, 60); }
+function focaScan() { setTimeout(() => { if (!$('alerta').classList.contains('on') && !$('dlg').open && ($('tSep').classList.contains('on') || ($('tEst').classList.contains('on') && $('ePeca').hidden))) $('iScan').focus({ preventScroll: true }); }, 60); }
 
 // mesma etiqueta lida pela câmera de novo em menos de 2,5 s é a mesma peça (câmera ainda apontada), não conta nem dá erro
 let camUlt = '', camQuando = 0;
 function camRepetida(t) { return norm(t) === camUlt && Date.now() - camQuando < 2500; }
 function bipar(codigoLido, daCamera) {
+  if ($('tEst').classList.contains('on')) { if (daCamera) { camUlt = norm(codigoLido); camQuando = Date.now(); } buscarPeca(codigoLido); return; }
   if (!atual) return;
   const c = norm(codigoLido); if (!c) return;
   if (daCamera) { camUlt = c; camQuando = Date.now(); }
@@ -370,7 +413,7 @@ function bipar(codigoLido, daCamera) {
 $('fScan').addEventListener('submit', e => { e.preventDefault(); const v = $('iScan').value; $('iScan').value = ''; bipar(v); focaScan(); });
 $('iScan').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); const v = $('iScan').value; $('iScan').value = ''; bipar(v); } });
 $('btTeclado').addEventListener('click', () => { const i = $('iScan'); i.inputMode = i.inputMode === 'none' ? 'text' : 'none'; i.blur(); setTimeout(() => i.focus(), 30); });
-document.addEventListener('click', e => { if ($('tSep').classList.contains('on') && !e.target.closest('input,button,dialog,#alerta,#cam')) focaScan(); });
+document.addEventListener('click', e => { if (($('tSep').classList.contains('on') || $('tEst').classList.contains('on')) && !e.target.closest('input,button,dialog,#alerta,#cam')) focaScan(); });
 
 function alerta(tipo, tit, txt, txt2) {
   $('alerta').className = 'on ' + tipo; $('aTit').textContent = tit; $('aTxt').textContent = txt; $('aTxt2').textContent = txt2 || '';
@@ -436,6 +479,99 @@ function pergunta(tit, txt, botoes, manterCorpo) {
     d.showModal();
   });
 }
+
+// ---------- estoque ----------
+let achadas = [], peca = null, modo = 'B', chaveGrav = '', podeGravar = false, estOcupado = false, vezBusca = 0;
+const pausa = ms => new Promise(ok => setTimeout(ok, ms));
+// quando o Bling recusa por limite nada foi gravado: tenta de novo sozinho, até 3 vezes
+async function apiEstoque(acao, dados) {
+  for (let n = 1; ; n++) {
+    const j = await api(acao, dados, API_ESTOQUE);
+    if (!j.ocupado || n >= 3) return j;
+    await pausa(2000);
+  }
+}
+function limparPeca() { peca = null; achadas = []; $('ePeca').hidden = true; $('eLista').innerHTML = ''; $('eDica').hidden = false; }
+$('btEstoque').addEventListener('click', () => { cabec('Estoque', sessao.nome + ' · saldo no Bling'); limparPeca(); msg('mEst', ''); tela('tEst'); });
+$('btVoltarEst').addEventListener('click', () => { if (estOcupado) return; vezBusca++; limparPeca(); abrirLista(); });
+$('btOutra').addEventListener('click', () => { if (estOcupado) return; limparPeca(); msg('mEst', ''); focaScan(); });
+async function buscarPeca(texto) {
+  texto = String(texto || '').trim(); if (!texto || estOcupado) return;
+  const vez = ++vezBusca;
+  limparPeca(); msg('mEst', 'Buscando ' + texto + ' no Bling…', 'info');
+  try {
+    const j = await apiEstoque('buscar', { texto });
+    if (vez !== vezBusca) return;   // já bipou outra peça ou saiu da tela
+    if (!j.ok) { som('erro'); msg('mEst', j.erro || 'Não deu para buscar.'); return; }
+    podeGravar = !!j.podeGravar; achadas = j.pecas || [];
+    if (!achadas.length) { som('erro'); msg('mEst', 'Não achei “' + texto + '” no Bling.'); return; }
+    som('ok'); msg('mEst', '');
+    if (achadas.length === 1) { abrirPeca(achadas[0]); return; }
+    $('eLista').innerHTML = achadas.map((p, n) => `<button class="card" data-n="${n}"><div class="l1"><span>${esc(p.nome)}</span><span class="num">${esc(p.saldo)}</span></div><div class="l2">${esc(p.codigo)}</div></button>`).join('')
+      + (achadas.length >= 30 ? '<p class="rod">Mostrando 30 peças. Escreva mais do nome ou bipe a etiqueta.</p>' : '');
+  } catch (err) { if (vez === vezBusca) { som('erro'); msg('mEst', 'Sem conexão com o servidor. ' + err.message); } }
+  finally { focaScan(); }
+}
+$('eLista').addEventListener('click', e => { const b = e.target.closest('.card'); if (b) abrirPeca(achadas[Number(b.dataset.n)]); });
+function abrirPeca(p) {
+  peca = p; $('eLista').innerHTML = ''; $('eDica').hidden = true; $('ePeca').hidden = false;
+  $('eNome').textContent = p.nome; $('eCod').textContent = p.codigo;
+  $('eMuda').hidden = !podeGravar || p.kit;
+  mostraSaldo(); mudaModo('B'); $('iScan').blur(); scrollTo(0, 0);
+}
+function mostraSaldo() {
+  $('eSaldo').textContent = peca.saldo;
+  $('eObs').textContent = [peca.disponivel !== peca.saldo ? `Disponível para vender: ${peca.disponivel}.` : '', peca.outros ? `Em outros depósitos: ${peca.outros}.` : '',
+    peca.kit ? 'É um kit: o saldo vem das peças dele. Ajuste cada peça.' : !podeGravar ? 'Seu login só consulta o estoque.' : ''].filter(Boolean).join(' ');
+}
+function novaChave() { chaveGrav = Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+function mudaModo(m) {
+  modo = m; $('iQtd').value = '';
+  for (const b of $('eModos').children) { b.classList.toggle('on', b.dataset.m === m); b.setAttribute('aria-pressed', b.dataset.m === m); }
+  $('eRot').textContent = { B: 'Quantas peças tem na prateleira?', E: 'Quantas peças entraram?', S: 'Quantas peças saíram?' }[m];
+  previa();
+}
+// saldo final, ou null se a quantidade não serve
+function saldoFinal() {
+  const v = $('iQtd').value.trim(); if (!/^\d{1,4}$/.test(v)) return null;
+  const q = Number(v); return modo === 'B' ? q : modo === 'E' ? peca.saldo + q : peca.saldo - q;
+}
+function previa() {
+  novaChave();
+  const f = saldoFinal();
+  $('ePrev').textContent = f === null ? '' : f < 0 ? `Só tem ${peca.saldo} no estoque.` : f === peca.saldo ? 'O saldo não muda.' : `O saldo vai de ${peca.saldo} para ${f}.`;
+  $('btGravar').disabled = estOcupado || f === null || f < 0 || f === peca.saldo;
+}
+$('eModos').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !estOcupado) mudaModo(b.dataset.m); });
+$('iQtd').addEventListener('input', previa);
+// o leitor bipou com o cursor na quantidade: é outra peça, não um número
+$('iQtd').addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== 'Tab') return; const v = $('iQtd').value.trim(); if (v.length > 4) { e.preventDefault(); $('iQtd').value = ''; buscarPeca(v); } else if (e.key === 'Enter') $('iQtd').blur(); });
+function passoQtd(d) { if (estOcupado) return; const v = $('iQtd').value.trim(); const base = v === '' ? (modo === 'B' ? peca.saldo : 0) : Number(v) || 0; $('iQtd').value = Math.min(5000, Math.max(0, base + d)); previa(); }
+$('btMenos').addEventListener('click', () => passoQtd(-1));
+$('btMais').addEventListener('click', () => passoQtd(1));
+$('btGravar').addEventListener('click', async () => {
+  const f = saldoFinal(); if (estOcupado || f === null) return;
+  const chave = chaveGrav, p = peca, quantidade = Number($('iQtd').value);
+  estOcupado = true; previa(); chaveGrav = chave;
+  let ok = false;
+  try {
+    if (await pergunta('Gravar no Bling?', `${p.nome}: o saldo vai de ${p.saldo} para ${f}.`, ['Gravar', 'Cancelar']) !== 0) return;
+    $('btGravar').textContent = 'Gravando no Bling…'; msg('mEst', '');
+    const j = await apiEstoque('gravar', { produtoId: p.id, operacao: modo, quantidade, saldoVisto: p.saldo, chave });
+    if (!j.ok) {
+      som('erro'); msg('mEst', j.erro || 'Não deu para gravar.');
+      if (j.saldo != null) { p.saldo = j.saldo; mostraSaldo(); }
+      if (j.incerto) limparPeca();
+      return;
+    }
+    ok = true; som('fim'); limparPeca();
+    alerta('ok', 'Estoque atualizado', p.nome, `Saldo: ${j.antes} → ${j.saldo}`);
+  } catch (err) { som('erro'); limparPeca(); msg('mEst', 'A conexão caiu e não sei se gravou. Busque a peça de novo e confira o saldo. ' + err.message); }
+  finally {
+    estOcupado = false; $('btGravar').textContent = 'Gravar no Bling';
+    if (peca) previa(); else if (!ok) focaScan();
+  }
+});
 
 // ---------- câmera ----------
 let stream = null, detector = null, zx = null, rodando = false, semVideo = false;
@@ -536,7 +672,7 @@ $('iFoto').addEventListener('change', async e => {
   let t = '';
   try { t = detector ? (await detector.detect(img))[0]?.rawValue || '' : await lerQuadro(img); } catch (er) {}
   URL.revokeObjectURL(img.src);
-  if (t) bipar(t); else { som('erro'); msg('mSep', 'Não consegui ler o código na foto. Tente de novo mais perto, ou digite o código.'); }
+  if (t) bipar(t); else { som('erro'); msg($('tEst').classList.contains('on') ? 'mEst' : 'mSep', 'Não consegui ler o código na foto. Tente de novo mais perto, ou digite o código.'); }
 });
 
 // ---------- início ----------
