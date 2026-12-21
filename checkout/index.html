@@ -107,7 +107,7 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
 </head>
 <body>
 <header>
-  <div><h1>Checkout<small id="subt">Varejo e Shopify · Caunt</small></h1></div>
+  <div><h1>Checkout<small id="subt">Varejo, Shopify e Mercado Livre · Caunt</small></h1></div>
   <div class="esp"></div>
   <button class="st" id="stCam" hidden title="Webcam"><i></i><span>Câmera</span></button>
   <button class="st" id="stPasta" hidden title="Pasta dos vídeos"><i></i><span>Pasta</span></button>
@@ -211,6 +211,10 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
     <div id="cPasta" style="flex:1;color:var(--sub)">Nenhuma pasta escolhida</div>
     <button class="sec" id="btPasta" type="button">Escolher pasta</button>
   </div>
+  <div id="cBlingBox" hidden style="display:flex;gap:8px;align-items:center;margin-top:10px">
+    <div id="cBling" style="flex:1;color:var(--sub)">Bling (etiqueta do Mercado Livre): conferindo…</div>
+    <button class="sec" id="btBling" type="button">Entrar no Bling</button>
+  </div>
   <p class="dica" id="cTeste" style="font-weight:600"></p>
   <p class="dica">Cada dia ganha uma subpasta (ex.: 2026-12-20). O vídeo leva o número do pedido, a data, a hora e o nome de quem embalou.</p>
   <div class="bts">
@@ -228,7 +232,7 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
   </div>
 </dialog>
 
-<script src="etiqueta.js"></script>
+<script src="etiqueta.js?v=2"></script>
 <script>
 'use strict';
 const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-checkout-api';
@@ -428,7 +432,7 @@ function estado(id, ok, txt) { const b = $(id); b.hidden = false; b.className = 
 function mostrar(logado) {
   $('tEntrar').hidden = logado; $('tCaixa').hidden = !logado;
   for (const id of ['btConfig', 'btSair']) $(id).hidden = !logado;
-  $('subt').textContent = logado ? `${sessao.nome} · ${cfg.nome || 'Checkout'}` : 'Varejo e Shopify · Caunt';
+  $('subt').textContent = logado ? `${sessao.nome} · ${cfg.nome || 'Checkout'}` : 'Varejo, Shopify e Mercado Livre · Caunt';
 }
 async function entrar(nome, pin) {
   sessao = { nome, pin };
@@ -546,7 +550,7 @@ $('fScan').onsubmit = async e => {
     if (!v) return;
     let p = acharPedido(v);
     if (!p) { msg('mScan', 'Procurando o pedido…', 'info'); await carregarLista(); p = acharPedido(v); msg('mScan', ''); }
-    if (!p) { som('erro'); return alerta('Pedido não encontrado', `O pedido ${v} não está em Separado nem em Separar (Varejo e Shopify). Confira o número.`); }
+    if (!p) { som('erro'); return alerta('Pedido não encontrado', `O pedido ${v} não está em Separado nem em Separar (Varejo, Shopify e Mercado Livre). Confira o número.`); }
     return abrir(p.id);
   }
   if (fase === 'etiqueta') {
@@ -584,7 +588,12 @@ async function finalizar() {
     if (!r.ok) { msg('mScan', ''); som('erro'); ocupado = false; desenharItens(); await alerta('Não deu para finalizar', r.erro); return; }
     ultimoEvento = { t: Date.now(), ok: true, txt: 'CONFERIDO' }; eventos.push(new Date().toLocaleTimeString('pt-BR') + ' CONFERIDO');
     msg('mScan', `Pedido ${p.numero} conferido.`, 'ok'); som('fim');
-    if (!cfg.nfe) { ocupado = false; return proximo(); }
+    if (!cfg.nfe || r.semNfe) {
+      ocupado = false;
+      // loja marcada SEM_NFE no n8n: o checkout só confere (hoje nenhuma; o Mercado Livre emite a nota e imprime só o DANFE)
+      if (r.semNfe) { await proximo(); return alerta('Pedido conferido', r.aviso || 'Imprima a nota e a etiqueta deste pedido como hoje.', 'ok'); }
+      return proximo();
+    }
     // a câmera continua gravando até a etiqueta estar colada
     fase = 'etiqueta'; $('btFinalizar').hidden = true; $('btCancelar').hidden = true; $('dicaFim').hidden = true;
     $('vEtq').hidden = false; $('iScan').placeholder = 'Bipe o próximo pedido quando a etiqueta estiver colada';
@@ -629,6 +638,26 @@ async function notaEEtiqueta(p) {
       await espera(5000);
     }
     if (!vivo()) return;
+    if (et.soDanfe) {
+      // Mercado Livre: a API não entrega a etiqueta do Mercado Envios; o programa do balcão pega no Bling logado
+      // o "DANFE simplificado + etiqueta" do ML. Sem o programa (ou se o Bling recusar) sai só o DANFE.
+      passo('psEtq', 'rodando', 'Etiqueta', 'pegando a etiqueta do Mercado Livre no Bling…');
+      const ml = await etiquetaMlBling(nf.nfeId);
+      if (!vivo()) return;
+      if (ml.zpl) {
+        zplAtual = ml.zpl;
+        passo('psEtq', 'ok', 'Etiqueta', 'DANFE simplificado + etiqueta do Mercado Livre');
+        previa(zplAtual);
+        await imprimir();
+        return;
+      }
+      zplAtual = EtiquetaUnica.montarSoDanfe(et.danfe);
+      passo('psEtq', 'ok', 'Etiqueta', 'só o DANFE simplificado (Mercado Livre)');
+      previa(zplAtual);
+      await imprimir();
+      msg('mEtq', 'A etiqueta do Mercado Livre não veio' + (ml.erro ? ': ' + ml.erro : '.') + ' Saiu só o DANFE; imprima a etiqueta do Mercado Envios pelo Bling ou pelo Mercado Livre.', 'erro');
+      return;
+    }
     if (!et.zpl) { passo('psEtq', 'erro', 'Etiqueta', et.aviso || 'não veio em ZPL'); if (et.link) msg('mEtq', 'Abra o link da etiqueta no Bling para imprimir.', 'erro'); throw new Error(et.aviso || 'Etiqueta sem ZPL.'); }
     zplAtual = await EtiquetaUnica.montarEtiquetaUnica(et.zpl, et.danfe);
     passo('psEtq', 'ok', 'Etiqueta', 'DANFE simplificado + etiqueta num adesivo só');
@@ -642,12 +671,41 @@ async function notaEEtiqueta(p) {
     $('btTentar').hidden = false;
   }
 }
+// etiqueta do Mercado Livre pelo Bling logado no programa Checkout Caunt (pede o login uma vez, numa janela do próprio programa)
+const semPrefixo = err => String(err && err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+async function etiquetaMlBling(nfeId) {
+  const d = window.caixaDesktop;
+  if (!d || !d.etiquetaBling) return { erro: 'só sai pelo programa Checkout Caunt' };
+  try {
+    let r = await d.etiquetaBling(nfeId);
+    if (r && r.login) {
+      passo('psEtq', 'rodando', 'Etiqueta', 'entre no Bling na janela que abriu (só na primeira vez)…');
+      const s = await d.blingEntrar();
+      if (!s || !s.logado) return { erro: 'o programa não está logado no Bling (Configurar > Entrar no Bling)' };
+      r = await d.etiquetaBling(nfeId);
+    }
+    return r && r.zpl ? { zpl: r.zpl } : { erro: (r && r.erro) || 'o Bling não devolveu a etiqueta' };
+  } catch (e) { return { erro: semPrefixo(e) }; }
+}
+async function statusBling() {
+  const d = window.caixaDesktop;
+  if (!d || !d.blingStatus) return;
+  $('cBlingBox').hidden = false; $('cBlingBox').style.display = 'flex';
+  try { const s = await d.blingStatus(); $('cBling').textContent = s.logado ? 'Bling (etiqueta do Mercado Livre): logado' : 'Bling (etiqueta do Mercado Livre): não logado'; }
+  catch (e) { $('cBling').textContent = 'Bling: ' + semPrefixo(e); }
+}
+$('btBling').onclick = async () => {
+  $('cBling').textContent = 'Entre no Bling na janela que abriu…';
+  try { await window.caixaDesktop.blingEntrar(); } catch (e) {}
+  statusBling();
+};
 // prévia na tela (desenha o ZPL; o arquivo do desenho fica guardado no navegador)
 let zplRender = null;
 async function previa(zpl) {
   try {
     if (!zplRender) { zplRender = await import('./vendor/zpl/zpl-renderer.esm.js'); await zplRender.init({ wasmUrl: new URL('vendor/zpl/zebrash.wasm', location.href).href }); }
-    pngAtual = 'data:image/png;base64,' + await zplRender.zplToBase64Async(zpl.split('\n')[0], 100, 150, 8);
+    const bloco = (String(zpl).match(/\^XA[\s\S]*?\^XZ/) || [String(zpl).split('\n')[0]])[0];
+    pngAtual = 'data:image/png;base64,' + await zplRender.zplToBase64Async(bloco, 100, 150, 8);
     $('imgEtq').src = pngAtual; $('imgEtq').hidden = false;
   } catch (e) { console.warn('prévia', e); pngAtual = ''; }
 }
@@ -752,6 +810,7 @@ async function abrirConfig() {
     $('cCam').value = cfg.cam || '';
   } catch (e) {}
   await atualizarPasta();
+  statusBling();
   $('dConfig').showModal();
 }
 $('btConfig').onclick = abrirConfig;

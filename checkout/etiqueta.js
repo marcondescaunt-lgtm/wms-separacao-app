@@ -188,6 +188,11 @@
     return saida.join('\n');
   }
 
-  const api = { montarEtiquetaUnica, blocoDanfe, reduzir };
+  // Mercado Livre: a etiqueta do Mercado Envios não sai pela API; imprime só o DANFE simplificado.
+  function montarSoDanfe(danfe) {
+    return `^XA^PW${LARG}^LL${ALT}^LH0,0${blocoDanfe(danfe)}^XZ`;
+  }
+
+  const api = { montarEtiquetaUnica, montarSoDanfe, blocoDanfe, reduzir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.EtiquetaUnica = api;
 })(typeof window !== 'undefined' ? window : globalThis);

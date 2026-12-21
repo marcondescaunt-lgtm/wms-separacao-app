@@ -88,7 +88,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 </head>
 <body>
 <header>
-  <h1 id="titulo">Separação<small id="subt">Varejo e Shopify · Caunt</small></h1>
+  <h1 id="titulo">Separação<small id="subt">Varejo, Shopify e ML · Caunt</small></h1>
   <button class="hb" id="btSair" hidden>Sair</button>
 </header>
 
@@ -116,7 +116,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
     <input id="iBusca" type="search" inputmode="search" autocomplete="off" placeholder="Buscar nº do pedido ou nome do cliente" style="margin-bottom:12px">
     <div id="mLista"></div>
     <div id="lista"></div>
-    <p class="rod">Pedidos do Varejo e da Shopify na situação <b>Separar</b> do Bling. A lista atualiza sozinha a cada minuto.</p>
+    <p class="rod">Pedidos do Varejo, da Shopify e do Mercado Livre para separar no Bling (Separar; no Mercado Livre também Em aberto). A lista atualiza sozinha a cada minuto.</p>
   </section>
 
   <!-- Separação -->
@@ -236,12 +236,12 @@ $('fEntrar').addEventListener('submit', async e => {
 });
 $('btSair').addEventListener('click', () => {
   if (atual && !confirmaSaida()) return;
-  guarda.del('sessao'); sessao = null; atual = null; cabec('Separação', 'Varejo e Shopify · Caunt'); tela('tEntrar');
+  guarda.del('sessao'); sessao = null; atual = null; cabec('Separação', 'Varejo, Shopify e ML · Caunt'); tela('tEntrar');
 });
 function confirmaSaida() { return Object.keys(bip).length === 0; }
 
 // ---------- lista ----------
-function abrirLista() { cabec('Separar', sessao.nome + ' · Varejo e Shopify'); tela('tLista'); carregarLista(); }
+function abrirLista() { cabec('Separar', sessao.nome + ' · Varejo, Shopify e ML'); tela('tLista'); carregarLista(); }
 $('btAtualizar').addEventListener('click', () => carregarLista());
 $('iBusca').addEventListener('input', () => desenharLista());
 async function carregarLista(silencioso) {
