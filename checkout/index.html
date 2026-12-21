@@ -585,8 +585,16 @@ async function finalizar() {
   const p = atual, segundos = Math.round((Date.now() - inicio) / 1000);
   p.video = nomeVideo();
   try {
-    const r = await api('concluir', { pedidoId: p.id, numero: String(p.numero), loja: p.loja, bipados: bip, erros, segundos,
-      video: stream ? p.video : '', detalhe: eventos.join('; ') });
+    // Bling ocupado (limite de 3 consultas por segundo, dividido com os outros fluxos): espera e tenta de novo sozinho,
+    // até 5 vezes. Concluir só muda a situação (não emite nota), então repetir é seguro.
+    let r;
+    for (let tent = 1; ; tent++) {
+      r = await api('concluir', { pedidoId: p.id, numero: String(p.numero), loja: p.loja, bipados: bip, erros, segundos,
+        video: stream ? p.video : '', detalhe: eventos.join('; ') });
+      if (!r.ok && r.ocupado && tent < 5) { msg('mScan', `Bling ocupado, tentando de novo (${tent + 1} de 5)…`, 'info'); await espera(2000 * tent); continue; }
+      break;
+    }
+    if (!r.ok && r.ocupado) r.erro = 'O Bling ficou ocupado nas 5 tentativas. Espere uns segundos e aperte Finalizar de novo.';
     if (!r.ok) { msg('mScan', ''); som('erro'); ocupado = false; desenharItens(); await alerta('Não deu para finalizar', r.erro); return; }
     ultimoEvento = { t: Date.now(), ok: true, txt: 'CONFERIDO' }; eventos.push(new Date().toLocaleTimeString('pt-BR') + ' CONFERIDO');
     msg('mScan', `Pedido ${p.numero} conferido.`, 'ok'); som('fim');
