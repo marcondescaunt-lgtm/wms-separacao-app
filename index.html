@@ -335,9 +335,13 @@ function desenharItens() {
 }
 function focaScan() { setTimeout(() => { if (!$('alerta').classList.contains('on') && !$('dlg').open && $('tSep').classList.contains('on')) $('iScan').focus({ preventScroll: true }); }, 60); }
 
-function bipar(codigoLido) {
+// mesma etiqueta lida pela câmera de novo em menos de 2,5 s é a mesma peça (câmera ainda apontada), não conta nem dá erro
+let camUlt = '', camQuando = 0;
+function camRepetida(t) { return norm(t) === camUlt && Date.now() - camQuando < 2500; }
+function bipar(codigoLido, daCamera) {
   if (!atual) return;
   const c = norm(codigoLido); if (!c) return;
+  if (daCamera) { camUlt = c; camQuando = Date.now(); }
   const pr = precisa();
   if (!(c in pr)) {
     erros++; som('erro');
@@ -496,18 +500,14 @@ $('btCam').addEventListener('click', async () => {
   }
   const v = $('vid'); if (v.srcObject !== stream) v.srcObject = stream; await v.play().catch(() => {});
   $('cam').classList.add('on'); $('camInfo').textContent = 'Aponte o código de barras para o quadro, a uns 25 cm (um palmo e meio)'; rodando = true;
-  let ultimoLido = '', quando = 0, lidos = 0;
+  let lidos = 0;
   const passo = async () => {
     if (!rodando) return;
     if (v.readyState >= 2) {
       const t = await lerQuadro(v).catch(() => '');
-      // o mesmo código só conta de novo depois que sair da câmera por 1,5 s (tirar uma peça e mostrar a próxima)
-      const mesmo = t && t === ultimoLido && Date.now() - quando < 1500;
-      if (t) quando = Date.now();
-      if (t && !mesmo) {
-        ultimoLido = t; $('camInfo').textContent = 'Lido: ' + t; bipar(t);
-        if ($('alerta').classList.contains('on')) fecharCam();
-      }
+      if (!rodando) return;   // a câmera foi fechada enquanto lia: não conta de novo
+      // a câmera fecha sempre depois de uma leitura; para a próxima peça (mesmo código ou não) abre de novo
+      if (t && !camRepetida(t)) { $('camInfo').textContent = 'Lido: ' + t; fecharCam(); bipar(t, true); return; }
     }
     if (++lidos % 8 === 0 && !/^Lido/.test($('camInfo').textContent)) $('camInfo').textContent = 'Procurando código… (' + motor + ', ' + (v.videoWidth || 0) + 'x' + (v.videoHeight || 0) + ')';
     setTimeout(passo, detector ? 120 : 250);
