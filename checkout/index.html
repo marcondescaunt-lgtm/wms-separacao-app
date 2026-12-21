@@ -456,19 +456,21 @@ async function abrirCaixa() {
   await ligarCamera();
   await atualizarPasta();
   await carregarLista();
-  clearInterval(timerLista); timerLista = setInterval(() => { if (!atual && !document.hidden) carregarLista(); }, 30e3);
+  clearInterval(timerLista); timerLista = setInterval(() => { if (!atual && !document.hidden) carregarLista(); }, 5e3);
   foco();
 }
 
 // ---------- lista de pedidos ----------
-// Atualiza sozinha a cada 30 s (só com nenhum pedido aberto e a janela à vista) e quando a janela volta a aparecer.
+// Atualiza sozinha a cada 5 s (só com nenhum pedido aberto e a janela à vista) e quando a janela volta a aparecer.
+// O servidor guarda a lista do Bling por 45 s e junta na hora o que o coletor acabou de separar: o pedido bipado no
+// celular sobe para o topo em poucos segundos, sem pesar no limite do Bling. O botão Atualizar pede a lista nova ao Bling.
 let carregandoLista = false;
 document.addEventListener('visibilitychange', () => { if (!document.hidden && sessao && !atual) carregarLista(); });
-async function carregarLista() {
+async function carregarLista(forcar) {
   if (carregandoLista) return;
   carregandoLista = true;
   try {
-    const r = await api('listar');
+    const r = await api('listar', forcar ? { forcarLista: true } : {});
     if (!r.ok) { if (/PIN/.test(r.erro || '')) { loja.del('sessao'); location.reload(); } throw new Error(r.erro); }
     pedidos = r.pedidos || [];
     const sep = pedidos.filter(p => p.separado).length;
@@ -478,13 +480,13 @@ async function carregarLista() {
       <button class="card" data-id="${p.id}">
         <div class="l1"><span class="num">${esc(p.numero)}</span>
           <span>${p.separado ? '<span class="tag sep">Separado</span>' : '<span class="tag nsep">Ainda em Separar</span>'}<span class="tag loja">${esc(p.loja)}${p.numeroLoja ? ' ' + esc(p.numeroLoja) : ''}</span>${p.reserva ? `<span class="tag res">Com ${esc(p.reserva)}</span>` : ''}</span></div>
-        <div class="l2">${esc(p.cliente)} · ${esc(String(p.data || '').split('-').reverse().join('/'))}</div>
+        <div class="l2">${esc(p.cliente)}${p.cliente ? ' · ' : ''}${esc(String(p.data || '').split('-').reverse().join('/'))}${p.separadoEm ? ' · separado às ' + new Date(p.separadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}</div>
       </button>`).join('') : '<div class="vazio">Nada para embalar agora.</div>';
   } catch (e) { $('contLista').textContent = 'Não consegui carregar: ' + e.message; }
   finally { carregandoLista = false; }
 }
 $('lista').onclick = e => { const b = e.target.closest('.card'); if (b) abrir(Number(b.dataset.id)); };
-$('btAtualizar').onclick = () => carregarLista().then(foco);
+$('btAtualizar').onclick = () => carregarLista(true).then(foco);
 
 function acharPedido(txt) {
   const t = String(txt).trim().replace(/^#/, '').toUpperCase();
@@ -549,7 +551,7 @@ $('fScan').onsubmit = async e => {
   if (!atual) {
     if (!v) return;
     let p = acharPedido(v);
-    if (!p) { msg('mScan', 'Procurando o pedido…', 'info'); await carregarLista(); p = acharPedido(v); msg('mScan', ''); }
+    if (!p) { msg('mScan', 'Procurando o pedido…', 'info'); await carregarLista(true); p = acharPedido(v); msg('mScan', ''); }
     if (!p) { som('erro'); return alerta('Pedido não encontrado', `O pedido ${v} não está em Separado nem em Separar (Varejo, Shopify e Mercado Livre). Confira o número.`); }
     return abrir(p.id);
   }
