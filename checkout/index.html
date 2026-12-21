@@ -211,6 +211,10 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
     <div id="cPasta" style="flex:1;color:var(--sub)">Nenhuma pasta escolhida</div>
     <button class="sec" id="btPasta" type="button">Escolher pasta</button>
   </div>
+  <div id="cBlingBox" hidden style="display:flex;gap:8px;align-items:center;margin-top:10px">
+    <div id="cBling" style="flex:1;color:var(--sub)">Bling (etiqueta do Mercado Livre): conferindo…</div>
+    <button class="sec" id="btBling" type="button">Entrar no Bling</button>
+  </div>
   <p class="dica" id="cTeste" style="font-weight:600"></p>
   <p class="dica">Cada dia ganha uma subpasta (ex.: 2026-12-20). O vídeo leva o número do pedido, a data, a hora e o nome de quem embalou.</p>
   <div class="bts">
@@ -635,12 +639,23 @@ async function notaEEtiqueta(p) {
     }
     if (!vivo()) return;
     if (et.soDanfe) {
-      // Mercado Livre: sai só o DANFE simplificado; a etiqueta do Mercado Envios é impressa pelo Bling ou pelo Mercado Livre
+      // Mercado Livre: a API não entrega a etiqueta do Mercado Envios; o programa do balcão pega no Bling logado
+      // o "DANFE simplificado + etiqueta" do ML. Sem o programa (ou se o Bling recusar) sai só o DANFE.
+      passo('psEtq', 'rodando', 'Etiqueta', 'pegando a etiqueta do Mercado Livre no Bling…');
+      const ml = await etiquetaMlBling(nf.nfeId);
+      if (!vivo()) return;
+      if (ml.zpl) {
+        zplAtual = ml.zpl;
+        passo('psEtq', 'ok', 'Etiqueta', 'DANFE simplificado + etiqueta do Mercado Livre');
+        previa(zplAtual);
+        await imprimir();
+        return;
+      }
       zplAtual = EtiquetaUnica.montarSoDanfe(et.danfe);
       passo('psEtq', 'ok', 'Etiqueta', 'só o DANFE simplificado (Mercado Livre)');
       previa(zplAtual);
       await imprimir();
-      msg('mEtq', et.aviso || 'Mercado Livre: cole o DANFE e imprima a etiqueta do Mercado Envios pelo Bling ou pelo Mercado Livre.', 'ok');
+      msg('mEtq', 'A etiqueta do Mercado Livre não veio' + (ml.erro ? ': ' + ml.erro : '.') + ' Saiu só o DANFE; imprima a etiqueta do Mercado Envios pelo Bling ou pelo Mercado Livre.', 'erro');
       return;
     }
     if (!et.zpl) { passo('psEtq', 'erro', 'Etiqueta', et.aviso || 'não veio em ZPL'); if (et.link) msg('mEtq', 'Abra o link da etiqueta no Bling para imprimir.', 'erro'); throw new Error(et.aviso || 'Etiqueta sem ZPL.'); }
@@ -656,12 +671,41 @@ async function notaEEtiqueta(p) {
     $('btTentar').hidden = false;
   }
 }
+// etiqueta do Mercado Livre pelo Bling logado no programa Checkout Caunt (pede o login uma vez, numa janela do próprio programa)
+const semPrefixo = err => String(err && err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+async function etiquetaMlBling(nfeId) {
+  const d = window.caixaDesktop;
+  if (!d || !d.etiquetaBling) return { erro: 'só sai pelo programa Checkout Caunt' };
+  try {
+    let r = await d.etiquetaBling(nfeId);
+    if (r && r.login) {
+      passo('psEtq', 'rodando', 'Etiqueta', 'entre no Bling na janela que abriu (só na primeira vez)…');
+      const s = await d.blingEntrar();
+      if (!s || !s.logado) return { erro: 'o programa não está logado no Bling (Configurar > Entrar no Bling)' };
+      r = await d.etiquetaBling(nfeId);
+    }
+    return r && r.zpl ? { zpl: r.zpl } : { erro: (r && r.erro) || 'o Bling não devolveu a etiqueta' };
+  } catch (e) { return { erro: semPrefixo(e) }; }
+}
+async function statusBling() {
+  const d = window.caixaDesktop;
+  if (!d || !d.blingStatus) return;
+  $('cBlingBox').hidden = false; $('cBlingBox').style.display = 'flex';
+  try { const s = await d.blingStatus(); $('cBling').textContent = s.logado ? 'Bling (etiqueta do Mercado Livre): logado' : 'Bling (etiqueta do Mercado Livre): não logado'; }
+  catch (e) { $('cBling').textContent = 'Bling: ' + semPrefixo(e); }
+}
+$('btBling').onclick = async () => {
+  $('cBling').textContent = 'Entre no Bling na janela que abriu…';
+  try { await window.caixaDesktop.blingEntrar(); } catch (e) {}
+  statusBling();
+};
 // prévia na tela (desenha o ZPL; o arquivo do desenho fica guardado no navegador)
 let zplRender = null;
 async function previa(zpl) {
   try {
     if (!zplRender) { zplRender = await import('./vendor/zpl/zpl-renderer.esm.js'); await zplRender.init({ wasmUrl: new URL('vendor/zpl/zebrash.wasm', location.href).href }); }
-    pngAtual = 'data:image/png;base64,' + await zplRender.zplToBase64Async(zpl.split('\n')[0], 100, 150, 8);
+    const bloco = (String(zpl).match(/\^XA[\s\S]*?\^XZ/) || [String(zpl).split('\n')[0]])[0];
+    pngAtual = 'data:image/png;base64,' + await zplRender.zplToBase64Async(bloco, 100, 150, 8);
     $('imgEtq').src = pngAtual; $('imgEtq').hidden = false;
   } catch (e) { console.warn('prévia', e); pngAtual = ''; }
 }
@@ -766,6 +810,7 @@ async function abrirConfig() {
     $('cCam').value = cfg.cam || '';
   } catch (e) {}
   await atualizarPasta();
+  statusBling();
   $('dConfig').showModal();
 }
 $('btConfig').onclick = abrirConfig;
