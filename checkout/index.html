@@ -228,7 +228,7 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
   </div>
 </dialog>
 
-<script src="etiqueta.js"></script>
+<script src="etiqueta.js?v=2"></script>
 <script>
 'use strict';
 const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-checkout-api';
@@ -586,7 +586,7 @@ async function finalizar() {
     msg('mScan', `Pedido ${p.numero} conferido.`, 'ok'); som('fim');
     if (!cfg.nfe || r.semNfe) {
       ocupado = false;
-      // Mercado Livre: o checkout só confere; a nota e a etiqueta do Mercado Envios saem como hoje
+      // loja marcada SEM_NFE no n8n: o checkout só confere (hoje nenhuma; o Mercado Livre emite a nota e imprime só o DANFE)
       if (r.semNfe) { await proximo(); return alerta('Pedido conferido', r.aviso || 'Imprima a nota e a etiqueta deste pedido como hoje.', 'ok'); }
       return proximo();
     }
@@ -634,6 +634,15 @@ async function notaEEtiqueta(p) {
       await espera(5000);
     }
     if (!vivo()) return;
+    if (et.soDanfe) {
+      // Mercado Livre: sai só o DANFE simplificado; a etiqueta do Mercado Envios é impressa pelo Bling ou pelo Mercado Livre
+      zplAtual = EtiquetaUnica.montarSoDanfe(et.danfe);
+      passo('psEtq', 'ok', 'Etiqueta', 'só o DANFE simplificado (Mercado Livre)');
+      previa(zplAtual);
+      await imprimir();
+      msg('mEtq', et.aviso || 'Mercado Livre: cole o DANFE e imprima a etiqueta do Mercado Envios pelo Bling ou pelo Mercado Livre.', 'ok');
+      return;
+    }
     if (!et.zpl) { passo('psEtq', 'erro', 'Etiqueta', et.aviso || 'não veio em ZPL'); if (et.link) msg('mEtq', 'Abra o link da etiqueta no Bling para imprimir.', 'erro'); throw new Error(et.aviso || 'Etiqueta sem ZPL.'); }
     zplAtual = await EtiquetaUnica.montarEtiquetaUnica(et.zpl, et.danfe);
     passo('psEtq', 'ok', 'Etiqueta', 'DANFE simplificado + etiqueta num adesivo só');
