@@ -183,7 +183,9 @@ let pedidos = [];
 let atual = null;                           // pedido em separação
 let bip = {};                               // codigo normalizado -> qtd
 let erros = 0, inicio = 0, ultimo = '';
-let timerLista = null, ocupado = false;
+let timerLista = null, ocupado = false, atualizadoEm = null;
+// voltou para o app (desbloqueou o celular ou trocou de aba): atualiza a lista na hora
+document.addEventListener('visibilitychange', () => { if (!document.hidden && sessao && $('tLista').classList.contains('on') && !ocupado) carregarLista(true); });
 
 // ---------- som e vibração ----------
 let actx = null;
@@ -202,7 +204,8 @@ function som(tipo) {
 
 // ---------- API ----------
 async function api(acao, dados = {}) {
-  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+  // sem resposta em 25 s (60 s no Concluir) desiste, para a lista não ficar travada esperando
+  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(acao === 'concluir' ? 60000 : 25000),
     body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, ...dados }) });
   let j = null;
   try { j = await r.json(); } catch (e) {}
@@ -217,7 +220,7 @@ function tela(id) {
   $('btSair').hidden = id === 'tEntrar';
   $('barra').hidden = id !== 'tSep';
   clearInterval(timerLista);
-  if (id === 'tLista') timerLista = setInterval(() => !ocupado && carregarLista(true), 60000);
+  if (id === 'tLista') timerLista = setInterval(() => !ocupado && !document.hidden && carregarLista(true), 30000);
   if (id === 'tSep') focaScan();
 }
 function cabec(t, s) { $('titulo').innerHTML = esc(t) + `<small>${esc(s)}</small>`; }
@@ -261,6 +264,7 @@ async function carregarLista(silencioso) {
     // pedido concluído há pouco neste celular não volta para a lista (o Bling demora a atualizar)
     for (const k in feitos) if (Date.now() - feitos[k] > 15 * 60e3) delete feitos[k];
     pedidos = (j.pedidos || []).filter(p => !feitos[p.id]);
+    atualizadoEm = new Date();
     guarda.set('lista', { t: Date.now(), pedidos });
     desenharLista();
   } catch (err) { msg('mLista', 'Sem conexão com o servidor. ' + err.message); }
@@ -269,6 +273,7 @@ async function carregarLista(silencioso) {
 function desenharLista() {
   const pecas = pedidos.reduce((s, p) => s + p.itens.reduce((a, i) => a + i.quantidade, 0), 0);
   $('contLista').textContent = pedidos.length ? `${pedidos.length} pedido${pedidos.length > 1 ? 's' : ''} · ${pecas} peça${pecas > 1 ? 's' : ''}` : 'Nada para separar';
+  if (atualizadoEm) $('contLista').textContent += ' · atualizada ' + atualizadoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   if (!pedidos.length) { $('lista').innerHTML = '<div class="vazio"><b>Nenhum pedido em Separar.</b><br>Quando entrar pedido novo, ele aparece aqui.</div>'; return; }
   // busca: número do Bling, número da loja (ex.: 15155 ou 18228) ou nome do cliente
   const q = $('iBusca').value.trim().toLowerCase().replace(/^#/, '');
