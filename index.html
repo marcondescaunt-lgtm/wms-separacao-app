@@ -82,6 +82,11 @@ dialog h3{margin:0 0 8px;font-size:22px}
 dialog .bts{display:grid;gap:8px;margin-top:16px}
 .chk{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--linha);font-weight:500;margin:0}
 .chk input{width:24px;min-height:24px;height:24px;flex:none}
+.etq{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;margin:0 0 10px;font-size:15px;font-weight:500;background:var(--card);border:2px solid var(--linha)}
+.etq span{flex:1 1 100%}.etq b{font-weight:700}
+.etq.ok{background:#eaf7ef;border-color:var(--ok)}
+.etq.erro{background:#fde8e4;border-color:#f3c2bb;color:#8c1d12}
+.etq button{min-height:40px;padding:0 12px;font-size:14px;flex:none}
 .rod{color:var(--sub);font-size:13px;text-align:center;margin-top:24px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -93,6 +98,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 </header>
 
 <main>
+  <div id="etqs" aria-live="polite"></div>
   <!-- Entrar -->
   <section class="tela on" id="tEntrar">
     <h2 style="font-size:30px;margin:8px 0 4px">Entrar</h2>
@@ -164,6 +170,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
   <div class="bts" id="dBts"></div>
 </dialog>
 
+<script src="checkout/etiqueta.js?v=3"></script>
 <script>
 {
 // A API fica sempre no n8n. A página pode vir do próprio n8n ou do GitHub Pages (onde a câmera ao vivo funciona).
@@ -219,6 +226,7 @@ function tela(id) {
   for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id);
   $('btSair').hidden = id === 'tEntrar';
   $('barra').hidden = id !== 'tSep';
+  $('etqs').hidden = id === 'tEntrar';
   clearInterval(timerLista);
   if (id === 'tLista') timerLista = setInterval(() => !ocupado && !document.hidden && carregarLista(true), 30000);
   if (id === 'tSep') focaScan();
@@ -393,7 +401,9 @@ async function concluir() {
     }
     if (!j.ok) { som('erro'); msg('mSep', (j.erro || 'Não deu para mandar ao Bling.') + ' Toque em Concluir para tentar de novo.'); alerta('erro', 'NÃO FOI PARA SEPARADO', j.erro || 'O Bling não aceitou a mudança.', 'Toque em Concluir para tentar de novo.'); return; }
     guarda.del('bip_' + atual.id);
-    som('fim'); alerta('ok', 'Separado!', j.jaEstava ? `Pedido #${atual.numero} já estava em Separado no Bling.` : `Pedido #${atual.numero} foi para Separado no Bling.`, 'Leve as peças para o balcão.');
+    som('fim'); alerta('ok', 'Separado!', j.jaEstava ? `Pedido #${atual.numero} já estava em Separado no Bling.` : `Pedido #${atual.numero} foi para Separado no Bling.`,
+      SEM_ETIQUETA.includes(atual.loja) ? 'Leve as peças para o balcão. A etiqueta desta loja sai no checkout.' : 'A etiqueta deste pedido está saindo na Zebra. Deixe junto com as peças.');
+    pedirEtiqueta(atual, !!j.jaEstava);
     feitos[atual.id] = Date.now(); pedidos = pedidos.filter(p => p.id !== atual.id); guarda.set('lista', { t: Date.now(), pedidos });
     atual = null; bip = {}; abrirLista();
   } catch (err) { som('erro'); msg('mSep', 'Sem conexão: o pedido NÃO foi para Separado. Toque em Concluir para tentar de novo. ' + err.message); alerta('erro', 'SEM CONEXÃO', 'O pedido ainda não foi para Separado.', 'Toque em Concluir para tentar de novo.'); }
@@ -545,7 +555,106 @@ $('iFoto').addEventListener('change', async e => {
   if (t) bipar(t); else { som('erro'); msg('mSep', 'Não consegui ler o código na foto. Tente de novo mais perto, ou digite o código.'); }
 });
 
+// ---------- nota + etiqueta de envio ao bipar a última peça (22/12, Marcondes) ----------
+// O pedido foi para Separado: emite a nota (o servidor nunca emite duas do mesmo pedido), monta o adesivo único
+// (DANFE + etiqueta de envio) e manda para a fila da Zebra do Checkout 1. O separador já pode ir para o próximo pedido.
+// Se algo falhar o pedido continua em Separado, e a nota sai no checkout como antes.
+const API_NOTA = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-checkout-api';
+const API_ZEBRA = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-impressao';
+const ZEBRA = 'Checkout 1';
+const SEM_ETIQUETA = ['Mercado Livre']; // a etiqueta do Mercado Envios só sai pelo programa do balcão
+const dorme = ms => new Promise(r => setTimeout(r, ms));
+// fila guardada no celular: se a tela fechar no meio, continua quando abrir de novo
+let etqs = guarda.get('etiquetas', []).filter(e => Date.now() - e.t < 12 * 3600e3);
+// parada há mais de 2 h: não imprime sozinha horas depois, espera alguém pedir
+for (const e of etqs) if (e.estado === 'nota' && Date.now() - e.t > 2 * 3600e3) Object.assign(e, { estado: 'erro', txt: 'a etiqueta não chegou a sair.' });
+let etqRodando = false;
+async function chamar(url, acao, dados) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60000),
+    body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, estacao: 'Separação', ...dados }) });
+  const j = await r.json().catch(() => null);
+  if (!j) throw new Error('O servidor não respondeu direito (HTTP ' + r.status + ').');
+  return j;
+}
+function etqMuda(e, o) { Object.assign(e, o); guarda.set('etiquetas', etqs); desenharEtqs(); }
+function desenharEtqs() {
+  etqs = etqs.filter(e => e.estado !== 'ok' || Date.now() - e.fim < 5 * 60e3);
+  $('etqs').innerHTML = etqs.map(e => `<div class="etq ${e.estado === 'ok' ? 'ok' : e.estado === 'erro' ? 'erro' : ''}"><span><b>#${esc(e.numero)}</b> ${esc(e.txt)}</span>${
+    e.estado === 'erro' ? `<button class="prim" style="width:auto" data-etq="${esc(e.id)}" data-f="de-novo">Tentar de novo</button><button class="sec" data-etq="${esc(e.id)}" data-f="tirar" aria-label="Tirar o aviso do pedido ${esc(e.numero)}">Tirar</button>` : ''}</div>`).join('');
+}
+function pedirEtiqueta(p, seNova) {
+  if (SEM_ETIQUETA.includes(p.loja) || etqs.some(e => String(e.id) === String(p.id) && e.estado !== 'ok')) return;
+  etqs = etqs.filter(e => String(e.id) !== String(p.id));
+  etqs.unshift({ id: p.id, numero: p.numero, t: Date.now(), estado: 'nota', seNova: !!seNova, txt: 'emitindo a nota…' });
+  etqMuda(etqs[0], {}); rodarEtqs();
+}
+$('etqs').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  const e = etqs.find(x => String(x.id) === b.dataset.etq); if (!e) return;
+  if (b.dataset.f === 'tirar') { etqs = etqs.filter(x => x !== e); guarda.set('etiquetas', etqs); desenharEtqs(); }
+  else { etqMuda(e, { estado: 'nota', t: Date.now(), filaId: null, seNova: false, txt: 'tentando de novo…' }); rodarEtqs(); }
+  focaScan();
+});
+async function rodarEtqs() {
+  if (etqRodando || !sessao) return;
+  etqRodando = true;
+  try {
+    let e;
+    while (sessao && (e = etqs.slice().reverse().find(x => x.estado === 'nota'))) {
+      try { await fazerEtiqueta(e); }
+      catch (err) { som('erro'); etqMuda(e, { estado: 'erro', txt: 'a etiqueta não saiu: ' + (/fetch|network|abort|timed/i.test(err.message) ? 'sem conexão.' : err.message) }); }
+    }
+  } finally { etqRodando = false; }
+}
+async function fazerEtiqueta(e) {
+  if (!window.EtiquetaUnica) throw new Error('a tela não carregou inteira. Feche e abra o app.');
+  await dorme(1200); // folga para o limite de consultas do Bling
+  let nf, fim = Date.now() + 120e3;
+  for (;;) {
+    nf = await chamar(API_NOTA, 'nfe', { pedidoId: e.id, antes: true, seNova: !!e.seNova });
+    if (!nf.ok) throw new Error(nf.erro || 'a nota não saiu.');
+    if (nf.jaImpressa) return etqMuda(e, { estado: 'ok', fim: Date.now(), txt: 'a etiqueta já tinha saído.' });
+    if (nf.autorizada) break;
+    if (Date.now() > fim) throw new Error(nf.ocupado ? 'o Bling está ocupado.' : 'a SEFAZ ainda não autorizou a nota.');
+    etqMuda(e, { txt: nf.ocupado ? 'Bling ocupado, esperando…' : 'esperando a SEFAZ autorizar a nota…' });
+    await dorme(4000);
+  }
+  etqMuda(e, { txt: `nota ${nf.nfeNumero} autorizada, esperando a etiqueta de envio…` });
+  let et; fim = Date.now() + 150e3;
+  for (;;) {
+    et = await chamar(API_NOTA, 'etiqueta', { pedidoId: e.id, nfeId: nf.nfeId });
+    if (!et.ok) throw new Error(et.erro || 'a etiqueta não veio.');
+    if (et.pronta) break;
+    if (Date.now() > fim) throw new Error(et.aviso || 'a etiqueta de envio ainda não saiu no Bling.');
+    await dorme(5000);
+  }
+  const danfe = { ...et.danfe, pedido: e.numero };
+  if (!et.soDanfe && !et.zpl) throw new Error(et.aviso || 'a etiqueta não veio no formato da Zebra.');
+  const zpl = et.soDanfe ? EtiquetaUnica.montarSoDanfe(danfe) : await EtiquetaUnica.montarEtiquetaUnica(et.zpl, danfe);
+  const r = await chamar(API_ZEBRA, 'enviar', { destino: ZEBRA, zpl, pedido: String(e.numero) });
+  if (!r.ok) throw new Error(r.erro || 'a fila da Zebra recusou.');
+  etqMuda(e, { estado: 'fila', filaId: r.id, filaT: Date.now(), txt: 'mandando para a Zebra…' });
+}
+// etiquetas que já estão na fila da Zebra: acompanha até imprimir (na fila elas valem 30 min)
+let olhando = false;
+async function olharFila() {
+  if (olhando || !sessao || document.hidden) return;
+  olhando = true;
+  try {
+    for (const e of etqs.filter(x => x.estado === 'fila')) {
+      const s = await chamar(API_ZEBRA, 'estado', { id: e.filaId }).catch(() => null);
+      const passou = Date.now() - e.filaT;
+      if (s && s.ok && s.status === 'impressa') etqMuda(e, { estado: 'ok', fim: Date.now(), txt: 'etiqueta impressa. Deixe junto com as peças.' });
+      else if (s && s.ok && s.status === 'erro') { som('erro'); etqMuda(e, { estado: 'erro', txt: 'a Zebra não imprimiu: ' + (s.erro || 'sem detalhe') }); }
+      else if (passou > 31 * 60e3) { som('erro'); etqMuda(e, { estado: 'erro', txt: `a etiqueta não saiu: o ${ZEBRA} ficou fechado.` }); }
+      else if (passou > 30e3) etqMuda(e, { txt: `na fila: abra o Checkout Caunt no ${ZEBRA} para a etiqueta sair.` });
+    }
+  } finally { olhando = false; }
+}
+setInterval(() => { olharFila(); rodarEtqs(); if (etqs.some(e => e.estado === 'ok')) desenharEtqs(); }, 3000);
+
 // ---------- início ----------
+desenharEtqs();
 if (sessao) { $('iNome').value = sessao.nome; abrirLista(); } else { const n = guarda.get('ultimoNome', ''); if (n) $('iNome').value = n; }
 $('iNome').addEventListener('change', () => guarda.set('ultimoNome', $('iNome').value.trim()));
 }
