@@ -103,7 +103,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 .peca.ult{animation:pisca .5s}
 .dupla{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .dupla.cep{grid-template-columns:2fr 1fr}
-.esc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.esc{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:8px}
 .esc button{background:#fff;border:2px solid var(--linha);color:var(--ink);padding:0 6px}
 .esc button.on{background:var(--lima);border-color:var(--verde);color:var(--verde)}
 .soma{display:flex;justify-content:space-between;gap:10px;padding:4px 0;color:var(--sub)}
@@ -206,9 +206,10 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
     </div>
     <div class="bloco">
       <h2>Entrega</h2>
-      <div class="esc" id="entrega"><button data-e="sedex">SEDEX</button><button data-e="uber">Uber</button><button data-e="retirada">Retirada</button></div>
+      <div class="esc" id="entrega"><button data-e="sedex">SEDEX</button><button data-e="jet">J&amp;T</button><button data-e="uber">Uber</button><button data-e="retirada">Retirada</button></div>
       <label class="chk" id="lLevou" hidden style="border:0"><input type="checkbox" id="cLevou"> <span>O cliente já levou as peças (o pedido vai direto para Atendido)</span></label>
-      <div id="dFrete"><label for="cFrete">Custo do frete ou do Uber (opcional)</label><input id="cFrete" inputmode="decimal" autocomplete="off" placeholder="0,00"></div>
+      <div id="dFrete"><label for="cFrete" id="lFrete"></label><input id="cFrete" inputmode="decimal" autocomplete="off" placeholder="0,00"></div>
+      <div id="fTxt" aria-live="polite"></div>
       <div id="dEnd">
         <div class="dupla cep">
           <div><label for="eCep">CEP</label><input id="eCep" inputmode="numeric" autocomplete="off" maxlength="9"></div>
@@ -229,8 +230,8 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
   <section class="tela" id="tFechar">
     <div id="resumo"></div>
     <div class="bloco">
-      <h2>Total combinado com o cliente</h2>
-      <input id="iTotal" inputmode="decimal" autocomplete="off" aria-label="Total combinado" style="font:800 28px 'Inter Tight',sans-serif;min-height:64px;text-align:right">
+      <h2>Valor das peças</h2>
+      <input id="iTotal" inputmode="decimal" autocomplete="off" aria-label="Valor das peças" style="font:800 28px 'Inter Tight',sans-serif;min-height:64px;text-align:right">
       <div id="desc"></div>
     </div>
     <div class="bloco">
@@ -404,7 +405,7 @@ function rodape() {
   if (naTroca()) return rodapeTroca();
   const q = v.itens.reduce((a, i) => a + i.q, 0), on = PASSOS.find(t => $(t).classList.contains('on'));
   $('bQtd').textContent = q ? `${q} peça${q > 1 ? 's' : ''}` : 'Nenhuma peça';
-  $('bTot').textContent = reais(on === 'tFechar' ? total() : somaVenda());
+  $('bTot').textContent = reais(on === 'tFechar' ? aCobrar() : somaVenda());
   $('btSeguir').textContent = on === 'tPecas' ? 'Seguir para o cliente' : on === 'tCliente' ? 'Seguir para o pagamento' : teste ? 'Testar a venda' : v.pagamentos.some(p => cobraMp(p.forma)) ? 'Gerar cobrança' : 'Criar pedido no Bling';
   $('btSeguir').disabled = !v.itens.length || enviando;
 }
@@ -440,7 +441,20 @@ $('btSair').addEventListener('click', async () => {
 // ---------- 1. peças ----------
 const somaVenda = () => v.itens.reduce((a, i) => a + (i.brinde ? 0 : i.valor * i.q), 0);       // o que o cliente paga pelas peças
 const somaCheia = () => v.itens.reduce((a, i) => a + i.valor * i.q, 0);                          // com os brindes, para o desconto do pedido
-const total = () => v.total == null ? somaVenda() : v.total;
+const total = () => v.total == null ? somaVenda() : v.total;   // só as peças
+// SEDEX e J&T: o preço vem da plataforma (o mesmo do site). Uber: a vendedora digita.
+const daPlataforma = () => v.entrega === 'sedex' || v.entrega === 'jet';
+const sigFrete = () => [dig(v.cliente.cep), String(v.cliente.uf || '').trim().toUpperCase(), total(), v.itens.reduce((a, i) => a + i.q, 0)].join('|');
+const cotado = () => v.cot && v.cot.sig === sigFrete() ? v.cot : null;
+// a plataforma não deu o preço: libera a digitação para não travar a venda
+const digitaFrete = () => v.entrega === 'uber' || (daPlataforma() && !!cotado() && cotado()[v.entrega] == null);
+const semFrete = () => daPlataforma() && !cotado();
+function frete() {
+  if (v.cobrando) return v.freteFixo || 0;   // cobrança feita: o valor não muda mais
+  if (daPlataforma() && cotado() && cotado()[v.entrega] != null) return Math.round(cotado()[v.entrega] * 100);
+  return digitaFrete() ? cent(v.freteCobrado) : 0;
+}
+const aCobrar = () => total() + frete();   // peças e frete num valor só
 function mudouPecas() { v.total = null; if (v.pagamentos.length === 1) v.pagamentos[0].valor = null; salvar(); rodape(); }
 function desenharPecas() {
   $('pecas').innerHTML = v.itens.length ? v.itens.map((i, n) => `<div class="peca${i.id === ultima ? ' ult' : ''}" data-n="${n}">
@@ -520,16 +534,37 @@ $('aOk').addEventListener('click', () => { $('alerta').className = ''; soltaAler
 const CAMPOS = { cNome: 'nome', cDoc: 'doc', cCel: 'celular', cEmail: 'email', eCep: 'cep', eRua: 'endereco', eNum: 'numero', eCompl: 'complemento', eBairro: 'bairro', eCid: 'municipio', eUf: 'uf' };
 function preencherCliente() {
   for (const [id, k] of Object.entries(CAMPOS)) $(id).value = v.cliente[k] || '';
-  $('cFrete').value = v.frete || ''; $('cLevou').checked = v.levou;
+  $('cFrete').value = v.freteCobrado || ''; $('cLevou').checked = v.levou;
   for (const b of $('entrega').children) { b.classList.toggle('on', b.dataset.e === v.entrega); b.setAttribute('aria-pressed', b.dataset.e === v.entrega); }
   $('lLevou').hidden = v.entrega !== 'retirada';
-  $('dFrete').hidden = !v.entrega || v.entrega === 'retirada';
+  mostrarFrete(); cotar();
   $('dEnd').hidden = !v.entrega || v.entrega === 'retirada';
 }
-for (const [id, k] of Object.entries(CAMPOS)) $(id).addEventListener('input', () => { v.cliente[k] = $(id).value; salvar(); });
-$('cFrete').addEventListener('input', () => { v.frete = $('cFrete').value; salvar(); });
+let vezFrete = 0, esperaFrete;
+function mostrarFrete() {
+  const c = cotado(), preco = k => c[k] == null ? 'não disponível' : c[k] ? reais(Math.round(c[k] * 100)) : 'grátis';
+  $('dFrete').hidden = !digitaFrete();
+  $('lFrete').textContent = v.entrega === 'uber' ? 'Valor do Uber (soma na cobrança)' : 'Não consegui puxar o frete. Digite o valor:';
+  $('fTxt').innerHTML = !daPlataforma() ? '' : `<div class="msg info">${esc(c ? `Frete pela plataforma: SEDEX ${preco('sedex')}, J&T ${preco('jet')}.` : dig(v.cliente.cep).length === 8 ? 'Buscando o valor do frete…' : 'Preencha o CEP para puxar o frete.')}</div>`;
+}
+// espera ela parar de digitar; a resposta de um CEP ou total antigo é descartada
+function cotar() {
+  clearTimeout(esperaFrete);
+  if (v.cobrando || !semFrete()) return;
+  const sig = sigFrete(), [cep, uf, valor, pecas] = sig.split('|');
+  if (cep.length !== 8 || uf.length !== 2 || !(valor > 0) || !(pecas > 0)) return;
+  const vez = ++vezFrete;
+  esperaFrete = setTimeout(async () => {
+    let j; try { j = await api('frete', { cep, uf, total: valor / 100, pecas: Number(pecas) }, [0, 1500]); } catch (e) { j = { ok: false }; }
+    if (vez !== vezFrete || sig !== sigFrete() || v.cobrando || !sessao) return;
+    v.cot = { sig, sedex: j.ok ? j.sedex : null, jet: j.ok ? j.jet : null }; salvar();
+    mostrarFrete(); if ($('tFechar').classList.contains('on')) { desenharDesc(); valoresPg(); } rodape();
+  }, 500);
+}
+for (const [id, k] of Object.entries(CAMPOS)) $(id).addEventListener('input', () => { v.cliente[k] = $(id).value; salvar(); if (id === 'eCep' || id === 'eUf') { mostrarFrete(); cotar(); } });
+$('cFrete').addEventListener('input', () => { v.freteCobrado = $('cFrete').value; salvar(); });
 $('cLevou').addEventListener('change', () => { v.levou = $('cLevou').checked; salvar(); });
-$('entrega').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; v.entrega = b.dataset.e; if (v.entrega !== 'retirada') v.levou = false; salvar(); preencherCliente(); msg('mCliente', ''); });
+$('entrega').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; v.entrega = b.dataset.e; v.freteCobrado = ''; if (v.entrega !== 'retirada') v.levou = false; salvar(); preencherCliente(); msg('mCliente', ''); });
 // a base da Eduarda vem do n8n e responde rápido; o Bling todo só entra quando a base não tem o cliente
 let vezBusca = 0, esperaBusca;
 const cartao = c => `<button class="card" data-id="${esc(c.id)}"><b>${esc(c.nome)}</b><div class="l2">${esc([c.doc, c.celular].filter(Boolean).join(' · ') || 'sem CPF')}</div>${c.compras ? `<div class="l2">${esc(`${c.compras} compra${c.compras > 1 ? 's' : ''} · última em ${c.ultima.split('-').reverse().join('/')}`)}</div>` : ''}</button>`;
@@ -595,34 +630,36 @@ function faltaCliente() {
   const c = v.cliente, t = k => String(c[k] || '').trim();
   if (t('nome').length < 3) return 'Falta o nome do cliente.';
   if (!docValido(dig(c.doc))) return 'Confira o CPF ou CNPJ do cliente.';
-  if (!v.entrega) return 'Escolha SEDEX, Uber ou Retirada.';
-  if (v.entrega === 'sedex') {
+  if (!v.entrega) return 'Escolha SEDEX, J&T, Uber ou Retirada.';
+  if (daPlataforma()) {
     const f = [];
     if (dig(c.cep).length !== 8) f.push('CEP');
     for (const [k, n, max] of [['endereco', 'rua', 50], ['numero', 'número (use S/N se não tiver)', 5], ['bairro', 'bairro', 30], ['municipio', 'cidade', 60]]) if (!t(k) || t(k).length > max) f.push(n + (t(k) ? ` com até ${max} letras` : ''));
     if (t('complemento').length > 30) f.push('complemento com até 30 letras');
     if (t('uf').length !== 2) f.push('UF');
-    if (f.length) return 'Para o SEDEX, confira: ' + f.join(', ') + '.';
+    if (f.length) return `Para ${v.entrega === 'jet' ? 'a J&T' : 'o SEDEX'}, confira: ` + f.join(', ') + '.';
   }
   return '';
 }
 
 // ---------- 3. fechar ----------
 function desenharFechar() {
-  $('resumo').innerHTML = `<div class="card" style="margin:0"><b>${esc(v.cliente.nome || 'Cliente não informado')}</b><div class="l2">${esc({ sedex: 'SEDEX', uber: 'Uber', retirada: v.levou ? 'Retirada, já levou' : 'Retirada' }[v.entrega] || 'Entrega não escolhida')}</div>` +
+  $('resumo').innerHTML = `<div class="card" style="margin:0"><b>${esc(v.cliente.nome || 'Cliente não informado')}</b><div class="l2">${esc({ sedex: 'SEDEX', jet: 'J&T', uber: 'Uber', retirada: v.levou ? 'Retirada, já levou' : 'Retirada' }[v.entrega] || 'Entrega não escolhida')}</div>` +
     v.itens.map(i => `<div class="soma"><span>${i.q}x ${esc(i.descricao)}</span><span style="white-space:nowrap">${i.brinde ? 'Brinde' : reais(i.valor * i.q)}</span></div>`).join('') + '</div>';
   $('iTotal').value = campo(total()); $('iObs').value = v.obs || '';
-  desenharDesc(); desenharPgs();
+  desenharDesc(); desenharPgs(); cotar();
 }
-function desenharDesc() { const d = somaCheia() - total(); $('desc').innerHTML = `<div class="soma"><span>Soma das peças</span><span>${reais(somaCheia())}</span></div>` + (d > 0 ? `<div class="soma"><span>Desconto</span><span>${reais(d)}</span></div>` : ''); }
+function desenharDesc() { const d = somaCheia() - total(); $('desc').innerHTML = `<div class="soma"><span>Soma das peças</span><span>${reais(somaCheia())}</span></div>` + (d > 0 ? `<div class="soma"><span>Desconto</span><span>${reais(d)}</span></div>` : '') +
+  (v.entrega === 'retirada' ? '' : `<div class="soma"><span>Frete</span><span>${semFrete() && !v.cobrando ? 'Buscando…' : frete() ? reais(frete()) : daPlataforma() && !digitaFrete() ? 'Grátis' : 'Não cobrado'}</span></div>`) + `<div class="soma" style="font-weight:800"><span>Total a cobrar</span><span>${reais(aCobrar())}</span></div>`; }
 $('iTotal').addEventListener('focus', e => setTimeout(() => e.target.select(), 0));
-$('iTotal').addEventListener('input', () => { v.total = cent($('iTotal').value); salvar(); desenharDesc(); rodape(); valoresPg(); });
+$('iTotal').addEventListener('input', () => { v.total = cent($('iTotal').value); salvar(); desenharDesc(); rodape(); valoresPg(); cotar(); });
 $('iTotal').addEventListener('change', () => { $('iTotal').value = campo(total()); });
 $('iObs').addEventListener('input', () => { v.obs = $('iObs').value; salvar(); });
 // a última forma sem valor digitado fica com o que falta
 function valorPg(n) {
+  if (v.pagamentos.length === 1 && !v.cobrando) return aCobrar();
   if (v.pagamentos[n].valor != null) return v.pagamentos[n].valor;
-  return Math.max(0, total() - v.pagamentos.reduce((a, p, k) => a + (k !== n && p.valor != null ? p.valor : 0), 0));
+  return Math.max(0, aCobrar() - v.pagamentos.reduce((a, p, k) => a + (k !== n && p.valor != null ? p.valor : 0), 0));
 }
 function desenharPgs() {
   $('pgs').innerHTML = v.pagamentos.map((p, n) => `<div class="pg" data-n="${n}" ${v.pagamentos.length === 1 ? 'style="grid-template-columns:1fr"' : ''}>
@@ -638,23 +675,25 @@ $('btMaisPg').addEventListener('click', () => { if (v.pagamentos.every(p => p.va
 
 function faltaFechar() {
   const p = faltaCliente(); if (p) return p;
-  if (!(total() > 0)) return 'Falta o total da venda.';
-  if (total() > somaCheia()) return 'O total está maior que a soma das peças. Volte em Peças e corrija o preço.';
+  if (!(total() > 0)) return 'Falta o valor das peças.';
+  if (total() > somaCheia()) return 'O valor está maior que a soma das peças. Volte em Peças e corrija o preço.';
+  if (!v.cobrando && semFrete()) { cotar(); return 'Buscando o valor do frete. Espere um instante.'; }
+  if (!v.cobrando && daPlataforma() && digitaFrete() && !String(v.freteCobrado || '').trim()) return 'Não consegui puxar o frete. Volte em Cliente e digite o valor, ou 0 se não for cobrar.';
   if (v.pagamentos.some(p => !p.forma)) return 'Escolha a forma de pagamento.';
   const s = v.pagamentos.reduce((a, _, n) => a + valorPg(n), 0);
-  if (v.pagamentos.some((_, n) => !(valorPg(n) > 0)) || s !== total()) return `Os pagamentos somam ${reais(s)} e a venda é ${reais(total())}.`;
+  if (v.pagamentos.some((_, n) => !(valorPg(n) > 0)) || s !== aCobrar()) return `Os pagamentos somam ${reais(s)} e a venda é ${reais(aCobrar())}.`;
   return '';
 }
 // o que vai para o servidor, igual para cobrar e para criar o pedido
 function corpoVenda() {
   const c = v.cliente;
-  return { chave: v.chave, entrega: v.entrega, levou: v.levou, custoFrete: cent(v.frete) / 100, obs: v.obs || '', total: total() / 100,
+  return { chave: v.chave, entrega: v.entrega, levou: v.levou, frete: frete() / 100, custoFrete: cent(v.frete) / 100, obs: v.obs || '', total: total() / 100,
     cliente: { nome: c.nome, doc: c.doc, celular: c.celular, email: c.email, endereco: v.entrega === 'retirada' ? {} : { cep: c.cep, endereco: c.endereco, numero: c.numero, complemento: c.complemento, bairro: c.bairro, municipio: c.municipio, uf: c.uf } },
     itens: v.itens.map(i => ({ id: i.id, codigo: i.codigo, descricao: i.descricao, quantidade: i.q, valor: i.valor / 100 })),
     pagamentos: v.pagamentos.map((p, n) => ({ forma: p.forma, valor: valorPg(n) / 100 })) };
 }
 // venda que falhou e depois mudou (cliente, peças ou valor) é outra venda: ganha identificação nova
-const assina = () => JSON.stringify([dig(v.cliente.doc), v.entrega, total(), v.itens.map(i => [i.id, i.q, i.valor])]);
+const assina = () => JSON.stringify([dig(v.cliente.doc), v.entrega, total(), frete(), v.itens.map(i => [i.id, i.q, i.valor])]);
 function conferirChave() { if (!v.cobrando && v.tentou && v.tentou !== assina()) { v.chave = novaChave(); v.tentou = ''; salvar(); } }
 // vendas começadas que ficaram de lado quando uma cobrança foi aberta
 function soltaPausada() { const l = guarda.get('pausadas', []), u = l.pop(); guarda.set('pausadas', l); return u || vazia(); }
@@ -679,7 +718,7 @@ async function vender(forcar) {
 function pronto(j) {
   som('fim');
   $('pTit').textContent = j.teste ? 'Teste certo' : 'Pedido ' + (j.numero ? '#' + j.numero : 'criado');
-  $('pTxt').textContent = j.teste ? `A venda de ${reais(total())} está completa. Nada foi criado no Bling.` : `${v.cobrando ? 'Pagamento aprovado. ' : ''}${reais(total())} para ${v.cliente.nome}. ` + (v.levou ? 'Já está como Atendido.' : 'Já está em Separado: leve as peças para o balcão.');
+  $('pTxt').textContent = j.teste ? `A venda de ${reais(aCobrar())} está completa. Nada foi criado no Bling.` : `${v.cobrando ? 'Pagamento aprovado. ' : ''}${reais(aCobrar())} para ${v.cliente.nome}. ` + (v.levou ? 'Já está como Atendido.' : 'Está em Separar no Bling, pronto para a separação.');
   $('pAvisos').innerHTML = (j.avisos || []).map(a => `<div class="msg erro">${esc(a)} Avise o Marcondes.</div>`).join('');
   abertas = abertas.filter(c => c.chave !== v.chave);
   // havia outra venda começada quando esta cobrança foi aberta: ela volta
@@ -697,6 +736,7 @@ async function cobrar() {
   let j = null;
   try {
     for (const [n, p] of v.pagamentos.entries()) p.valor = valorPg(n);   // o valor cobrado não muda mais
+    v.freteFixo = frete();
     j = await api('cobrar', { ...corpoVenda(), estado: JSON.stringify({ ...v, cobrando: true }) });
     if (!j.ok) { som('erro'); msg(onde, j.erro); $(onde).scrollIntoView({ block: 'center' }); }
   } catch (err) { som('erro'); msg(onde, falhou(err) + ' Tocar de novo não cobra em dobro.'); $(onde).scrollIntoView({ block: 'center' }); }
@@ -739,7 +779,7 @@ const situacao = p => p.status === 'recusado' ? `Cartão não aprovado: ${p.deta
 const aberta = p => ['pendente', 'analise', 'recusado'].includes(p.status);
 function desenharPagar() {
   $('gTit').textContent = pago ? 'Pagamento aprovado' : !partes.length ? 'Conferindo o pagamento…' : partes.some(p => p.status === 'recusado') ? 'Pagamento recusado' : partes.some(aberta) ? 'Esperando o pagamento' : 'Pagamento não feito';
-  $('gSub').textContent = `${v.cliente.nome} · ${reais(total())}. ` + (pago ? '' : 'O pedido só é criado quando o pagamento for aprovado.');
+  $('gSub').textContent = `${v.cliente.nome} · ${reais(aCobrar())}. ` + (pago ? '' : 'O pedido só é criado quando o pagamento for aprovado.');
   const html = partes.map(p => `<div class="cob ${esc(p.status)}" data-p="${p.parte}"><h3>${p.tipo === 'pix' ? 'Pix' : 'Link de cartão'}</h3><div class="vl">${reais(Math.round(p.valor * 100))}</div>` +
     (aberta(p) ? (p.tipo === 'pix' && /^[A-Za-z0-9+/=]+$/.test(p.qr) ? `<img alt="QR Code do Pix" src="data:image/png;base64,${p.qr}">` : '') +
       `<div class="cod">${esc(p.codigo || p.link)}</div><div class="bts"><button class="prim" data-a="copiar">${p.tipo === 'pix' ? 'Copiar Pix' : 'Copiar link'}</button><button class="sec" data-a="zap">WhatsApp</button></div>` : '') +
@@ -767,7 +807,7 @@ $('cobs').addEventListener('click', async e => {
 });
 $('btGerar').addEventListener('click', cobrar);
 $('btCriar').addEventListener('click', () => vender());
-$('btOutro').addEventListener('click', () => { if (!abertas.some(c => c.chave === v.chave)) abertas.unshift({ chave: v.chave, pago, status: partes[0]?.status || 'pendente', valor: total() / 100, venda: JSON.stringify(v) }); v = soltaPausada(); salvar(); tela(PASSOS.includes(v.tela) && v.itens.length ? v.tela : 'tPecas'); vigiar(); });
+$('btOutro').addEventListener('click', () => { if (!abertas.some(c => c.chave === v.chave)) abertas.unshift({ chave: v.chave, pago, status: partes[0]?.status || 'pendente', valor: aCobrar() / 100, venda: JSON.stringify(v) }); v = soltaPausada(); salvar(); tela(PASSOS.includes(v.tela) && v.itens.length ? v.tela : 'tPecas'); vigiar(); });
 $('btCancelar').addEventListener('click', async () => {
   if (enviando || await pergunta('Cancelar a cobrança?', 'O Pix ou o link deixa de funcionar e a venda volta para o pagamento.', ['Cancelar a cobrança', 'Continuar esperando']) !== 0) return;
   clearTimeout(relogio); enviando = true; botoesPagar(); msg('mPagar', 'Cancelando…', 'info');
