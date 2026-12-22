@@ -214,6 +214,12 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
   <select id="cCam"></select>
   <label class="chk"><input type="checkbox" id="cMic"> Gravar o som também (microfone da webcam)</label>
   <label class="chk"><input type="checkbox" id="cNfe"> Ao finalizar, gerar a NF-e e imprimir a etiqueta única</label>
+  <label class="chk"><input type="checkbox" id="cLonge"> A Zebra fica em outro computador (a etiqueta sai lá)</label>
+  <div id="cLongeBox" hidden>
+    <label for="cDestino">Nome do computador que tem a Zebra (igual ao "Nome deste computador" de lá)</label>
+    <input id="cDestino" placeholder="Checkout 1">
+  </div>
+  <p class="dica" id="cLongeDica">Neste computador com a Zebra, o programa também imprime as etiquetas que o outro checkout mandar, enquanto estiver aberto e logado.</p>
   <label>Pasta onde os vídeos ficam salvos</label>
   <div style="display:flex;gap:8px;align-items:center">
     <div id="cPasta" style="flex:1;color:var(--sub)">Nenhuma pasta escolhida</div>
@@ -253,7 +259,7 @@ const loja = { get(k, d) { try { const v = localStorage.getItem('ck_' + k); retu
 let sessao = loja.get('sessao', null);
 let embalados = [], aba = 'embalar';
 let pedidos = [], atual = null, bip = {}, erros = 0, inicio = 0, eventos = [], ocupado = false, timerLista = null;
-let cfg = Object.assign({ nome: 'Balcão 1', cam: '', mic: true, nfe: true }, loja.get('cfg', {}));
+let cfg = Object.assign({ nome: 'Balcão 1', cam: '', mic: true, nfe: true, longe: false, destino: '' }, loja.get('cfg', {}));
 let fase = 'bipando'; // bipando | etiqueta
 
 // ---------- som ----------
@@ -271,8 +277,10 @@ function som(tipo) {
 }
 
 // ---------- API ----------
-async function api(acao, dados = {}) {
-  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+// Zebra compartilhada (22/12): o computador sem Zebra manda a etiqueta para esta fila e o computador com a Zebra imprime.
+const API_IMP = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-impressao';
+async function api(acao, dados = {}, url = API) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, estacao: cfg.nome || '', ...dados }) });
   let j = null;
   try { j = await r.json(); } catch (e) {}
@@ -469,6 +477,32 @@ async function abrirCaixa() {
   foco();
 }
 
+// ---------- Zebra compartilhada: este computador imprime as etiquetas que o outro checkout mandar ----------
+// Só roda no programa Checkout Caunt (que imprime direto na Zebra) e quando este computador não manda para outro.
+const filaFeitas = new Set();
+let filaOcupada = false;
+async function pegarDaFila() {
+  if (filaOcupada || !sessao || cfg.longe || !(window.caixaDesktop && window.caixaDesktop.imprimirZpl)) return;
+  filaOcupada = true;
+  try {
+    const r = await api('pegar', {}, API_IMP);
+    for (const e of (r && r.ok && r.etiquetas) || []) {
+      if (filaFeitas.has(e.id)) continue;
+      filaFeitas.add(e.id);
+      // etiqueta esquecida na fila (ex.: o programa ficou fechado) não sai horas depois sem ninguém pedir
+      if (Date.now() - new Date(e.criado).getTime() > 30 * 60e3) { await api('feito', { id: e.id, ok: false, erro: 'expirou: ficou mais de 30 min na fila' }, API_IMP).catch(() => {}); continue; }
+      let ok = true, erro = '';
+      try { await window.caixaDesktop.imprimirZpl(e.zpl); }
+      catch (err) { ok = false; erro = String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); }
+      await api('feito', { id: e.id, ok, erro }, API_IMP).catch(() => {});
+      $('salvos').innerHTML = ok ? `Zebra: etiqueta ${e.pedido === 'teste' ? 'de teste' : 'do pedido ' + esc(e.pedido)} do ${esc(e.origem || 'outro checkout')} impressa aqui às ${new Date().toLocaleTimeString('pt-BR').slice(0, 5)}.`
+        : `<b>Atenção:</b> a etiqueta do pedido ${esc(e.pedido)} do ${esc(e.origem || 'outro checkout')} não imprimiu aqui: ${esc(erro)}`;
+    }
+  } catch (e) {}
+  finally { filaOcupada = false; }
+}
+setInterval(pegarDaFila, 4e3);
+
 // ---------- lista de pedidos ----------
 // Atualiza sozinha a cada 5 s (só com nenhum pedido aberto e a janela à vista) e quando a janela volta a aparecer.
 // O servidor guarda a lista do Bling por 45 s e junta na hora o que o coletor acabou de separar: o pedido bipado no
@@ -549,7 +583,7 @@ async function reimprimir(p) {
     if (et.soDanfe) { const ml = await etiquetaMlBling(nf.nfeId); zpl = ml.zpl || EtiquetaUnica.montarSoDanfe(et.danfe); }
     else { if (!et.zpl) throw new Error(et.aviso || 'A etiqueta não veio em ZPL; imprima pelo Bling.'); zpl = await EtiquetaUnica.montarEtiquetaUnica(et.zpl, et.danfe); }
     zplAtual = zpl; pngAtual = '';
-    await imprimir();
+    await imprimir(p.numero);
     const falhou = $('psImp').classList.contains('erro');
     const txt = $('psImp').querySelector('small'); 
     zplAtual = ''; pngAtual = '';
@@ -805,10 +839,33 @@ async function zebraBP() {
   }
   return null;
 }
-async function imprimir() {
+// Manda a etiqueta para a Zebra do outro computador e espera ele avisar que imprimiu.
+async function imprimirLonge(zpl, pedido, aviso) {
+  const destino = cfg.destino || 'Checkout 1';
+  const r = await api('enviar', { destino, zpl, pedido: String(pedido || '') }, API_IMP);
+  if (!r.ok) throw new Error(r.erro || 'A fila de impressão recusou.');
+  aviso && aviso(`na fila da Zebra do ${destino}…`);
+  const fim = Date.now() + 45e3;
+  while (Date.now() < fim) {
+    await espera(1500);
+    const e = await api('estado', { id: r.id }, API_IMP).catch(() => null);
+    if (e && e.ok && e.status === 'impressa') return destino;
+    if (e && e.ok && e.status === 'erro') throw new Error(`a Zebra do ${destino} deu erro: ${e.erro || 'sem detalhe'}`);
+  }
+  throw new Error(`o ${destino} ainda não pegou a etiqueta. Ela fica na fila e sai lá assim que o Checkout Caunt estiver aberto e logado no ${destino}. Não aperte Imprimir de novo.`);
+}
+async function imprimir(pedido) {
   if (!zplAtual) return;
   passo('psImp', 'rodando', 'Impressão', 'mandando para a Zebra…'); $('btImprimir').disabled = true;
   try {
+    if (cfg.longe) {
+      const ped = (typeof pedido === 'string' || typeof pedido === 'number') ? pedido : (atual && atual.numero);
+      const onde = await imprimirLonge(zplAtual, ped, t => passo('psImp', 'rodando', 'Impressão', t));
+      passo('psImp', 'ok', 'Impressão', 'impressa na Zebra do ' + onde);
+      ultimoEvento = { t: Date.now(), ok: true, txt: 'ETIQUETA IMPRESSA' }; eventos.push(new Date().toLocaleTimeString('pt-BR') + ' ETIQUETA (' + onde + ')');
+      som('ok');
+      return;
+    }
     // programa do Windows (Checkout Caunt): manda o ZPL direto para a fila da Zebra, sem janela
     if (window.caixaDesktop && window.caixaDesktop.imprimirZpl) {
       const r = await window.caixaDesktop.imprimirZpl(zplAtual).catch(err => { throw new Error(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); });
@@ -887,6 +944,7 @@ $('btCancelar').onclick = () => cancelar(false);
 // ---------- configurar ----------
 async function abrirConfig() {
   $('cNome').value = cfg.nome || ''; $('cMic').checked = !!cfg.mic; $('cNfe').checked = cfg.nfe !== false;
+  $('cLonge').checked = !!cfg.longe; $('cDestino').value = cfg.destino || ''; mostrarLonge();
   try {
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
     $('cCam').innerHTML = '<option value="">Padrão do computador</option>' + devs.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Câmera ' + (i + 1))}</option>`).join('');
@@ -897,13 +955,19 @@ async function abrirConfig() {
   $('dConfig').showModal();
 }
 $('btConfig').onclick = abrirConfig;
+function mostrarLonge() { $('cLongeBox').hidden = !$('cLonge').checked; $('cLongeDica').hidden = $('cLonge').checked; }
+$('cLonge').onchange = mostrarLonge;
 // etiqueta de teste: confere a impressão direta sem bipar e sem emitir nota
 $('btTesteImp').onclick = async () => {
   const agora = new Date().toLocaleString('pt-BR');
   const zpl = `^XA^CI28^PW800^LL1200^FO40,40^GB720,1120,6^FS^CF0,70^FO80,120^FDTESTE DE IMPRESSAO^FS^CF0,45^FO80,230^FDCheckout Caunt - ${cfg.nome || ''}^FS^FO80,300^FD${agora}^FS^FO80,420^BCN,160,Y,N,N^FD123456789^FS^CF0,40^FO80,700^FDSe saiu sem abrir janela,^FS^FO80,760^FDa impressao direta funciona.^FS^XZ`;
   const bt = $('btTesteImp'); bt.disabled = true; $('cTeste').textContent = 'Mandando para a impressora…';
   try {
-    if (window.caixaDesktop && window.caixaDesktop.imprimirZpl) {
+    if ($('cLonge').checked) {
+      cfg.longe = true; cfg.destino = $('cDestino').value.trim() || 'Checkout 1'; cfg.nome = $('cNome').value.trim() || cfg.nome;
+      const onde = await imprimirLonge(zpl, 'teste', t => { $('cTeste').textContent = 'Etiqueta de teste ' + t; });
+      $('cTeste').textContent = `Etiqueta de teste impressa na Zebra do ${onde}.`;
+    } else if (window.caixaDesktop && window.caixaDesktop.imprimirZpl) {
       const r = await window.caixaDesktop.imprimirZpl(zpl).catch(err => { throw new Error(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); });
       $('cTeste').textContent = 'Etiqueta de teste enviada direto para ' + (r.impressora || 'a Zebra') + '.';
     } else {
@@ -924,7 +988,8 @@ $('btTesteImp').onclick = async () => {
 $('btPasta').onclick = escolherPasta;
 $('btConfigOk').onclick = async () => {
   const mudouCam = cfg.cam !== $('cCam').value || cfg.mic !== $('cMic').checked;
-  cfg = { nome: $('cNome').value.trim() || 'Balcão 1', cam: $('cCam').value, mic: $('cMic').checked, nfe: $('cNfe').checked };
+  cfg = { nome: $('cNome').value.trim() || 'Balcão 1', cam: $('cCam').value, mic: $('cMic').checked, nfe: $('cNfe').checked,
+    longe: $('cLonge').checked, destino: $('cDestino').value.trim() || 'Checkout 1' };
   loja.set('cfg', cfg); $('dConfig').close(); mostrar(true);
   if (mudouCam && !atual) await ligarCamera();
   foco();
