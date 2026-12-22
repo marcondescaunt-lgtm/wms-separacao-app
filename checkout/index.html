@@ -246,7 +246,7 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
   </div>
 </dialog>
 
-<script src="etiqueta.js?v=2"></script>
+<script src="etiqueta.js?v=3"></script>
 <script>
 'use strict';
 const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-checkout-api';
@@ -543,7 +543,7 @@ function desenharLista() {
   $('lista').innerHTML = pedidos.length ? pedidos.map(p => `
       <button class="card" data-id="${p.id}">
         <div class="l1"><span class="num">${esc(p.numero)}</span>
-          <span>${p.separado ? '<span class="tag sep">Separado</span>' : '<span class="tag nsep">Ainda em Separar</span>'}<span class="tag loja">${esc(p.loja)}${p.numeroLoja ? ' ' + esc(p.numeroLoja) : ''}</span>${p.reserva ? `<span class="tag res">Com ${esc(p.reserva)}</span>` : ''}</span></div>
+          <span>${p.separado ? '<span class="tag sep">Separado</span>' : '<span class="tag nsep">Ainda em Separar</span>'}${p.comNota ? '<span class="tag sep">Etiqueta já saiu</span>' : ''}<span class="tag loja">${esc(p.loja)}${p.numeroLoja ? ' ' + esc(p.numeroLoja) : ''}</span>${p.reserva ? `<span class="tag res">Com ${esc(p.reserva)}</span>` : ''}</span></div>
         <div class="l2">${esc(p.cliente)}${p.cliente ? ' · ' : ''}${esc(String(p.data || '').split('-').reverse().join('/'))}${p.separadoEm ? ' · separado às ' + horaCurta(p.separadoEm) : ''}</div>
       </button>`).join('') : '<div class="vazio">Nada para embalar agora.</div>';
 }
@@ -595,8 +595,14 @@ async function reimprimir(p) {
 }
 $('btAtualizar').onclick = () => carregarLista(true).then(foco);
 
+// Etiqueta que saiu na separação (22/12): serve qualquer código dela (nº do pedido, chave da nota ou rastreio).
+function pedidoDaEtiqueta(t) {
+  return pedidos.find(p => (p.chave && p.chave === t.replace(/\D/g, '')) || (p.rastreio && t.includes(String(p.rastreio).toUpperCase()))) || null;
+}
 function acharPedido(txt) {
   const t = String(txt).trim().replace(/^#/, '').toUpperCase();
+  const daEtq = pedidoDaEtiqueta(t);
+  if (daEtq) return daEtq;
   return pedidos.find(p => String(p.numero) === t) || pedidos.find(p => String(p.numeroLoja).replace(/^#/, '').toUpperCase() === t) || null;
 }
 
@@ -613,7 +619,7 @@ async function abrir(id, forcar = false) {
       return;
     }
     msg('mScan', '');
-    atual = r.pedido; bip = {}; erros = 0; eventos = []; inicio = Date.now();
+    atual = r.pedido; { const l = pedidos.find(x => x.id === atual.id) || {}; atual.chave = l.chave || ''; atual.rastreio = l.rastreio || ''; } bip = {}; erros = 0; eventos = []; inicio = Date.now();
     if (!stream) await ligarCamera();
     comecarGravacao();
     if (!stream) msg('mScan', 'Sem webcam: este pedido NÃO está sendo filmado.', 'erro');
@@ -622,10 +628,23 @@ async function abrir(id, forcar = false) {
     $('pCli').innerHTML = `${esc(atual.cliente)} <span class="tag loja">${esc(atual.loja)}${atual.numeroLoja ? ' ' + esc(atual.numeroLoja) : ''}</span>${atual.separado ? '' : '<span class="tag nsep">Não passou pela separação</span>'}${atual.servico ? '<br>Envio: ' + esc(atual.servico) : ''}${atual.obs ? '<br>Obs.: ' + esc(atual.obs) : ''}`;
     $('iScan').placeholder = 'Bipe a peça';
     som('ok'); desenharItens();
+    if (atual.comNota) conferirNota(atual);
   } catch (e) { msg('mScan', 'Sem conexão com o servidor: ' + e.message); }
   finally { ocupado = false; foco(); }
 }
 
+// A nota deste pedido já saiu na separação: confere se ela continua valendo (pode ter sido cancelada no Bling). Só lê, nunca emite.
+async function conferirNota(p) {
+  for (let t = 1; t <= 4; t++) {
+    let r = null;
+    try { r = await api('nfe', { pedidoId: p.id, soLer: true }); } catch (e) {}
+    if (atual !== p) return;
+    if (r && r.ok && r.autorizada) return;
+    if (r && !r.ok) { p.notaRuim = r.erro || 'A nota deste pedido não está autorizada.'; som('erro'); desenharItens(); await alerta('NÃO DESPACHE', p.notaRuim); return; }
+    await espera(2000 * t);
+    if (atual !== p) return;
+  }
+}
 function faltando() {
   const precisa = {};
   for (const i of atual.itens) precisa[norm(i.codigo)] = (precisa[norm(i.codigo)] || 0) + i.quantidade;
@@ -645,8 +664,8 @@ function desenharItens(ultimo) {
   }).join('');
   $('pProg').style.width = tot ? (feitas / tot * 100) + '%' : '0';
   const completo = tot > 0 && feitas === tot && Object.keys(bip).every(c => bip[c] === (precisa[c] || 0));
-  $('btFinalizar').disabled = !completo;
-  $('dicaFim').textContent = completo ? 'Tudo bipado. Feche a caixa na frente da câmera e aperte Finalizar (ou Enter).' : 'Bipe cada peça. Quando tudo estiver bipado e a caixa fechada, aperte Finalizar.';
+  $('btFinalizar').disabled = !completo || !!atual.notaRuim;
+  $('dicaFim').textContent = atual.notaRuim ? 'Não despache: ' + atual.notaRuim : completo && atual.comNota ? 'Tudo bipado. Cole a etiqueta que veio com as peças, feche a caixa na frente da câmera e aperte Finalizar (ou Enter).' : completo ? 'Tudo bipado. Feche a caixa na frente da câmera e aperte Finalizar (ou Enter).' : 'Bipe cada peça. Quando tudo estiver bipado e a caixa fechada, aperte Finalizar.';
   return completo;
 }
 
@@ -672,6 +691,14 @@ $('fScan').onsubmit = async e => {
   if (!v) { if (!$('btFinalizar').disabled) finalizar(); return; }
   const c = norm(v), precisa = faltando();
   const hora = new Date().toLocaleTimeString('pt-BR');
+  // bipou uma etiqueta de pedido no meio da conferência: não é peça errada
+  if (!precisa[c]) {
+    const cod = v.replace(/^#/, '').toUpperCase();
+    const desta = cod === String(atual.numero) || (atual.chave && atual.chave === cod.replace(/\D/g, '')) || (atual.rastreio && cod.includes(String(atual.rastreio).toUpperCase()));
+    if (desta) { msg('mScan', `Esta é a etiqueta do pedido ${atual.numero}, que já está aberto. Bipe as peças.`, 'info'); return; }
+    const outro = pedidoDaEtiqueta(cod) || pedidos.find(p => String(p.numero) === cod);
+    if (outro) { som('erro'); return alerta('ETIQUETA DE OUTRO PEDIDO', `Esta etiqueta é do pedido ${outro.numero}, e o pedido aberto é o ${atual.numero}. Confira se as peças e a etiqueta não foram trocadas.`); }
+  }
   if (!precisa[c]) {
     erros++; eventos.push(`${hora} ERRADA ${v}`); ultimoEvento = { t: Date.now(), ok: false, txt: `PEÇA ERRADA ${v}` };
     som('erro'); return alerta('PEÇA ERRADA', `O código ${v} não é deste pedido. Tire a peça da caixa.`);
@@ -688,7 +715,7 @@ $('fScan').onsubmit = async e => {
 
 // ---------- finalizar e cancelar ----------
 async function finalizar() {
-  if (ocupado || !atual || fase !== 'bipando') return;
+  if (ocupado || !atual || atual.notaRuim || fase !== 'bipando') return;
   ocupado = true; $('btFinalizar').disabled = true; msg('mScan', 'Mudando para Conferido no Bling…', 'info');
   const p = atual, segundos = Math.round((Date.now() - inicio) / 1000);
   p.video = nomeVideo();
@@ -706,6 +733,12 @@ async function finalizar() {
     if (!r.ok) { msg('mScan', ''); som('erro'); ocupado = false; desenharItens(); await alerta('Não deu para finalizar', r.erro); return; }
     ultimoEvento = { t: Date.now(), ok: true, txt: 'CONFERIDO' }; eventos.push(new Date().toLocaleTimeString('pt-BR') + ' CONFERIDO');
     msg('mScan', `Pedido ${p.numero} conferido.`, 'ok'); som('fim');
+    if (r.comNota) {
+      // a nota e a etiqueta já saíram na separação: aqui só confere, sem emitir nem imprimir de novo
+      ocupado = false; await proximo();
+      msg('mScan', `Pedido ${p.numero} conferido. A etiqueta já tinha saído na separação. Se ela sumiu, reimprima em "Já embalados".`, 'ok');
+      return;
+    }
     if (!cfg.nfe || r.semNfe) {
       ocupado = false;
       // loja marcada SEM_NFE no n8n: o checkout só confere (hoje nenhuma; o Mercado Livre emite a nota e imprime só o DANFE)
