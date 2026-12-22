@@ -208,8 +208,8 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
 
 <dialog id="dConfig">
   <h3>Configurar este computador</h3>
-  <label for="cNome">Nome deste checkout (aparece no vídeo)</label>
-  <input id="cNome" placeholder="Balcão 1">
+  <label for="cNome">Nome deste computador (ex.: Checkout 1, Checkout 2). Vai no vídeo e no registro de cada pedido</label>
+  <input id="cNome" placeholder="Checkout 1">
   <label for="cCam">Webcam</label>
   <select id="cCam"></select>
   <label class="chk"><input type="checkbox" id="cMic"> Gravar o som também (microfone da webcam)</label>
@@ -273,7 +273,7 @@ function som(tipo) {
 // ---------- API ----------
 async function api(acao, dados = {}) {
   const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, ...dados }) });
+    body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, estacao: cfg.nome || '', ...dados }) });
   let j = null;
   try { j = await r.json(); } catch (e) {}
   if (!j) throw new Error('O servidor não respondeu direito (HTTP ' + r.status + ').');
@@ -431,7 +431,7 @@ function nomeVideo(sufixo = '') {
   const d = new Date(), p = n => String(n).padStart(2, '0');
   const limpa = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
   const lojaNum = atual.numeroLoja ? `_${limpa(atual.loja)}-${limpa(atual.numeroLoja)}` : `_${limpa(atual.loja)}`;
-  return `pedido-${atual.numero}${lojaNum}_${d.toLocaleDateString('sv-SE')}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}_${limpa(sessao.nome)}${sufixo}`;
+  return `pedido-${atual.numero}${lojaNum}_${d.toLocaleDateString('sv-SE')}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}_${limpa(sessao.nome)}_${limpa(cfg.nome)}${sufixo}`;
 }
 
 // ---------- estado do topo ----------
@@ -500,7 +500,7 @@ function desenharLista() {
       <button class="card emb" data-id="${p.id}" data-emb="1">
         <div class="l1"><span class="num">${esc(p.numero)}</span>
           <span><span class="tag sep">Embalado</span><span class="tag loja">${esc(p.loja)}</span></span></div>
-        <div class="l2">${p.cliente ? esc(p.cliente) + ' · ' : ''}${esc(new Date(p.em).toLocaleDateString('pt-BR'))} às ${esc(horaCurta(p.em))}${p.operador ? ' · ' + esc(p.operador) : ''}</div>
+        <div class="l2">${p.cliente ? esc(p.cliente) + ' · ' : ''}${esc(new Date(p.em).toLocaleDateString('pt-BR'))} às ${esc(horaCurta(p.em))}${p.operador ? ' · ' + esc(p.operador) : ''}${p.estacao ? ' · ' + esc(p.estacao) : ''}</div>
       </button>`).join('') : '<div class="vazio">Nenhum pedido embalado nos últimos 2 dias.</div>';
     return;
   }
