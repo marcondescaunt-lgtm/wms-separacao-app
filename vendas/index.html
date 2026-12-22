@@ -132,7 +132,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
     <p style="color:var(--sub);margin:0 0 8px">Use o nome e o PIN que o Marcondes cadastrou para você.</p>
     <form id="fEntrar">
       <label for="iNome">Seu nome</label><input id="iNome" autocomplete="username" autocapitalize="words" required>
-      <label for="iPin">PIN</label><input id="iPin" type="password" inputmode="numeric" autocomplete="current-password" required>
+      <label for="iPin">PIN</label><input id="iPin" type="password" autocapitalize="none" autocomplete="current-password" required>
       <div id="mEntrar"></div>
       <button class="prim" style="margin-top:18px" id="btEntrar">Entrar</button>
     </form>
@@ -149,12 +149,13 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 
   <section class="tela" id="tCliente">
     <form id="fBusca">
-      <label for="iBusca" style="margin-top:0">Cliente já cadastrado?</label>
+      <label for="iBusca" style="margin-top:0">Buscar na sua base de clientes</label>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px">
         <input id="iBusca" type="search" autocomplete="off" placeholder="CPF, telefone ou nome"><button class="prim" id="btBusca" style="width:auto;min-height:52px">Buscar</button>
       </div>
     </form>
     <div id="mBusca"></div><div id="achados" style="margin-top:12px"></div>
+    <button type="button" class="sec" id="btBling" style="width:100%" hidden>Procurar no Bling todo</button>
     <div class="bloco">
       <h2>Dados do cliente</h2>
       <label for="cNome">Nome completo</label><input id="cNome" autocomplete="off" autocapitalize="words" maxlength="120">
@@ -323,7 +324,7 @@ function tela(id) {
   for (const b of $('passos').children) { b.classList.toggle('on', b.dataset.t === id); if (b.dataset.t !== 'tPecas') b.disabled = !v.itens.length; }
   if (passo >= 0) { v.tela = id; salvar(); }
   if (id === 'tPecas') desenharPecas();
-  if (id === 'tCliente') preencherCliente();
+  if (id === 'tCliente') { preencherCliente(); if (!v.cliente.nome && !$('iBusca').value) buscarBase(); }
   if (id === 'tFechar') desenharFechar();
   rodape(); scrollTo(0, 0); focaScan();
 }
@@ -448,24 +449,46 @@ for (const [id, k] of Object.entries(CAMPOS)) $(id).addEventListener('input', ()
 $('cFrete').addEventListener('input', () => { v.frete = $('cFrete').value; salvar(); });
 $('cLevou').addEventListener('change', () => { v.levou = $('cLevou').checked; salvar(); });
 $('entrega').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; v.entrega = b.dataset.e; if (v.entrega !== 'retirada') v.levou = false; salvar(); preencherCliente(); msg('mCliente', ''); });
-$('fBusca').addEventListener('submit', async e => {
-  e.preventDefault(); $('iBusca').blur();
-  $('btBusca').disabled = true; $('achados').innerHTML = ''; msg('mBusca', 'Buscando no Bling…', 'info');
+// a base da Eduarda vem do n8n e responde rápido; o Bling todo só entra quando a base não tem o cliente
+let vezBusca = 0, esperaBusca;
+const cartao = c => `<button class="card" data-id="${esc(c.id)}"><b>${esc(c.nome)}</b><div class="l2">${esc([c.doc, c.celular].filter(Boolean).join(' · ') || 'sem CPF')}</div>${c.compras ? `<div class="l2">${esc(`${c.compras} compra${c.compras > 1 ? 's' : ''} · última em ${c.ultima.split('-').reverse().join('/')}`)}</div>` : ''}</button>`;
+async function buscarBase(noBlingSeFaltar) {
+  const vez = ++vezBusca, busca = $('iBusca').value.trim(), curta = busca.length < 2;
+  clearTimeout(esperaBusca);
+  try {
+    const j = await api('base', { busca: curta ? '' : busca });
+    if (vez !== vezBusca || !$('tCliente').classList.contains('on')) return;
+    if (!j.ok) return msg('mBusca', j.erro);
+    $('btBling').hidden = busca.length < 3;
+    $('achados').innerHTML = j.clientes.map(cartao).join('');
+    if (curta) return msg('mBusca', j.total ? `Sua base tem ${j.total.toLocaleString('pt-BR')} clientes. Estes compraram por último.` : '', 'info');
+    if (!j.clientes.length && noBlingSeFaltar && busca.length > 2) return buscarBling();
+    msg('mBusca', !j.clientes.length ? 'Não está na sua base.' : j.achados > j.clientes.length ? `${j.achados} clientes achados. Escreva mais para filtrar.` : '', 'info');
+  } catch (err) { if (vez === vezBusca) msg('mBusca', falhou(err)); }
+}
+async function buscarBling() {
+  const vez = ++vezBusca;
+  $('btBling').disabled = $('btBusca').disabled = true; $('achados').innerHTML = ''; msg('mBusca', 'Buscando no Bling todo…', 'info');
   try {
     const j = await api('clientes', { busca: $('iBusca').value });
+    if (vez !== vezBusca) return;
     if (!j.ok) return msg('mBusca', j.erro);
-    msg('mBusca', j.clientes.length ? '' : 'Não achei no Bling. Preencha os dados abaixo que o cadastro é feito junto com o pedido.', 'info');
-    $('achados').innerHTML = j.clientes.map(c => `<button class="card" data-id="${esc(c.id)}"><b>${esc(c.nome)}</b><div class="l2">${esc([c.doc, c.celular].filter(Boolean).join(' · ') || 'sem CPF')}</div></button>`).join('');
-  } catch (err) { msg('mBusca', falhou(err)); } finally { $('btBusca').disabled = false; }
-});
+    $('btBling').hidden = true;
+    msg('mBusca', j.clientes.length ? 'Achados no Bling todo:' : 'Não achei no Bling. Preencha os dados abaixo que o cadastro é feito junto com o pedido.', 'info');
+    $('achados').innerHTML = j.clientes.map(cartao).join('');
+  } catch (err) { if (vez === vezBusca) msg('mBusca', falhou(err)); } finally { $('btBling').disabled = $('btBusca').disabled = false; }
+}
+$('iBusca').addEventListener('input', () => { vezBusca++; clearTimeout(esperaBusca); esperaBusca = setTimeout(() => buscarBase(), 350); });
+$('fBusca').addEventListener('submit', e => { e.preventDefault(); $('iBusca').blur(); buscarBase(true); });
+$('btBling').addEventListener('click', buscarBling);
 $('achados').addEventListener('click', async e => {
   const b = e.target.closest('.card'); if (!b) return;
-  msg('mBusca', 'Abrindo o cadastro…', 'info');
+  vezBusca++; clearTimeout(esperaBusca); msg('mBusca', 'Abrindo o cadastro…', 'info');
   try {
     const j = await api('cliente', { clienteId: Number(b.dataset.id) });
     if (!j.ok) return msg('mBusca', j.erro);
     const { endereco, ...c } = j.cliente;
-    v.cliente = { ...c, ...endereco }; salvar(); preencherCliente(); $('achados').innerHTML = ''; $('iBusca').value = '';
+    v.cliente = { ...c, ...endereco }; salvar(); preencherCliente(); $('achados').innerHTML = ''; $('iBusca').value = ''; $('btBling').hidden = true;
     msg('mBusca', c.nome + ' selecionado. Confira os dados abaixo.', 'info');
   } catch (err) { msg('mBusca', falhou(err)); }
 });
