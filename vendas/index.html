@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#00463c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Vendas Caunt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--verde:#00463c;--lima:#e6f5c8;--coral:#ff6f59;--ok:#1f9d55;--bg:#ffffff;--ink:#0f1f1c;--sub:#5b6b67;--linha:#dfe7e4;--card:#f4f8f6}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Inter Tight",Inter,system-ui,sans-serif}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:0 18px;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+input{font:inherit;font-size:18px;width:100%;min-height:52px;border:2px solid var(--linha);border-radius:14px;padding:0 14px;background:#fff;color:var(--ink)}
+label{display:block;font-weight:600;margin:14px 0 6px}
+header{background:var(--verde);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header h1{font-size:22px;margin:0;flex:1;line-height:1.1}
+header small{display:block;font:500 13px Inter,sans-serif;color:var(--lima);opacity:.9}
+.hb{background:rgba(255,255,255,.14);color:#fff;min-height:44px;padding:0 14px}
+main{padding:16px;max-width:720px;margin:0 auto;padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+.tela{display:none}.tela.on{display:block}
+.prim{background:var(--verde);color:#fff;width:100%;min-height:58px;font-size:18px}
+.sec{background:var(--card);color:var(--ink);border:2px solid var(--linha)}
+.perigo{background:#fff;color:#b3261e;border:2px solid #f3c2bb}
+.msg{padding:12px 14px;border-radius:12px;margin:12px 0;font-weight:500}
+.msg.erro{background:#fde8e4;color:#8c1d12}
+.msg.info{background:var(--lima);color:var(--verde)}
+.vazio{text-align:center;color:var(--sub);padding:40px 10px}
+.card{display:block;width:100%;text-align:left;background:var(--card);border:2px solid var(--linha);border-radius:16px;padding:14px;margin:0 0 12px;min-height:auto;font-weight:400;color:var(--ink)}
+.card .l1{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card .num{font-size:22px;font-weight:800}
+.card .pc{font-weight:700;color:var(--verde);white-space:nowrap}
+.card .l2{color:var(--sub);font-size:15px;margin-top:2px}
+.tag{display:inline-block;font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;margin:6px 6px 0 0;background:#fff;border:1px solid var(--linha)}
+.tag.res{background:#fff4d6;border-color:#f0d48a}
+.tag.loja{background:#eef2ff;border-color:#c7d0f5;color:#2a3a8c}
+.tag.aviso{background:#fff0e0;border-color:#f5c48a;color:#8a4b00}
+.tag.falta{background:#fde8e4;border-color:#f3c2bb;color:#8c1d12}
+.topo{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+.topo .cont{flex:1;color:var(--sub);font-size:15px}
+.ped h2{font-size:30px;margin:0;line-height:1.05}
+.ped .cli{color:var(--sub);margin:4px 0 10px}
+.prog{height:10px;background:var(--linha);border-radius:99px;overflow:hidden;margin:10px 0 16px}
+.prog i{display:block;height:100%;background:var(--ok);width:0;transition:width .2s}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:14px;border:2px solid var(--linha);border-radius:16px;margin-bottom:10px;background:#fff}
+.item .d{font-weight:600;line-height:1.25}
+.item .c{grid-column:1;color:var(--sub);font-size:13px;font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.item .q{grid-row:1/3;grid-column:2;font:800 26px "Inter Tight",sans-serif;text-align:right}
+.item.feito{border-color:var(--ok);background:#eaf7ef}
+.item.feito .q{color:var(--ok)}
+.item.ult{animation:pisca .5s}
+@keyframes pisca{0%{background:var(--lima)}100%{background:inherit}}
+.barra{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--linha);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:6}
+.barra .in{max-width:720px;margin:0 auto;display:grid;gap:8px}
+.barra .linha{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+.scan{font-size:18px;font-family:ui-monospace,Menlo,monospace}
+#alerta{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;color:#fff}
+#alerta.on{display:flex}
+#alerta.erro{background:#b3261e}
+#alerta.ok{background:var(--ok)}
+#alerta h3{font-size:38px;margin:0 0 10px;line-height:1.05}
+#alerta p{font-size:18px;max-width:30em;margin:0 0 8px}
+#alerta button{margin-top:22px;background:#fff;color:#b3261e;min-width:220px;min-height:60px;font-size:20px}
+#alerta.ok button{color:var(--ok)}
+#cam{position:fixed;inset:0;background:#000;z-index:15;display:none}
+#cam.on{display:block}
+#cam video{width:100%;height:100%;object-fit:cover}
+#cam .mira{position:absolute;left:8%;right:8%;top:38%;height:24%;border:3px solid var(--lima);border-radius:16px;box-shadow:0 0 0 2000px rgba(0,0,0,.35)}
+#cam .info{position:absolute;top:calc(16px + env(safe-area-inset-top));left:16px;right:16px;color:#fff;text-align:center;font-weight:600}
+#cam button{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#fff;color:var(--ink);min-width:200px}
+#cam #btLuz{bottom:calc(92px + env(safe-area-inset-bottom))}
+dialog{border:0;border-radius:18px;padding:20px;max-width:440px;width:calc(100% - 32px)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h3{margin:0 0 8px;font-size:22px}
+dialog .bts{display:grid;gap:8px;margin-top:16px}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--linha);font-weight:500;margin:0}
+.chk input{width:24px;min-height:24px;height:24px;flex:none}
+.rod{color:var(--sub);font-size:13px;text-align:center;margin-top:24px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* coletor de vendas */
+.passos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:16px}
+.passos button{min-height:44px;padding:0 6px;font-size:15px;background:var(--card);color:var(--sub);border:2px solid var(--linha)}
+.passos button.on{background:var(--verde);border-color:var(--verde);color:#fff}
+.passos button:disabled{opacity:.5;cursor:default}
+.peca{border:2px solid var(--linha);border-radius:16px;padding:14px;margin-bottom:10px}
+.peca .d{font-weight:600;line-height:1.25}
+.peca .c{color:var(--sub);font-size:13px;margin-top:2px}
+.peca .c.zero{color:#8a4b00}
+.peca .l{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.peca .qt{display:flex;align-items:center;gap:4px}
+.peca .qt button{width:48px;padding:0;font-size:22px;background:var(--card);border:2px solid var(--linha);color:var(--ink)}
+.peca .qt b{min-width:32px;text-align:center;font:800 20px "Inter Tight",sans-serif}
+.peca .pr{flex:1 1 84px;padding:0 10px;min-height:48px;text-align:right}
+.peca .br{background:#fff;border:2px solid var(--linha);color:var(--ink);padding:0 12px;font-size:15px}
+.peca .br.on{background:var(--lima);border-color:var(--verde);color:var(--verde)}
+.peca.ult{animation:pisca .5s}
+.dupla{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.dupla.cep{grid-template-columns:2fr 1fr}
+.esc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.esc button{background:#fff;border:2px solid var(--linha);color:var(--ink);padding:0 6px}
+.esc button.on{background:var(--lima);border-color:var(--verde);color:var(--verde)}
+.soma{display:flex;justify-content:space-between;gap:10px;padding:4px 0;color:var(--sub)}
+.soma span:first-child{flex:1}.soma span:last-child{flex:none}
+select{font:inherit;font-size:17px;width:100%;min-height:52px;border:2px solid var(--linha);border-radius:14px;padding:0 10px;background:#fff;color:var(--ink)}
+.pg{display:grid;grid-template-columns:minmax(0,1fr) 120px 48px;gap:8px;margin-bottom:8px}
+.pg input{text-align:right;padding:0 10px}
+.pg button{padding:0;background:#fff;border:2px solid var(--linha);color:var(--sub);font-size:20px}
+.bloco{margin-top:22px}.bloco h2{font-size:20px;margin:0 0 8px}
+.teste{background:#fff4d6;color:#6b4a00;text-align:center;font-weight:600;font-size:14px;padding:8px 12px}
+.barra .res{display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
+.barra .res b{font:800 22px "Inter Tight",sans-serif}
+main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titulo">Vendas<small id="subt">Varejo WhatsApp · Caunt</small></h1>
+  <button class="hb" id="btSair" hidden>Sair</button>
+</header>
+<div class="teste" id="faixaTeste" hidden>Modo teste: nenhum pedido é criado no Bling</div>
+
+<main>
+  <section class="tela on" id="tEntrar">
+    <h2 style="font-size:30px;margin:8px 0 4px">Entrar</h2>
+    <p style="color:var(--sub);margin:0 0 8px">Use o nome e o PIN que o Marcondes cadastrou para você.</p>
+    <form id="fEntrar">
+      <label for="iNome">Seu nome</label><input id="iNome" autocomplete="username" autocapitalize="words" required>
+      <label for="iPin">PIN</label><input id="iPin" type="password" inputmode="numeric" autocomplete="current-password" required>
+      <div id="mEntrar"></div>
+      <button class="prim" style="margin-top:18px" id="btEntrar">Entrar</button>
+    </form>
+  </section>
+
+  <nav class="passos" id="passos" hidden>
+    <button data-t="tPecas">1. Peças</button><button data-t="tCliente">2. Cliente</button><button data-t="tFechar">3. Fechar</button>
+  </nav>
+
+  <section class="tela" id="tPecas">
+    <div id="mPecas"></div>
+    <div id="pecas"></div>
+  </section>
+
+  <section class="tela" id="tCliente">
+    <form id="fBusca">
+      <label for="iBusca" style="margin-top:0">Cliente já cadastrado?</label>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px">
+        <input id="iBusca" type="search" autocomplete="off" placeholder="CPF, telefone ou nome"><button class="prim" id="btBusca" style="width:auto;min-height:52px">Buscar</button>
+      </div>
+    </form>
+    <div id="mBusca"></div><div id="achados" style="margin-top:12px"></div>
+    <div class="bloco">
+      <h2>Dados do cliente</h2>
+      <label for="cNome">Nome completo</label><input id="cNome" autocomplete="off" autocapitalize="words" maxlength="120">
+      <div class="dupla">
+        <div><label for="cDoc">CPF ou CNPJ</label><input id="cDoc" inputmode="numeric" autocomplete="off"></div>
+        <div><label for="cCel">WhatsApp</label><input id="cCel" inputmode="tel" autocomplete="off"></div>
+      </div>
+      <label for="cEmail">E-mail (opcional)</label><input id="cEmail" type="email" autocomplete="off">
+    </div>
+    <div class="bloco">
+      <h2>Entrega</h2>
+      <div class="esc" id="entrega"><button data-e="sedex">SEDEX</button><button data-e="uber">Uber</button><button data-e="retirada">Retirada</button></div>
+      <label class="chk" id="lLevou" hidden style="border:0"><input type="checkbox" id="cLevou"> <span>O cliente já levou as peças (o pedido vai direto para Atendido)</span></label>
+      <div id="dFrete"><label for="cFrete">Custo do frete ou do Uber (opcional)</label><input id="cFrete" inputmode="decimal" autocomplete="off" placeholder="0,00"></div>
+      <div id="dEnd">
+        <div class="dupla cep">
+          <div><label for="eCep">CEP</label><input id="eCep" inputmode="numeric" autocomplete="off" maxlength="9"></div>
+          <div><label for="eNum">Número</label><input id="eNum" autocomplete="off" maxlength="5"></div>
+        </div>
+        <label for="eRua">Rua</label><input id="eRua" autocomplete="off" maxlength="50">
+        <label for="eCompl">Complemento (opcional)</label><input id="eCompl" autocomplete="off" maxlength="30">
+        <label for="eBairro">Bairro</label><input id="eBairro" autocomplete="off" maxlength="30">
+        <div class="dupla cep">
+          <div><label for="eCid">Cidade</label><input id="eCid" autocomplete="off"></div>
+          <div><label for="eUf">UF</label><input id="eUf" autocomplete="off" maxlength="2" autocapitalize="characters"></div>
+        </div>
+      </div>
+    </div>
+    <div id="mCliente"></div>
+  </section>
+
+  <section class="tela" id="tFechar">
+    <div id="resumo"></div>
+    <div class="bloco">
+      <h2>Total combinado com o cliente</h2>
+      <input id="iTotal" inputmode="decimal" autocomplete="off" aria-label="Total combinado" style="font:800 28px 'Inter Tight',sans-serif;min-height:64px;text-align:right">
+      <div id="desc"></div>
+    </div>
+    <div class="bloco">
+      <h2>Pagamento</h2>
+      <div id="pgs"></div>
+      <button class="sec" id="btMaisPg" style="width:100%">Dividir em outra forma</button>
+    </div>
+    <label for="iObs">Observação (opcional)</label><input id="iObs" autocomplete="off" maxlength="300">
+    <div id="mFechar"></div>
+  </section>
+
+  <section class="tela" id="tPronto">
+    <div class="vazio" style="color:var(--ink)">
+      <h2 id="pTit" style="font-size:34px;margin:0 0 8px"></h2>
+      <p id="pTxt" style="font-size:18px;margin:0 0 6px"></p>
+      <div id="pAvisos" style="text-align:left"></div>
+      <button class="prim" id="btNova" style="margin-top:22px">Nova venda</button>
+    </div>
+  </section>
+</main>
+
+<div class="barra" id="barra" hidden>
+  <div class="in">
+    <form class="linha" id="fScan">
+      <input id="iScan" class="scan" inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Bipe a peça" aria-label="Código da peça">
+      <button type="button" class="sec" id="btTeclado" aria-label="Digitar o código">123</button>
+      <button type="button" class="prim" id="btCam" style="width:auto">Câmera</button>
+    </form>
+    <div class="res"><span id="bQtd"></span><b id="bTot"></b></div>
+    <button class="prim" id="btSeguir"></button>
+  </div>
+</div>
+<div id="cam">
+  <video id="vid" playsinline muted></video>
+  <div class="mira"></div>
+  <div class="info" id="camInfo">Aponte para o código de barras da etiqueta</div>
+  <button id="btLuz" hidden>Lanterna</button>
+  <button id="btFecharCam">Fechar câmera</button>
+</div>
+<input type="file" id="iFoto" accept="image/*" capture="environment" hidden>
+
+
+<div id="alerta" role="alertdialog" aria-live="assertive">
+  <h3 id="aTit"></h3>
+  <p id="aTxt"></p>
+  <p id="aTxt2" style="opacity:.9;font-size:16px"></p>
+  <button id="aOk">Entendi</button>
+</div>
+
+<dialog id="dlg">
+  <h3 id="dTit"></h3>
+  <div id="dCorpo"></div>
+  <div class="bts" id="dBts"></div>
+</dialog>
+
+
+<script>
+{
+// Coletor de vendas da Eduarda: bipa as peças, escolhe o cliente e cria o pedido no Bling (API no n8n).
+const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-vendas-api';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = c => String(c || '').trim().replace(/\s+/g, '').toUpperCase();
+const dig = v => String(v || '').replace(/\D/g, '');
+// dinheiro sempre em centavos, para a soma nunca errar
+const reais = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const campo = c => (c / 100).toFixed(2).replace('.', ',');
+const cent = t => { let s = String(t || '').replace(/[^\d.,]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); return Math.round((parseFloat(s) || 0) * 100); };
+const guarda = {
+  get(k, d) { try { const v = localStorage.getItem('vendas_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('vendas_' + k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem('vendas_' + k); } catch (e) {} }
+};
+const FORMAS = [
+  ['Pix', [[1639003, 'Pix']]],
+  ['Cartão pelo link (Mercado Pago)', [[9001442, 'Link 6x'], [9004278, 'Link 5x'], [9031905, 'Link 4x'], [9004286, 'Link 3x'], [9004301, 'Link 2x'], [1497095, 'Link à vista']]],
+  ['Maquineta Cielo Visa/Master', [[9660584, 'Crédito à vista'], [9660031, 'Crédito 2x'], [9660555, 'Crédito 3x'], [9660564, 'Crédito 4x'], [9660567, 'Crédito 5x'], [9660570, 'Crédito 6x'], [9660611, 'Débito']]],
+  ['Maquineta Cielo Elo', [[9660646, 'Elo à vista'], [9660661, 'Elo 2x'], [9660676, 'Elo 3x'], [9660691, 'Elo 4x'], [9660770, 'Elo 5x'], [9660804, 'Elo 6x'], [9660615, 'Elo débito']]],
+  ['Outros', [[1489888, 'Dinheiro'], [9395781, 'Boleto Mercado Pago']]]
+];
+const novaChave = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+const vazia = () => ({ chave: novaChave(), itens: [], cliente: {}, entrega: '', levou: false, total: null, pagamentos: [{ forma: 0, valor: null }], tela: 'tPecas' });
+
+let sessao = guarda.get('sessao', null);
+let teste = guarda.get('teste', false);
+let v = guarda.get('venda', null) || vazia();
+let ultima = 0, enviando = false;
+const salvar = () => guarda.set('venda', v);
+const PASSOS = ['tPecas', 'tCliente', 'tFechar'];
+// ---------- som e vibração ----------
+let actx = null;
+function som(tipo) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.connect(g); g.connect(actx.destination);
+    const t = actx.currentTime;
+    if (tipo === 'ok') { o.frequency.value = 1320; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .12); o.start(t); o.stop(t + .13); }
+    else if (tipo === 'fim') { o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1320, t + .12); o.frequency.setValueAtTime(1760, t + .24); g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .45); o.start(t); o.stop(t + .46); }
+    else { o.type = 'square'; o.frequency.value = 220; g.gain.setValueAtTime(.3, t); g.gain.setValueAtTime(.3, t + .5); g.gain.exponentialRampToValueAtTime(.001, t + .7); o.start(t); o.stop(t + .71); }
+  } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate(tipo === 'erro' ? [300, 100, 300] : 40); } catch (e) {}
+}
+
+// ---------- API ----------
+async function api(acao, dados = {}, esperas = [0, 1500, 3000, 5000]) {
+  let j = null;
+  for (const t of esperas) {
+    if (t) await new Promise(r => setTimeout(r, t));
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(acao === 'vender' ? 90000 : 40000),
+      body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, ...dados }) });
+    try { j = await r.json(); } catch (e) { j = null; }
+    if (!j) throw new Error('O servidor não respondeu direito (HTTP ' + r.status + ').');
+    if (!j.ocupado) break;   // "ocupado" = limite do Bling: espera um pouco e repete sozinho
+  }
+  if (j.login && acao !== 'entrar') { guarda.del('sessao'); sessao = null; tela('tEntrar'); msg('mEntrar', j.erro); }
+  return j;
+}
+function msg(el, texto, tipo = 'erro') { $(el).innerHTML = texto ? `<div class="msg ${tipo}">${esc(texto)}</div>` : ''; }
+const falhou = e => e.name === 'TimeoutError' ? 'O servidor demorou para responder. Tente de novo.' : 'Sem conexão com o servidor. Tente de novo.';
+
+// ---------- telas ----------
+function tela(id) {
+  for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id);
+  const passo = PASSOS.indexOf(id);
+  $('btSair').hidden = id === 'tEntrar';
+  $('faixaTeste').hidden = !teste || id === 'tEntrar';
+  $('passos').hidden = $('barra').hidden = passo < 0;
+  $('fScan').hidden = id !== 'tPecas';
+  for (const b of $('passos').children) { b.classList.toggle('on', b.dataset.t === id); if (b.dataset.t !== 'tPecas') b.disabled = !v.itens.length; }
+  if (passo >= 0) { v.tela = id; salvar(); }
+  if (id === 'tPecas') desenharPecas();
+  if (id === 'tCliente') preencherCliente();
+  if (id === 'tFechar') desenharFechar();
+  rodape(); scrollTo(0, 0); focaScan();
+}
+$('passos').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !enviando) tela(b.dataset.t); });
+function rodape() {
+  const q = v.itens.reduce((a, i) => a + i.q, 0), on = PASSOS.find(t => $(t).classList.contains('on'));
+  $('bQtd').textContent = q ? `${q} peça${q > 1 ? 's' : ''}` : 'Nenhuma peça';
+  $('bTot').textContent = reais(on === 'tFechar' ? total() : somaVenda());
+  $('btSeguir').textContent = on === 'tPecas' ? 'Seguir para o cliente' : on === 'tCliente' ? 'Seguir para o pagamento' : teste ? 'Testar a venda' : 'Criar pedido no Bling';
+  $('btSeguir').disabled = !v.itens.length || enviando;
+}
+$('btSeguir').addEventListener('click', () => {
+  if ($('tPecas').classList.contains('on')) {
+    const i = v.itens.find(i => !(i.valor > 0)); if (i) { msg('mPecas', 'Falta o preço de ' + i.descricao + '.'); scrollTo(0, 0); return; }
+    return tela('tCliente');
+  }
+  if ($('tCliente').classList.contains('on')) { const p = faltaCliente(); msg('mCliente', p); return p ? $('mCliente').scrollIntoView({ block: 'center' }) : tela('tFechar'); }
+  vender();
+});
+
+// ---------- entrar ----------
+$('fEntrar').addEventListener('submit', async e => {
+  e.preventDefault();
+  sessao = { nome: $('iNome').value.trim(), pin: $('iPin').value.trim() };
+  $('btEntrar').disabled = true; msg('mEntrar', '');
+  try {
+    const j = await api('entrar');
+    if (!j.ok) { msg('mEntrar', j.erro); sessao = null; return; }
+    sessao.nome = j.nome; teste = !!j.teste; guarda.set('sessao', sessao); guarda.set('teste', teste); $('iPin').value = '';
+    abrir();
+  } catch (err) { msg('mEntrar', falhou(err)); sessao = null; }
+  finally { $('btEntrar').disabled = false; }
+});
+function abrir() { $('subt').textContent = sessao.nome + ' · Varejo WhatsApp'; tela(PASSOS.includes(v.tela) && v.itens.length ? v.tela : 'tPecas'); }
+$('btSair').addEventListener('click', async () => {
+  if (v.itens.length && await pergunta('Sair?', 'A venda em andamento fica guardada neste celular.', ['Sair', 'Continuar vendendo']) !== 0) return;
+  guarda.del('sessao'); sessao = null; tela('tEntrar');
+});
+
+// ---------- 1. peças ----------
+const somaVenda = () => v.itens.reduce((a, i) => a + (i.brinde ? 0 : i.valor * i.q), 0);       // o que o cliente paga pelas peças
+const somaCheia = () => v.itens.reduce((a, i) => a + i.valor * i.q, 0);                          // com os brindes, para o desconto do pedido
+const total = () => v.total == null ? somaVenda() : v.total;
+function mudouPecas() { v.total = null; if (v.pagamentos.length === 1) v.pagamentos[0].valor = null; salvar(); rodape(); }
+function desenharPecas() {
+  $('pecas').innerHTML = v.itens.length ? v.itens.map((i, n) => `<div class="peca${i.id === ultima ? ' ult' : ''}" data-n="${n}">
+    <div class="d">${esc(i.descricao)}</div>
+    <div class="c${i.saldo != null && i.saldo < i.q ? ' zero' : ''}">${esc(i.codigo)}${i.saldo != null ? ' · ' + (i.saldo < i.q ? `Bling mostra só ${i.saldo} no estoque` : i.saldo + ' no estoque') : ''}</div>
+    <div class="l"><div class="qt"><button data-a="menos" aria-label="Tirar uma">−</button><b>${i.q}</b><button data-a="mais" aria-label="Mais uma">+</button></div>
+      <input class="pr" inputmode="decimal" value="${campo(i.valor)}" aria-label="Preço de cada uma">
+      <button class="br${i.brinde ? ' on' : ''}" data-a="brinde" aria-pressed="${!!i.brinde}">Brinde</button></div></div>`).join('')
+    : '<div class="vazio"><b>Bipe a primeira peça.</b><br>O nome e o preço vêm do Bling.</div>';
+  for (const b of $('passos').children) if (b.dataset.t !== 'tPecas') b.disabled = !v.itens.length;
+  rodape();
+}
+$('pecas').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const n = Number(b.closest('.peca').dataset.n), i = v.itens[n]; ultima = 0;
+  if (b.dataset.a === 'mais') i.q++;
+  if (b.dataset.a === 'brinde') i.brinde = !i.brinde;
+  if (b.dataset.a === 'menos') {
+    if (i.q > 1) i.q--;
+    else if (await pergunta('Tirar a peça?', i.descricao, ['Tirar', 'Deixar']) === 0) v.itens.splice(n, 1); else return;
+  }
+  mudouPecas(); desenharPecas();
+});
+$('pecas').addEventListener('change', e => { if (!e.target.classList.contains('pr')) return; const i = v.itens[Number(e.target.closest('.peca').dataset.n)]; i.valor = cent(e.target.value); e.target.value = campo(i.valor); mudouPecas(); });
+
+const fila = []; let lendo = false;
+const cache = {};
+let camUlt = '', camQuando = 0;
+function camRepetida(t) { return norm(t) === camUlt && Date.now() - camQuando < 2500; }
+function bipar(cod, daCamera) {
+  const c = norm(cod); if (!c || !sessao) return;
+  if (daCamera) { camUlt = c; camQuando = Date.now(); }
+  fila.push(c); andarFila();   // bipar várias seguidas não perde nenhuma
+}
+async function andarFila() {
+  if (lendo) return; lendo = true;
+  while (fila.length) {
+    const c = fila[0];
+    msg('mPecas', `Buscando ${c}…` + (fila.length > 1 ? ` (mais ${fila.length - 1} na fila)` : ''), 'info');
+    try {
+      const j = cache[c] || await api('peca', { codigo: c });
+      fila.shift();
+      if (!sessao) { fila.length = 0; break; }
+      if (!j.ok) { som('erro'); msg('mPecas', ''); await alerta('PEÇA NÃO ENTROU', j.erro); continue; }
+      cache[c] = j; juntar(j.peca); som('ok'); msg('mPecas', '');
+    } catch (err) { fila.length = 0; som('erro'); msg('mPecas', ''); await alerta('PEÇA NÃO ENTROU', falhou(err) + ' Bipe a peça ' + c + ' de novo.'); }
+  }
+  lendo = false; focaScan();
+}
+function juntar(p) {
+  let i = v.itens.find(x => x.id === p.id && !x.brinde);
+  if (i) { i.q++; i.saldo = p.saldo; } else v.itens.unshift(i = { id: p.id, codigo: p.codigo, descricao: p.descricao, valor: Math.round(p.preco * 100), q: 1, saldo: p.saldo });
+  ultima = p.id; mudouPecas(); desenharPecas();
+}
+function focaScan() { setTimeout(() => { if (!$('alerta').classList.contains('on') && !$('dlg').open && $('tPecas').classList.contains('on') && document.activeElement?.tagName !== 'INPUT') $('iScan').focus({ preventScroll: true }); }, 60); }
+$('fScan').addEventListener('submit', e => { e.preventDefault(); const t = $('iScan').value; $('iScan').value = ''; bipar(t); });
+$('iScan').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); const t = $('iScan').value; $('iScan').value = ''; bipar(t); } });
+$('btTeclado').addEventListener('click', () => { const i = $('iScan'); i.inputMode = i.inputMode === 'none' ? 'text' : 'none'; i.blur(); setTimeout(() => i.focus(), 30); });
+document.addEventListener('click', e => { if ($('tPecas').classList.contains('on') && !e.target.closest('input,button,dialog,#alerta,#cam')) focaScan(); });
+
+let soltaAlerta = null;
+function alerta(tit, txt) {
+  $('alerta').className = 'on erro'; $('aTit').textContent = tit; $('aTxt').textContent = txt; $('iScan').blur(); setTimeout(() => $('aOk').focus(), 50);
+  return new Promise(r => { soltaAlerta = r; });
+}
+$('aOk').addEventListener('click', () => { $('alerta').className = ''; soltaAlerta?.(); focaScan(); });
+
+// ---------- 2. cliente ----------
+const CAMPOS = { cNome: 'nome', cDoc: 'doc', cCel: 'celular', cEmail: 'email', eCep: 'cep', eRua: 'endereco', eNum: 'numero', eCompl: 'complemento', eBairro: 'bairro', eCid: 'municipio', eUf: 'uf' };
+function preencherCliente() {
+  for (const [id, k] of Object.entries(CAMPOS)) $(id).value = v.cliente[k] || '';
+  $('cFrete').value = v.frete || ''; $('cLevou').checked = v.levou;
+  for (const b of $('entrega').children) { b.classList.toggle('on', b.dataset.e === v.entrega); b.setAttribute('aria-pressed', b.dataset.e === v.entrega); }
+  $('lLevou').hidden = v.entrega !== 'retirada';
+  $('dFrete').hidden = !v.entrega || v.entrega === 'retirada';
+  $('dEnd').hidden = !v.entrega || v.entrega === 'retirada';
+}
+for (const [id, k] of Object.entries(CAMPOS)) $(id).addEventListener('input', () => { v.cliente[k] = $(id).value; salvar(); });
+$('cFrete').addEventListener('input', () => { v.frete = $('cFrete').value; salvar(); });
+$('cLevou').addEventListener('change', () => { v.levou = $('cLevou').checked; salvar(); });
+$('entrega').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; v.entrega = b.dataset.e; if (v.entrega !== 'retirada') v.levou = false; salvar(); preencherCliente(); msg('mCliente', ''); });
+$('fBusca').addEventListener('submit', async e => {
+  e.preventDefault(); $('iBusca').blur();
+  $('btBusca').disabled = true; $('achados').innerHTML = ''; msg('mBusca', 'Buscando no Bling…', 'info');
+  try {
+    const j = await api('clientes', { busca: $('iBusca').value });
+    if (!j.ok) return msg('mBusca', j.erro);
+    msg('mBusca', j.clientes.length ? '' : 'Não achei no Bling. Preencha os dados abaixo que o cadastro é feito junto com o pedido.', 'info');
+    $('achados').innerHTML = j.clientes.map(c => `<button class="card" data-id="${esc(c.id)}"><b>${esc(c.nome)}</b><div class="l2">${esc([c.doc, c.celular].filter(Boolean).join(' · ') || 'sem CPF')}</div></button>`).join('');
+  } catch (err) { msg('mBusca', falhou(err)); } finally { $('btBusca').disabled = false; }
+});
+$('achados').addEventListener('click', async e => {
+  const b = e.target.closest('.card'); if (!b) return;
+  msg('mBusca', 'Abrindo o cadastro…', 'info');
+  try {
+    const j = await api('cliente', { clienteId: Number(b.dataset.id) });
+    if (!j.ok) return msg('mBusca', j.erro);
+    const { endereco, ...c } = j.cliente;
+    v.cliente = { ...c, ...endereco }; salvar(); preencherCliente(); $('achados').innerHTML = ''; $('iBusca').value = '';
+    msg('mBusca', c.nome + ' selecionado. Confira os dados abaixo.', 'info');
+  } catch (err) { msg('mBusca', falhou(err)); }
+});
+$('eCep').addEventListener('input', async () => {
+  const cep = dig($('eCep').value); if (cep.length !== 8) return;
+  try {
+    const j = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`, { signal: AbortSignal.timeout(8000) })).json();
+    if (j.erro) return msg('mCliente', 'CEP não encontrado. Confira o número ou preencha o endereço.');
+    if (dig($('eCep').value) !== cep) return;
+    msg('mCliente', '');
+    Object.assign(v.cliente, { endereco: (j.logradouro || v.cliente.endereco || '').slice(0, 50), bairro: (j.bairro || v.cliente.bairro || '').slice(0, 30), municipio: j.localidade, uf: j.uf });
+    salvar(); const foco = document.activeElement?.id === 'eCep'; preencherCliente(); if (foco) $('eNum').focus();
+  } catch (e) {}   // sem o ViaCEP dá para digitar o endereço
+});
+function docValido(d) {
+  if (/^(\d)\1+$/.test(d)) return false;
+  const dv = p => { const s = p.reduce((a, x, i) => a + x * Number(d[i]), 0) % 11; return s < 2 ? 0 : 11 - s; };
+  if (d.length === 11) return dv([10, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(d[9]) && dv([11, 10, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(d[10]);
+  if (d.length === 14) return dv([5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(d[12]) && dv([6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(d[13]);
+  return false;
+}
+function faltaCliente() {
+  const c = v.cliente, t = k => String(c[k] || '').trim();
+  if (t('nome').length < 3) return 'Falta o nome do cliente.';
+  if (!docValido(dig(c.doc))) return 'Confira o CPF ou CNPJ do cliente.';
+  if (!v.entrega) return 'Escolha SEDEX, Uber ou Retirada.';
+  if (v.entrega === 'sedex') {
+    const f = [];
+    if (dig(c.cep).length !== 8) f.push('CEP');
+    for (const [k, n, max] of [['endereco', 'rua', 50], ['numero', 'número (use S/N se não tiver)', 5], ['bairro', 'bairro', 30], ['municipio', 'cidade', 60]]) if (!t(k) || t(k).length > max) f.push(n + (t(k) ? ` com até ${max} letras` : ''));
+    if (t('complemento').length > 30) f.push('complemento com até 30 letras');
+    if (t('uf').length !== 2) f.push('UF');
+    if (f.length) return 'Para o SEDEX, confira: ' + f.join(', ') + '.';
+  }
+  return '';
+}
+
+// ---------- 3. fechar ----------
+function desenharFechar() {
+  $('resumo').innerHTML = `<div class="card" style="margin:0"><b>${esc(v.cliente.nome || 'Cliente não informado')}</b><div class="l2">${esc({ sedex: 'SEDEX', uber: 'Uber', retirada: v.levou ? 'Retirada, já levou' : 'Retirada' }[v.entrega] || 'Entrega não escolhida')}</div>` +
+    v.itens.map(i => `<div class="soma"><span>${i.q}x ${esc(i.descricao)}</span><span style="white-space:nowrap">${i.brinde ? 'Brinde' : reais(i.valor * i.q)}</span></div>`).join('') + '</div>';
+  $('iTotal').value = campo(total()); $('iObs').value = v.obs || '';
+  desenharDesc(); desenharPgs();
+}
+function desenharDesc() { const d = somaCheia() - total(); $('desc').innerHTML = `<div class="soma"><span>Soma das peças</span><span>${reais(somaCheia())}</span></div>` + (d > 0 ? `<div class="soma"><span>Desconto</span><span>${reais(d)}</span></div>` : ''); }
+$('iTotal').addEventListener('focus', e => setTimeout(() => e.target.select(), 0));
+$('iTotal').addEventListener('input', () => { v.total = cent($('iTotal').value); salvar(); desenharDesc(); rodape(); valoresPg(); });
+$('iTotal').addEventListener('change', () => { $('iTotal').value = campo(total()); });
+$('iObs').addEventListener('input', () => { v.obs = $('iObs').value; salvar(); });
+// a última forma sem valor digitado fica com o que falta
+function valorPg(n) {
+  if (v.pagamentos[n].valor != null) return v.pagamentos[n].valor;
+  return Math.max(0, total() - v.pagamentos.reduce((a, p, k) => a + (k !== n && p.valor != null ? p.valor : 0), 0));
+}
+function desenharPgs() {
+  $('pgs').innerHTML = v.pagamentos.map((p, n) => `<div class="pg" data-n="${n}" ${v.pagamentos.length === 1 ? 'style="grid-template-columns:1fr"' : ''}>
+    <select aria-label="Forma de pagamento"><option value="0">Escolha…</option>${FORMAS.map(([g, f]) => `<optgroup label="${esc(g)}">${f.map(([id, t]) => `<option value="${id}"${id === p.forma ? ' selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select>
+    ${v.pagamentos.length > 1 ? `<input inputmode="decimal" aria-label="Valor" value="${campo(valorPg(n))}"><button aria-label="Tirar esta forma">×</button>` : ''}</div>`).join('');
+  $('btMaisPg').hidden = v.pagamentos.length >= 4;
+}
+function valoresPg() { if (v.pagamentos.length > 1) for (const el of $('pgs').children) if (el.querySelector('input') !== document.activeElement) el.querySelector('input').value = campo(valorPg(Number(el.dataset.n))); }
+$('pgs').addEventListener('change', e => { const n = Number(e.target.closest('.pg').dataset.n); if (e.target.tagName === 'SELECT') v.pagamentos[n].forma = Number(e.target.value); salvar(); });
+$('pgs').addEventListener('input', e => { if (e.target.tagName !== 'INPUT') return; v.pagamentos[Number(e.target.closest('.pg').dataset.n)].valor = cent(e.target.value); salvar(); valoresPg(); });
+$('pgs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; v.pagamentos.splice(Number(b.closest('.pg').dataset.n), 1); if (v.pagamentos.length === 1) v.pagamentos[0].valor = null; salvar(); desenharPgs(); });
+$('btMaisPg').addEventListener('click', () => { if (v.pagamentos.every(p => p.valor != null)) v.pagamentos.at(-1).valor = null; else for (const [n, p] of v.pagamentos.entries()) p.valor = valorPg(n); v.pagamentos.push({ forma: 0, valor: null }); salvar(); desenharPgs(); });
+
+function faltaFechar() {
+  const p = faltaCliente(); if (p) return p;
+  if (!(total() > 0)) return 'Falta o total da venda.';
+  if (total() > somaCheia()) return 'O total está maior que a soma das peças. Volte em Peças e corrija o preço.';
+  if (v.pagamentos.some(p => !p.forma)) return 'Escolha a forma de pagamento.';
+  const s = v.pagamentos.reduce((a, _, n) => a + valorPg(n), 0);
+  if (v.pagamentos.some((_, n) => !(valorPg(n) > 0)) || s !== total()) return `Os pagamentos somam ${reais(s)} e a venda é ${reais(total())}.`;
+  return '';
+}
+async function vender(forcar) {
+  if (enviando) return;
+  const falta = faltaFechar(); msg('mFechar', falta); if (falta) { $('mFechar').scrollIntoView({ block: 'center' }); return; }
+  enviando = true; rodape(); $('btSeguir').textContent = 'Enviando ao Bling…';
+  const c = v.cliente;
+  let repetir = false;
+  try {
+    const j = await api('vender', { chave: v.chave, forcar, entrega: v.entrega, levou: v.levou, custoFrete: cent(v.frete) / 100, obs: v.obs || '', total: total() / 100,
+      cliente: { nome: c.nome, doc: c.doc, celular: c.celular, email: c.email, endereco: v.entrega === 'retirada' ? {} : { cep: c.cep, endereco: c.endereco, numero: c.numero, complemento: c.complemento, bairro: c.bairro, municipio: c.municipio, uf: c.uf } },
+      itens: v.itens.map(i => ({ id: i.id, codigo: i.codigo, descricao: i.descricao, quantidade: i.q, valor: i.valor / 100 })),
+      pagamentos: v.pagamentos.map((p, n) => ({ forma: p.forma, valor: valorPg(n) / 100 })) });
+    if (j.repetido) { repetir = await pergunta('Já existe um pedido igual', j.erro + ' É outra venda?', ['É a mesma, não criar', 'É outra, criar mais um']) === 1; if (!repetir) msg('mFechar', `O pedido ${j.numero} já está no Bling. Nada novo foi criado.`, 'info'); return; }
+    if (!j.ok) { som('erro'); msg('mFechar', j.erro); $('mFechar').scrollIntoView({ block: 'center' }); return; }
+    som('fim');
+    $('pTit').textContent = j.teste ? 'Teste certo' : 'Pedido ' + (j.numero ? '#' + j.numero : 'criado');
+    $('pTxt').textContent = j.teste ? `A venda de ${reais(total())} está completa. Nada foi criado no Bling.` : `${reais(total())} para ${c.nome}. ` + (v.levou ? 'Já está como Atendido.' : 'Já está em Separado: leve as peças para o balcão.');
+    $('pAvisos').innerHTML = (j.avisos || []).map(a => `<div class="msg erro">${esc(a)} Avise o Marcondes.</div>`).join('');
+    v = vazia(); salvar(); tela('tPronto');
+  } catch (err) { som('erro'); msg('mFechar', falhou(err) + ' Se o pedido já tiver sido criado, o coletor avisa e não cria outro.'); $('mFechar').scrollIntoView({ block: 'center' }); }
+  finally { enviando = false; rodape(); }
+  if (repetir) vender(true);
+}
+$('btNova').addEventListener('click', () => tela('tPecas'));
+
+// diálogo simples (sem alert/confirm)
+function pergunta(tit, txt, botoes, manterCorpo) {
+  return new Promise(res => {
+    const d = $('dlg');
+    if (tit !== null) $('dTit').textContent = tit;
+    if (!manterCorpo) $('dCorpo').innerHTML = txt ? `<p>${esc(txt)}</p>` : '';
+    $('dBts').innerHTML = botoes.map((b, n) => `<button class="${n === 0 ? 'prim' : 'sec'}" data-n="${n}">${esc(b)}</button>`).join('');
+    $('dBts').onclick = e => { const b = e.target.closest('button'); if (!b) return; d.close(); res(Number(b.dataset.n)); focaScan(); };
+    d.oncancel = () => res(-1);
+    d.showModal();
+  });
+}
+
+// ---------- câmera ----------
+let stream = null, detector = null, zx = null, rodando = false, semVideo = false;
+async function carregaZxing() {
+  if (window.ZXing) return window.ZXing;
+  await new Promise((ok, falha) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js'; s.onload = ok; s.onerror = falha; document.head.appendChild(s); });
+  return window.ZXing;
+}
+async function lerZxing(fonte, faixa) {
+  if (!zx) {
+    const Z = await carregaZxing();
+    const B = Z.BarcodeFormat;
+    const hints = new Map(); hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [B.CODE_128, B.CODE_39, B.CODE_93, B.CODABAR, B.ITF, B.EAN_13, B.EAN_8, B.UPC_A, B.UPC_E, B.QR_CODE]);
+    hints.set(Z.DecodeHintType.TRY_HARDER, true);
+    zx = new Z.MultiFormatReader(); zx.setHints(hints); zx._Z = Z;
+  }
+  const Z = zx._Z, cv = document.createElement('canvas');
+  const w = fonte.videoWidth || fonte.naturalWidth || fonte.width, h = fonte.videoHeight || fonte.naturalHeight || fonte.height;
+  // faixa: só o meio da imagem (onde fica a mira), em boa resolução; senão a imagem inteira
+  const sy = faixa ? h * 0.3 : 0, sh = faixa ? h * 0.4 : h;
+  const k = Math.min(faixa ? 2 : 1, 1600 / w); cv.width = w * k; cv.height = sh * k;
+  cv.getContext('2d').drawImage(fonte, 0, sy, w, sh, 0, 0, cv.width, cv.height);
+  try { const lum = new Z.HTMLCanvasElementLuminanceSource(cv); return zx.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(lum))).getText(); } catch (e) { return ''; }
+}
+let quadro = 0;
+async function lerQuadro(fonte) {
+  quadro++;
+  if (detector) { try { const r = await detector.detect(fonte); if (r[0]?.rawValue) return r[0].rawValue; } catch (e) {} }
+  // reforço com o ZXing: alterna entre a faixa da mira e a imagem inteira
+  if (fonte.videoWidth) return lerZxing(fonte, quadro % 2 === 0);
+  return (await lerZxing(fonte, true)) || lerZxing(fonte, false);   // foto: tenta a faixa e depois a imagem inteira
+}
+// Leitor: o nativo do navegador (Android/Chrome) ou o ZXing-C++ em WebAssembly (iPhone), que fica junto da página.
+const VENDOR = 'https://marcondescaunt-lgtm.github.io/wms-separacao-app/vendor/';
+const FORMATOS = ['code_128', 'code_39', 'code_93', 'codabar', 'itf', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code'];
+let motor = 'zxing-js';
+async function preparaDetector() {
+  if (detector !== null) return;
+  try {
+    if ('BarcodeDetector' in window) {
+      const f = await BarcodeDetector.getSupportedFormats();
+      if (f.includes('code_128')) { detector = new BarcodeDetector({ formats: FORMATOS.filter(x => f.includes(x)) }); motor = 'nativo'; return; }
+    }
+  } catch (e) {}
+  try {
+    if (!window.BarcodeDetectionAPI) await new Promise((ok, falha) => { const s = document.createElement('script'); s.src = VENDOR + 'barcode-detector.js'; s.onload = ok; s.onerror = falha; document.head.appendChild(s); });
+    const A = window.BarcodeDetectionAPI;
+    await A.prepareZXingModule({ overrides: { locateFile: (arq, pre) => arq.endsWith('.wasm') ? VENDOR + 'zxing_reader.wasm' : pre + arq }, fireImmediately: true });
+    detector = new A.BarcodeDetector({ formats: FORMATOS }); motor = 'zxing-wasm';
+  } catch (e) { detector = null; motor = 'zxing-js'; }
+}
+$('btCam').addEventListener('click', async () => {
+  if (semVideo) { $('iFoto').click(); preparaDetector(); return; }   // este navegador não deixa vídeo: tira foto
+  await preparaDetector();
+  clearTimeout(timerDesligaCam);
+  // a câmera fica ligada entre um pedido e outro: assim o celular não pede permissão de novo a cada vez
+  const viva = stream && stream.getVideoTracks().some(t => t.readyState === 'live');
+  if (!viva) {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+  } catch (e) { semVideo = true; $('btCam').textContent = 'Foto'; $('iFoto').click(); return; }
+  try { const tr = stream.getVideoTracks()[0]; const cap = tr.getCapabilities ? tr.getCapabilities() : {};
+    if (cap.focusMode && cap.focusMode.includes('continuous')) await tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+    // iPhone Pro não foca de perto: aproxima com zoom para ler de uns 25 cm
+    if (cap.zoom && cap.zoom.max >= 1.5) await tr.applyConstraints({ advanced: [{ zoom: Math.min(2, cap.zoom.max) }] });
+    $('btLuz').hidden = !cap.torch; } catch (e) {}
+  }
+  const v = $('vid'); if (v.srcObject !== stream) v.srcObject = stream; await v.play().catch(() => {});
+  $('cam').classList.add('on'); $('camInfo').textContent = 'Aponte o código de barras para o quadro, a uns 25 cm (um palmo e meio)'; rodando = true;
+  let lidos = 0;
+  const passo = async () => {
+    if (!rodando) return;
+    if (v.readyState >= 2) {
+      const t = await lerQuadro(v).catch(() => '');
+      if (!rodando) return;   // a câmera foi fechada enquanto lia: não conta de novo
+      // a câmera fecha sempre depois de uma leitura; para a próxima peça (mesmo código ou não) abre de novo
+      if (t && !camRepetida(t)) { $('camInfo').textContent = 'Lido: ' + t; fecharCam(); bipar(t, true); return; }
+    }
+    if (++lidos % 8 === 0 && !/^Lido/.test($('camInfo').textContent)) $('camInfo').textContent = 'Procurando código… (' + motor + ', ' + (v.videoWidth || 0) + 'x' + (v.videoHeight || 0) + ')';
+    setTimeout(passo, detector ? 120 : 250);
+  };
+  passo();
+});
+// fechar só esconde a câmera; ela desliga de verdade depois de 10 min sem uso ou quando o app sai da tela
+let timerDesligaCam = null, luz = false;
+function desligaCam() { clearTimeout(timerDesligaCam); if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
+function fecharCam() {
+  rodando = false; $('cam').classList.remove('on'); focaScan();
+  if (luz && stream) { luz = false; stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); }
+  clearTimeout(timerDesligaCam); timerDesligaCam = setTimeout(desligaCam, 10 * 60e3);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (rodando) fecharCam(); desligaCam(); } });
+$('btFecharCam').addEventListener('click', fecharCam);
+$('btLuz').addEventListener('click', async () => { try { luz = !luz; await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: luz }] }); } catch (e) {} });
+$('iFoto').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const img = new Image(); img.src = URL.createObjectURL(f); await img.decode().catch(() => {});
+  let t = '';
+  try { t = detector ? (await detector.detect(img))[0]?.rawValue || '' : await lerQuadro(img); } catch (er) {}
+  URL.revokeObjectURL(img.src);
+  if (t) bipar(t); else { som('erro'); msg('mPecas', 'Não consegui ler o código na foto. Tente de novo mais perto, ou digite o código.'); }
+});
+
+// ---------- início ----------
+if (sessao) abrir(); else tela('tEntrar');
+}
+</script>
+</body>
+</html>
