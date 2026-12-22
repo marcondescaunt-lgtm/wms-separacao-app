@@ -221,6 +221,11 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
     <label for="cDestino">Nome do computador que tem a Zebra (igual ao "Nome deste computador" de lá)</label>
     <input id="cDestino" placeholder="Checkout 1">
   </div>
+  <div id="cPcBox" hidden>
+    <label class="chk"><input type="checkbox" id="cIniciar"> Abrir o Checkout Caunt sozinho quando ligar o computador</label>
+    <label class="chk"><input type="checkbox" id="cTv"> Mostrar o painel da TV na segunda tela (tela cheia)</label>
+    <p class="dica" id="cTvDica"></p>
+  </div>
   <p class="dica" id="cLongeDica">Neste computador com a Zebra, o programa também imprime as etiquetas que o outro checkout mandar, enquanto estiver aberto e logado.</p>
   <label>Pasta onde os vídeos ficam salvos</label>
   <div style="display:flex;gap:8px;align-items:center">
@@ -989,6 +994,7 @@ $('btCancelar').onclick = () => cancelar(false);
 // ---------- configurar ----------
 async function abrirConfig() {
   $('cNome').value = cfg.nome || ''; $('cMic').checked = !!cfg.mic; $('cNfe').checked = cfg.nfe !== false;
+  configPc();
   $('cLonge').checked = !!cfg.longe; $('cDestino').value = cfg.destino || ''; mostrarLonge();
   try {
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
@@ -1000,6 +1006,16 @@ async function abrirConfig() {
   $('dConfig').showModal();
 }
 $('btConfig').onclick = abrirConfig;
+// Opções do programa deste computador (22/12): abrir com o Windows e painel da TV na segunda tela. Só no Checkout Caunt 1.2.0+.
+async function configPc() {
+  const d = window.caixaDesktop;
+  if (!d || !d.configPc) { $('cPcBox').hidden = true; return; }
+  try {
+    const c = await d.configPc();
+    $('cIniciar').checked = !!c.iniciar; $('cTv').checked = !!c.tv; $('cPcBox').hidden = false;
+    $('cTvDica').textContent = c.segundaTela ? '' : 'Segunda tela não encontrada agora: o painel abre sozinho quando ela for ligada.';
+  } catch (e) { $('cPcBox').hidden = true; }
+}
 function mostrarLonge() { $('cLongeBox').hidden = !$('cLonge').checked; $('cLongeDica').hidden = $('cLonge').checked; }
 $('cLonge').onchange = mostrarLonge;
 // etiqueta de teste: confere a impressão direta sem bipar e sem emitir nota
@@ -1036,6 +1052,8 @@ $('btConfigOk').onclick = async () => {
   cfg = { nome: $('cNome').value.trim() || 'Balcão 1', cam: $('cCam').value, mic: $('cMic').checked, nfe: $('cNfe').checked,
     longe: $('cLonge').checked, destino: $('cDestino').value.trim() || 'Checkout 1' };
   loja.set('cfg', cfg); $('dConfig').close(); mostrar(true);
+  if (!$('cPcBox').hidden && window.caixaDesktop && window.caixaDesktop.salvarConfigPc)
+    window.caixaDesktop.salvarConfigPc({ iniciar: $('cIniciar').checked, tv: $('cTv').checked }).catch(() => {});
   if (mudouCam && !atual) await ligarCamera();
   foco();
 };
