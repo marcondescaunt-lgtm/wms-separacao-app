@@ -112,6 +112,7 @@ select{font:inherit;font-size:17px;width:100%;min-height:52px;border:2px solid v
 .pg{display:grid;grid-template-columns:minmax(0,1fr) 120px 48px;gap:8px;margin-bottom:8px}
 .pg input{text-align:right;padding:0 10px}
 .pg button{padding:0;background:#fff;border:2px solid var(--linha);color:var(--sub);font-size:20px}
+.alvo{background:var(--lima);color:var(--verde);font-weight:600;border-radius:12px;padding:10px 14px;margin-bottom:10px}
 .bloco{margin-top:22px}.bloco h2{font-size:20px;margin:0 0 8px}
 .teste{background:#fff4d6;color:#6b4a00;text-align:center;font-weight:600;font-size:14px;padding:8px 12px}
 .barra .res{display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
@@ -133,7 +134,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
   <h1 id="titulo">Vendas<small id="subt">Varejo WhatsApp · Caunt</small></h1>
   <button class="hb" id="btSair" hidden>Sair</button>
 </header>
-<div class="teste" id="faixaTeste" hidden>Modo teste: nenhum pedido é criado no Bling</div>
+<div class="teste" id="faixaTeste" hidden></div>
 
 <div id="aviso" hidden></div>
 
@@ -157,6 +158,32 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
     <div id="mPecas"></div>
     <div id="pecas"></div>
     <button type="button" class="sec" id="btLimpar" style="width:100%;margin-top:14px" hidden>Limpar e começar outra venda</button>
+    <button type="button" class="sec" id="btTroca" style="width:100%;margin-top:14px">Troca ou devolução</button>
+  </section>
+
+  <section class="tela" id="tBusca">
+    <h2 style="font-size:26px;margin:0 0 4px">Troca ou devolução</h2>
+    <p style="color:var(--sub);margin:0 0 12px">Ache o pedido do site, do Lucas ou da sua venda.</p>
+    <form id="fPedido">
+      <label for="iPedido">Número do pedido, CPF, telefone ou nome</label>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px">
+        <input id="iPedido" type="search" autocomplete="off"><button class="prim" id="btPedido" style="width:auto;min-height:52px">Buscar</button>
+      </div>
+    </form>
+    <div id="mBuscaPed"></div><div id="pedidos" style="margin-top:12px"></div>
+    <button type="button" class="sec" id="btVendas" style="width:100%;margin-top:14px">Voltar para as vendas</button>
+  </section>
+
+  <section class="tela" id="tTroca">
+    <div id="trPedido"></div>
+    <div class="esc" id="trTipo" style="grid-template-columns:1fr 1fr;margin-bottom:16px"><button data-t="devolucao">Devolução</button><button data-t="troca">Troca</button></div>
+    <div id="mTroca"></div>
+    <h2 style="font-size:20px;margin:0 0 8px">Peça que voltou</h2>
+    <div id="trVolta"></div>
+    <div class="bloco"><h2>Como a peça chegou?</h2><div class="esc" id="trCond" style="grid-template-columns:1fr 1fr"><button data-c="boa">Boa para vender</button><button data-c="defeito">Com defeito</button></div></div>
+    <div id="trSai" class="bloco"></div>
+    <div id="trConta" class="bloco"></div>
+    <button type="button" class="sec" id="btOutroPedido" style="width:100%;margin-top:14px">Escolher outro pedido</button>
   </section>
 
   <section class="tela" id="tCliente">
@@ -284,6 +311,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 {
 // Coletor de vendas da Eduarda: bipa as peças, escolhe o cliente e cria o pedido no Bling (API no n8n).
 const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-vendas-api';
+const API_TROCAS = API.replace('vendas', 'trocas'), DAS_TROCAS = ['buscar', 'abrir', 'registrar'];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = c => String(c || '').trim().replace(/\s+/g, '').toUpperCase();
@@ -315,7 +343,10 @@ let v = guarda.get('venda', null) || vazia();
 let ultima = 0, enviando = false;
 const salvar = () => guarda.set('venda', v);
 let partes = [], pago = false;   // cobranças da venda que está na tela de pagamento
-const PASSOS = ['tPecas', 'tCliente', 'tFechar'];
+const PASSOS = ['tPecas', 'tCliente', 'tFechar'], TEM_BIPE = ['tPecas', 'tTroca'];
+let tr = guarda.get('troca', null), trTeste = true;   // troca ou devolução em andamento
+const naTroca = () => $('tTroca').classList.contains('on');
+const temBipe = () => TEM_BIPE.some(t => $(t).classList.contains('on'));
 // ---------- som e vibração ----------
 let actx = null;
 function som(tipo) {
@@ -336,7 +367,7 @@ async function api(acao, dados = {}, esperas = [0, 1500, 3000, 5000]) {
   let j = null;
   for (const t of esperas) {
     if (t) await new Promise(r => setTimeout(r, t));
-    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(acao === 'vender' ? 90000 : 40000),
+    const r = await fetch(DAS_TROCAS.includes(acao) ? API_TROCAS : API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(acao === 'vender' ? 90000 : 40000),
       body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, ...dados }) });
     try { j = await r.json(); } catch (e) { j = null; }
     if (!j) throw new Error('O servidor não respondeu direito (HTTP ' + r.status + ').');
@@ -353,19 +384,24 @@ function tela(id) {
   for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id);
   const passo = PASSOS.indexOf(id);
   $('btSair').hidden = id === 'tEntrar';
-  $('faixaTeste').hidden = !teste || id === 'tEntrar';
-  $('passos').hidden = $('barra').hidden = passo < 0;
-  $('fScan').hidden = id !== 'tPecas';
+  const troca = id === 'tBusca' || id === 'tTroca';
+  $('faixaTeste').hidden = !(troca ? trTeste : teste) || id === 'tEntrar';
+  $('faixaTeste').textContent = troca ? 'Troca e devolução em teste: o estoque e o Bling não mudam' : 'Modo teste: nenhum pedido é criado no Bling';
+  $('passos').hidden = passo < 0;
+  $('barra').hidden = passo < 0 && id !== 'tTroca';
+  $('fScan').hidden = !TEM_BIPE.includes(id);
   for (const b of $('passos').children) { b.classList.toggle('on', b.dataset.t === id); if (b.dataset.t !== 'tPecas') b.disabled = !v.itens.length; }
   if (passo >= 0) { v.tela = id; salvar(); }
   if (id === 'tPecas') desenharPecas();
   if (id === 'tCliente') { preencherCliente(); if (!v.cliente.nome && !$('iBusca').value) buscarBase(); }
   if (id === 'tFechar') desenharFechar();
+  if (id === 'tTroca') desenharTroca();
   desenharAviso();
   rodape(); scrollTo(0, 0); focaScan();
 }
 $('passos').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !enviando) tela(b.dataset.t); });
 function rodape() {
+  if (naTroca()) return rodapeTroca();
   const q = v.itens.reduce((a, i) => a + i.q, 0), on = PASSOS.find(t => $(t).classList.contains('on'));
   $('bQtd').textContent = q ? `${q} peça${q > 1 ? 's' : ''}` : 'Nenhuma peça';
   $('bTot').textContent = reais(on === 'tFechar' ? total() : somaVenda());
@@ -373,6 +409,7 @@ function rodape() {
   $('btSeguir').disabled = !v.itens.length || enviando;
 }
 $('btSeguir').addEventListener('click', () => {
+  if (naTroca()) return registrarTroca();
   if ($('tPecas').classList.contains('on')) {
     const i = v.itens.find(i => !(i.valor > 0)); if (i) { msg('mPecas', 'Falta o preço de ' + i.descricao + '.'); scrollTo(0, 0); return; }
     return tela('tCliente');
@@ -394,7 +431,7 @@ $('fEntrar').addEventListener('submit', async e => {
   } catch (err) { msg('mEntrar', falhou(err)); sessao = null; }
   finally { $('btEntrar').disabled = false; }
 });
-function abrir() { $('subt').textContent = sessao.nome + ' · Varejo WhatsApp'; vigiar(true); if (v.cobrando && v.itens.length) return abrirCobranca(); tela(PASSOS.includes(v.tela) && v.itens.length ? v.tela : 'tPecas'); }
+function abrir() { $('subt').textContent = sessao.nome + ' · Varejo WhatsApp'; vigiar(true); if (tr) { trTeste = tr.teste; return tela('tTroca'); } if (v.cobrando && v.itens.length) return abrirCobranca(); tela(PASSOS.includes(v.tela) && v.itens.length ? v.tela : 'tPecas'); }
 $('btSair').addEventListener('click', async () => {
   if (v.itens.length && await pergunta('Sair?', 'A venda em andamento fica guardada neste celular.', ['Sair', 'Continuar vendendo']) !== 0) return;
   guarda.del('sessao'); sessao = null; abertas = []; tela('tEntrar');
@@ -441,20 +478,23 @@ function camRepetida(t) { return norm(t) === camUlt && Date.now() - camQuando < 
 function bipar(cod, daCamera) {
   const c = norm(cod); if (!c || !sessao) return;
   if (daCamera) { camUlt = c; camQuando = Date.now(); }
-  fila.push(c); andarFila();   // bipar várias seguidas não perde nenhuma
+  if (naTroca() && tr.alvo === 'volta') return voltou(c);
+  fila.push({ c, troca: naTroca() ? tr.chave : '' }); andarFila();   // bipar várias seguidas não perde nenhuma
 }
 async function andarFila() {
   if (lendo) return; lendo = true;
   while (fila.length) {
-    const c = fila[0];
-    msg('mPecas', `Buscando ${c}…` + (fila.length > 1 ? ` (mais ${fila.length - 1} na fila)` : ''), 'info');
+    const { c, troca } = fila[0], onde = troca ? 'mTroca' : 'mPecas';
+    msg(onde, `Buscando ${c}…` + (fila.length > 1 ? ` (mais ${fila.length - 1} na fila)` : ''), 'info');
     try {
       const j = cache[c] || await api('peca', { codigo: c });
       fila.shift();
       if (!sessao) { fila.length = 0; break; }
-      if (!j.ok) { som('erro'); msg('mPecas', ''); await alerta('PEÇA NÃO ENTROU', j.erro); continue; }
-      cache[c] = j; juntar(j.peca); som('ok'); msg('mPecas', '');
-    } catch (err) { fila.length = 0; som('erro'); msg('mPecas', ''); await alerta('PEÇA NÃO ENTROU', falhou(err) + ' Bipe a peça ' + c + ' de novo.'); }
+      if (!j.ok) { som('erro'); msg(onde, ''); await alerta('PEÇA NÃO ENTROU', j.erro); continue; }
+      cache[c] = j; msg(onde, '');
+      if (!troca) juntar(j.peca); else if (tr?.chave === troca) saiu(j.peca); else continue;   // a troca foi fechada no meio da busca
+      som('ok');
+    } catch (err) { fila.length = 0; som('erro'); msg(onde, ''); await alerta('PEÇA NÃO ENTROU', falhou(err) + ' Bipe a peça ' + c + ' de novo.'); }
   }
   lendo = false; focaScan();
 }
@@ -463,11 +503,11 @@ function juntar(p) {
   if (i) { i.q++; i.saldo = p.saldo; } else v.itens.unshift(i = { id: p.id, codigo: p.codigo, descricao: p.descricao, valor: Math.round(p.preco * 100), q: 1, saldo: p.saldo });
   ultima = p.id; mudouPecas(); desenharPecas();
 }
-function focaScan() { setTimeout(() => { if (!$('alerta').classList.contains('on') && !$('dlg').open && $('tPecas').classList.contains('on') && document.activeElement?.tagName !== 'INPUT') $('iScan').focus({ preventScroll: true }); }, 60); }
+function focaScan() { setTimeout(() => { if (!$('alerta').classList.contains('on') && !$('dlg').open && temBipe() && document.activeElement?.tagName !== 'INPUT') $('iScan').focus({ preventScroll: true }); }, 60); }
 $('fScan').addEventListener('submit', e => { e.preventDefault(); const t = $('iScan').value; $('iScan').value = ''; bipar(t); });
 $('iScan').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); const t = $('iScan').value; $('iScan').value = ''; bipar(t); } });
 $('btTeclado').addEventListener('click', () => { const i = $('iScan'); i.inputMode = i.inputMode === 'none' ? 'text' : 'none'; i.blur(); setTimeout(() => i.focus(), 30); });
-document.addEventListener('click', e => { if ($('tPecas').classList.contains('on') && !e.target.closest('input,button,dialog,#alerta,#cam')) focaScan(); });
+document.addEventListener('click', e => { if (temBipe() && !e.target.closest('input,button,dialog,#alerta,#cam')) focaScan(); });
 
 let soltaAlerta = null;
 function alerta(tit, txt) {
@@ -782,6 +822,115 @@ function retomar(c) {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { conferir(); vigiar(true); } });
 $('btNova').addEventListener('click', () => tela(PASSOS.includes(v.tela) && v.itens.length ? v.tela : 'tPecas'));
 
+// ---------- troca e devolução ----------
+const guardaTroca = () => tr ? guarda.set('troca', tr) : guarda.del('troca');
+const dia = d => String(d || '').split('-').reverse().join('/');
+$('btTroca').addEventListener('click', () => { $('pedidos').innerHTML = ''; msg('mBuscaPed', ''); $('iPedido').value = ''; tela('tBusca'); $('iPedido').focus(); });
+$('btVendas').addEventListener('click', () => tela('tPecas'));
+let vezPedido = 0;
+$('fPedido').addEventListener('submit', async e => {
+  e.preventDefault(); $('iPedido').blur();
+  const vez = ++vezPedido; $('btPedido').disabled = true; $('pedidos').innerHTML = ''; msg('mBuscaPed', 'Procurando o pedido…', 'info');
+  try {
+    const j = await api('buscar', { busca: $('iPedido').value });
+    if (vez !== vezPedido) return;
+    if (!j.ok) return msg('mBuscaPed', j.erro);
+    msg('mBuscaPed', (j.semSite ? 'O site não respondeu: pedido do site pode faltar aqui. Procure pelo nome ou CPF. ' : '') + (!j.pedidos.length ? 'Não achei nenhum pedido.' : j.mais ? 'São muitos pedidos. Se o seu não estiver aqui, procure pelo número ou CPF.' : ''), 'info');
+    $('pedidos').innerHTML = j.pedidos.map(p => `<button class="card" data-id="${esc(p.id)}"><span class="l1"><b>${esc(p.cliente)}</b><span class="pc">${reais(Math.round(p.total * 100))}</span></span><div class="l2">${esc(`${p.canal} · ${dia(p.data)} · Bling ${p.numero}`)}</div></button>`).join('');
+  } catch (err) { msg('mBuscaPed', falhou(err)); } finally { $('btPedido').disabled = false; }
+});
+$('pedidos').addEventListener('click', async e => {
+  const b = e.target.closest('.card'); if (!b) return;
+  const vez = ++vezPedido; msg('mBuscaPed', 'Abrindo o pedido…', 'info');
+  try {
+    const j = await api('abrir', { pedidoId: Number(b.dataset.id) });
+    if (vez !== vezPedido || !$('tBusca').classList.contains('on')) return;
+    if (!j.ok) return msg('mBuscaPed', j.erro);
+    trTeste = j.teste; tr = { teste: j.teste, chave: novaChave(), tipo: 'devolucao', alvo: 'volta', pedido: j.pedido, volta: {}, saem: [] };
+    guardaTroca(); msg('mTroca', ''); tela('tTroca');
+  } catch (err) { msg('mBuscaPed', falhou(err)); }
+});
+const resta = i => i.quantidade - i.voltou - (tr.volta[i.codigo] || 0);
+const valorVolta = () => tr.pedido.itens.reduce((a, i) => a + Math.round(i.pago * 100) * (tr.volta[i.codigo] || 0), 0);
+const valorSai = () => tr.tipo === 'troca' ? tr.saem.reduce((a, i) => a + i.valor * i.q, 0) : 0;
+const qtdVolta = () => Object.values(tr.volta).reduce((a, q) => a + q, 0);
+function voltou(c) {
+  const i = tr.pedido.itens.find(x => x.codigo === c);
+  if (!i || resta(i) < 1) { som('erro'); return alerta(i ? 'JÁ VOLTOU' : 'NÃO É DESTE PEDIDO', i ? `${i.descricao}: todas as deste pedido já foram marcadas.` : `A peça ${c} não está no pedido ${tr.pedido.numero}.` + (tr.tipo === 'troca' ? ' Se é a peça que sai, toque em "Bipar a peça que sai".' : '')); }
+  tr.volta[c] = (tr.volta[c] || 0) + 1; ultima = c; som('ok'); mudouTroca();
+}
+// outro tamanho da mesma peça sai pelo valor que o cliente pagou; peça diferente sai pelo preço do Bling
+const modelo = d => norm(String(d).replace(/tamanho\s*:.*/i, ''));
+function saiu(p) {
+  let i = tr.saem.find(x => x.id === p.id);
+  const igual = tr.pedido.itens.find(x => tr.volta[x.codigo] && modelo(x.descricao) === modelo(p.descricao));
+  if (i) i.q++; else tr.saem.unshift(i = { id: p.id, codigo: p.codigo, descricao: p.descricao, valor: Math.round((igual ? igual.pago : p.preco) * 100), q: 1, saldo: p.saldo });
+  ultima = p.codigo; mudouTroca();
+}
+const REVERSA = { aguardando_postagem: 'o cliente ainda não postou', postado: 'a caminho', chegou: 'chegou', expirado: 'venceu sem postagem' };
+function mudouTroca() { guardaTroca(); msg('mTroca', ''); desenharTroca(); rodape(); }
+function desenharTroca() {
+  const p = tr.pedido, troca = tr.tipo === 'troca', d = valorSai() - valorVolta();
+  $('trPedido').innerHTML = `<div class="card"><b>${esc(p.cliente)}</b><div class="l2">${esc(`${p.canal} · ${dia(p.data)} · Bling ${p.numero}`)}</div>${(p.reversas || []).map(r => `<div class="l2">Etiqueta reversa ${esc(r.codigo)}: ${esc(REVERSA[r.status] || r.status)}</div>`).join('')}</div>`;
+  for (const b of $('trCond').children) { b.classList.toggle('on', b.dataset.c === tr.condicao); b.setAttribute('aria-pressed', b.dataset.c === tr.condicao); }
+  for (const b of $('trTipo').children) { b.classList.toggle('on', b.dataset.t === tr.tipo); b.setAttribute('aria-pressed', b.dataset.t === tr.tipo); }
+  $('trVolta').innerHTML = (troca && tr.alvo === 'volta' ? '<div class="alvo">Bipe agora a peça que voltou</div>' : '') + p.itens.map((i, n) => { const q = tr.volta[i.codigo] || 0; return `<div class="item${q ? ' feito' : ''}${ultima === i.codigo ? ' ult' : ''}">
+    <div class="d">${esc(i.descricao)}</div><div class="c">${esc(i.codigo)} · pagou ${reais(Math.round(i.pago * 100))}${i.voltou ? ` · ${i.voltou} já voltou antes` : ''}</div><div class="q">${q}/${i.quantidade - i.voltou}</div>
+    <div style="grid-column:1/-1;display:flex;gap:8px;margin-top:6px"><button class="sec" data-n="${n}" data-a="mais"${resta(i) < 1 ? ' disabled style="opacity:.5"' : ''}>Voltou, sem bipar</button>${q ? `<button class="perigo" data-n="${n}" data-a="menos">Tirar</button>` : ''}</div></div>`; }).join('');
+  $('trSai').hidden = !troca;
+  $('trSai').innerHTML = !troca ? '' : '<h2>Peça que sai</h2>' + (tr.alvo === 'sai' ? '<div class="alvo">Bipe agora a peça que sai</div>' : '') + tr.saem.map((i, n) => `<div class="peca${ultima === i.codigo ? ' ult' : ''}" data-n="${n}"><div class="d">${esc(i.descricao)}</div>
+    <div class="c${i.saldo != null && i.saldo < i.q ? ' zero' : ''}">${esc(i.codigo)}${i.saldo != null ? ' · ' + (i.saldo < i.q ? `Bling mostra só ${i.saldo} no estoque` : i.saldo + ' no estoque') : ''}</div>
+    <div class="l"><div class="qt"><button data-a="menos" aria-label="Tirar uma">−</button><b>${i.q}</b><button data-a="mais" aria-label="Mais uma">+</button></div><input class="pr" inputmode="decimal" value="${campo(i.valor)}" aria-label="Preço de cada uma"></div></div>`).join('') +
+    `<button class="sec" data-a="alvo" style="width:100%">${tr.alvo === 'sai' ? 'Voltar a bipar a que voltou' : 'Bipar a peça que sai'}</button>`;
+  $('trConta').innerHTML = qtdVolta() ? `<div class="soma"><span>Valor do que voltou</span><span>${reais(valorVolta())}</span></div>` + (troca ? `<div class="soma"><span>Valor do que sai</span><span>${reais(valorSai())}</span></div>
+    <div class="soma" style="color:var(--ink);font-weight:700"><span>${d > 0 ? 'Cliente paga a diferença' : d < 0 ? 'Sobra para o cliente' : 'Troca sem diferença'}</span><span>${reais(Math.abs(d))}</span></div>` : '') : '';
+}
+function rodapeTroca() {
+  const q = qtdVolta(), s = tr.tipo === 'troca' ? tr.saem.reduce((a, i) => a + i.q, 0) : 0;
+  $('bQtd').textContent = `${q} ${q === 1 ? 'voltou' : 'voltaram'}` + (tr.tipo === 'troca' ? ` · ${s} ${s === 1 ? 'sai' : 'saem'}` : '');
+  $('bTot').textContent = tr.tipo === 'troca' ? '' : reais(valorVolta());
+  $('btSeguir').textContent = enviando ? 'Enviando…' : (trTeste ? 'Testar a ' : 'Registrar a ') + (tr.tipo === 'troca' ? 'troca' : 'devolução');
+  $('btSeguir').disabled = enviando || !q || !tr.condicao || (tr.tipo === 'troca' && !s);
+}
+$('trTipo').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || enviando) return; tr.tipo = b.dataset.t; tr.alvo = tr.tipo === 'troca' && qtdVolta() ? 'sai' : 'volta'; mudouTroca(); focaScan(); });
+$('trCond').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || enviando) return; tr.condicao = b.dataset.c; mudouTroca(); });
+$('trVolta').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || enviando) return;
+  const i = tr.pedido.itens[Number(b.dataset.n)]; if (b.dataset.a === 'mais') return voltou(i.codigo);
+  if (!--tr.volta[i.codigo]) delete tr.volta[i.codigo];
+  ultima = 0; mudouTroca();
+});
+$('trSai').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || enviando) return;
+  ultima = 0;
+  if (b.dataset.a === 'alvo') { tr.alvo = tr.alvo === 'sai' ? 'volta' : 'sai'; mudouTroca(); return focaScan(); }
+  const n = Number(b.closest('.peca').dataset.n);
+  if (b.dataset.a === 'mais') tr.saem[n].q++; else if (!--tr.saem[n].q) tr.saem.splice(n, 1);
+  mudouTroca();
+});
+$('trSai').addEventListener('change', e => { if (!e.target.classList.contains('pr')) return; tr.saem[Number(e.target.closest('.peca').dataset.n)].valor = cent(e.target.value); mudouTroca(); });
+$('btOutroPedido').addEventListener('click', async () => {
+  if (enviando || (qtdVolta() && await pergunta('Escolher outro pedido?', 'O que já foi bipado nesta tela sai.', ['Escolher outro', 'Continuar neste']) !== 0)) return;
+  tr = null; ultima = 0; guardaTroca(); tela('tBusca');
+});
+async function registrarTroca() {
+  if (enviando) return;
+  if (fila.length) return msg('mTroca', 'Espere a peça bipada aparecer.', 'info');
+  enviando = true; rodape(); msg('mTroca', '');
+  const erro = t => { som('erro'); msg('mTroca', t); $('mTroca').scrollIntoView({ block: 'center' }); };
+  try {
+    const j = await api('registrar', { chave: tr.chave, tipo: tr.tipo, condicao: tr.condicao, pedidoId: tr.pedido.id, voltaram: Object.entries(tr.volta).map(([codigo, quantidade]) => ({ codigo, quantidade })),
+      saem: tr.tipo === 'troca' ? tr.saem.map(i => ({ id: i.id, codigo: i.codigo, descricao: i.descricao, quantidade: i.q, valor: i.valor / 100 })) : [] });
+    if (!j.ok) return erro(j.erro);
+    som('fim');
+    $('pTit').textContent = j.teste ? 'Teste certo' : tr.tipo === 'troca' ? 'Troca registrada' : 'Devolução registrada';
+    $('pTxt').textContent = `${tr.tipo === 'troca' ? 'Troca' : 'Devolução'} do pedido ${tr.pedido.numero}, de ${tr.pedido.cliente}.` + (j.teste ? ' Foi só um teste: o estoque e o Bling não mudaram.' : '');
+    $('pAvisos').innerHTML = ''; $('btNova').textContent = 'Voltar para as vendas';
+    tr = null; ultima = 0; guardaTroca(); tela('tPronto');
+  } catch (err) { erro(falhou(err)); }
+  finally { enviando = false; rodape(); }
+}
+
 // diálogo simples (sem alert/confirm)
 function pergunta(tit, txt, botoes, manterCorpo) {
   return new Promise(res => {
@@ -894,7 +1043,7 @@ $('iFoto').addEventListener('change', async e => {
   let t = '';
   try { t = detector ? (await detector.detect(img))[0]?.rawValue || '' : await lerQuadro(img); } catch (er) {}
   URL.revokeObjectURL(img.src);
-  if (t) bipar(t); else { som('erro'); msg('mPecas', 'Não consegui ler o código na foto. Tente de novo mais perto, ou digite o código.'); }
+  if (t) bipar(t); else { som('erro'); msg(naTroca() ? 'mTroca' : 'mPecas', 'Não consegui ler o código na foto. Tente de novo mais perto, ou digite o código.'); }
 });
 
 // ---------- início ----------
