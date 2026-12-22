@@ -883,8 +883,9 @@ function desenharTroca() {
     <div class="l"><div class="qt"><button data-a="menos" aria-label="Tirar uma">−</button><b>${i.q}</b><button data-a="mais" aria-label="Mais uma">+</button></div><input class="pr" inputmode="decimal" value="${campo(i.valor)}" aria-label="Preço de cada uma"></div></div>`).join('') +
     `<button class="sec" data-a="alvo" style="width:100%">${tr.alvo === 'sai' ? 'Voltar a bipar a que voltou' : 'Bipar a peça que sai'}</button>`;
   $('trConta').innerHTML = qtdVolta() ? `<div class="soma"><span>Valor do que voltou</span><span>${reais(valorVolta())}</span></div>` + (troca ? `<div class="soma"><span>Valor do que sai</span><span>${reais(valorSai())}</span></div>
-    <div class="soma" style="color:var(--ink);font-weight:700"><span>${d > 0 ? 'Cliente paga a diferença' : d < 0 ? 'Sobra para o cliente' : 'Troca sem diferença'}</span><span>${reais(Math.abs(d))}</span></div>` : '') : '';
+    <div class="soma" style="color:var(--ink);font-weight:700"><span>${d > 0 ? 'Cliente paga a diferença' : d < 0 ? 'Sobra para o cliente' : 'Troca sem diferença'}</span><span>${reais(Math.abs(d))}</span></div>` : `<div class="l2" style="white-space:normal;margin-top:8px">${p.pagamento === 'mercado_pago' ? 'Pago pelo coletor: o estorno sai pelo Mercado Pago' : p.pagamento === 'sem_resposta' ? 'O Mercado Pago não respondeu agora' : 'Pago fora do coletor: o estorno fica com a Valeska'}</div>`) : '';
 }
+const ACERTO = { estornar: x => `Estorno de ${x} direto pelo Mercado Pago.`, valeska: x => `Estorno de ${x} fica com a Valeska: o coletor não tem um pagamento que cubra esse valor.`, cobrar: x => `O cliente paga a diferença de ${x}.`, sobra: x => `Sobram ${x} para o cliente.` };
 function rodapeTroca() {
   const q = qtdVolta(), s = tr.tipo === 'troca' ? tr.saem.reduce((a, i) => a + i.q, 0) : 0;
   $('bQtd').textContent = `${q} ${q === 1 ? 'voltou' : 'voltaram'}` + (tr.tipo === 'troca' ? ` · ${s} ${s === 1 ? 'sai' : 'saem'}` : '');
@@ -924,7 +925,7 @@ async function registrarTroca() {
     if (!j.ok) return erro(j.erro);
     som('fim');
     $('pTit').textContent = j.teste ? 'Teste certo' : tr.tipo === 'troca' ? 'Troca registrada' : 'Devolução registrada';
-    $('pTxt').textContent = `${tr.tipo === 'troca' ? 'Troca' : 'Devolução'} do pedido ${tr.pedido.numero}, de ${tr.pedido.cliente}.` + (j.teste ? ' Foi só um teste: o estoque e o Bling não mudaram.' : '');
+    $('pTxt').textContent = `${tr.tipo === 'troca' ? 'Troca' : 'Devolução'} do pedido ${tr.pedido.numero}, de ${tr.pedido.cliente}.` + (ACERTO[j.acerto] ? ' ' + ACERTO[j.acerto](reais(Math.round(j.acertoValor * 100))) : '') + (j.teste ? ' Foi só um teste: nenhum dinheiro saiu, e o estoque e o Bling não mudaram.' : '');
     $('pAvisos').innerHTML = ''; $('btNova').textContent = 'Voltar para as vendas';
     tr = null; ultima = 0; guardaTroca(); tela('tPronto');
   } catch (err) { erro(falhou(err)); }
