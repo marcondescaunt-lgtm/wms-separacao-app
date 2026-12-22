@@ -386,7 +386,7 @@ function tela(id) {
   $('btSair').hidden = id === 'tEntrar';
   const troca = id === 'tBusca' || id === 'tTroca';
   $('faixaTeste').hidden = !(troca ? trTeste : teste) || id === 'tEntrar';
-  $('faixaTeste').textContent = troca ? 'Troca e devolução em teste: o estoque e o Bling não mudam' : 'Modo teste: nenhum pedido é criado no Bling';
+  $('faixaTeste').textContent = troca ? 'Troca e devolução em teste: o estoque e o Bling não mudam. Só a etiqueta dos Correios é de verdade.' : 'Modo teste: nenhum pedido é criado no Bling';
   $('passos').hidden = passo < 0;
   $('barra').hidden = passo < 0 && id !== 'tTroca';
   $('fScan').hidden = !TEM_BIPE.includes(id);
@@ -929,7 +929,7 @@ $('trPedido').addEventListener('click', async e => {
   som('ok');
   const cod = j.codigo || 'CÓDIGO DOS CORREIOS';
   if (j.codigo) { t.pedido.reversas = [...(t.pedido.reversas || []), { codigo: j.codigo, status: 'aguardando_postagem' }]; delete t.chaveEtq; if (tr === t) mudouTroca(); }
-  const texto = `Oi, ${t.pedido.cliente.split(' ')[0]}! Aqui é a Eduarda, da Caunt Jeans. Para a troca ou devolução do seu pedido, embale a peça, leve em uma agência dos Correios e informe este código: ${cod}. Você não paga nada. O código vale até ${j.prazo}.`;
+  const texto = `Oi, ${t.pedido.cliente.split(' ')[0]}! Aqui é ${/eduarda/i.test(sessao.nome) ? 'a Eduarda, ' : ''}da Caunt Jeans. Para a troca ou devolução do seu pedido, embale a peça, leve em uma agência dos Correios e informe este código: ${cod}. Você não paga nada. O código vale até ${j.prazo}.`;
   const r = await pergunta(j.teste ? 'Etiqueta em teste' : 'Etiqueta ' + j.codigo, `${j.teste ? 'Nada foi pedido aos Correios. Sairia assim: ' : j.aviso ? j.aviso + ' ' : ''}${j.pecas} ${j.pecas > 1 ? 'peças' : 'peça'}, saindo de ${j.de}. Vale até ${j.prazo}.`, j.teste ? ['Entendi'] : ['Mandar no WhatsApp', 'Fechar']);
   if (r === 0 && !j.teste) open(`https://wa.me/55${j.celular}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
 });
