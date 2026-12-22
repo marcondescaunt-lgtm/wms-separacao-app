@@ -156,6 +156,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
   <section class="tela" id="tPecas">
     <div id="mPecas"></div>
     <div id="pecas"></div>
+    <button type="button" class="sec" id="btLimpar" style="width:100%;margin-top:14px" hidden>Limpar e começar outra venda</button>
   </section>
 
   <section class="tela" id="tCliente">
@@ -413,8 +414,13 @@ function desenharPecas() {
       <button class="br${i.brinde ? ' on' : ''}" data-a="brinde" aria-pressed="${!!i.brinde}">Brinde</button></div></div>`).join('')
     : '<div class="vazio"><b>Bipe a primeira peça.</b><br>O nome e o preço vêm do Bling.</div>';
   for (const b of $('passos').children) if (b.dataset.t !== 'tPecas') b.disabled = !v.itens.length;
+  $('btLimpar').hidden = !v.itens.length;
   rodape();
 }
+$('btLimpar').addEventListener('click', async () => {
+  if (enviando || await pergunta('Começar outra venda?', 'As peças e o cliente que estão na tela saem.', ['Limpar', 'Continuar esta']) !== 0) return;
+  v = vazia(); ultima = 0; salvar(); msg('mPecas', ''); tela('tPecas');
+});
 $('pecas').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   const n = Number(b.closest('.peca').dataset.n), i = v.itens[n]; ultima = 0;
@@ -422,7 +428,7 @@ $('pecas').addEventListener('click', async e => {
   if (b.dataset.a === 'brinde') i.brinde = !i.brinde;
   if (b.dataset.a === 'menos') {
     if (i.q > 1) i.q--;
-    else if (await pergunta('Tirar a peça?', i.descricao, ['Tirar', 'Deixar']) === 0) v.itens.splice(n, 1); else return;
+    else if (await pergunta('Tirar a peça?', i.descricao, ['Tirar', 'Deixar']) === 0) { v.itens.splice(n, 1); if (!v.itens.length) v = vazia(); } else return;   // sem peças é outra venda: o cliente antigo não fica
   }
   mudouPecas(); desenharPecas();
 });
@@ -607,6 +613,9 @@ function corpoVenda() {
     itens: v.itens.map(i => ({ id: i.id, codigo: i.codigo, descricao: i.descricao, quantidade: i.q, valor: i.valor / 100 })),
     pagamentos: v.pagamentos.map((p, n) => ({ forma: p.forma, valor: valorPg(n) / 100 })) };
 }
+// venda que falhou e depois mudou (cliente, peças ou valor) é outra venda: ganha identificação nova
+const assina = () => JSON.stringify([dig(v.cliente.doc), v.entrega, total(), v.itens.map(i => [i.id, i.q, i.valor])]);
+function conferirChave() { if (!v.cobrando && v.tentou && v.tentou !== assina()) { v.chave = novaChave(); v.tentou = ''; salvar(); } }
 // vendas começadas que ficaram de lado quando uma cobrança foi aberta
 function soltaPausada() { const l = guarda.get('pausadas', []), u = l.pop(); guarda.set('pausadas', l); return u || vazia(); }
 async function vender(forcar) {
@@ -614,6 +623,7 @@ async function vender(forcar) {
   const onde = $('tPagar').classList.contains('on') ? 'mPagar' : 'mFechar';
   const erro = (t, tipo) => { msg(onde, t, tipo); $(onde).scrollIntoView({ block: 'center' }); };
   const falta = faltaFechar(); msg(onde, falta); if (falta) return erro(falta);
+  conferirChave(); v.tentou = assina(); salvar();
   enviando = true; rodape(); botoesPagar(); $('btSeguir').textContent = 'Enviando ao Bling…';
   if (onde === 'mPagar') msg(onde, 'Criando o pedido no Bling…', 'info');
   let repetir = false;
@@ -642,6 +652,7 @@ let relogio = null, desde = 0;
 async function cobrar() {
   if (enviando) return;
   const onde = v.cobrando ? 'mPagar' : 'mFechar', falta = faltaFechar(); msg(onde, falta); if (falta) return $(onde).scrollIntoView({ block: 'center' });
+  conferirChave();
   enviando = true; rodape(); botoesPagar(); $('btSeguir').textContent = 'Gerando a cobrança…';
   let j = null;
   try {
@@ -663,8 +674,10 @@ function receber(j) {
   const mudou = partes.some(p => { const a = antes.find(x => x.parte === p.parte); return a && a.status !== p.status; });
   if (mudou && partes.some(p => ['recusado', 'vencida', 'devolvida'].includes(p.status))) som('erro'); else if (mudou && !pago) som('ok');
   for (const p of partes) if (p.status === 'aprovado' && v.pagamentos[p.parte]) v.pagamentos[p.parte].forma = p.forma;   // parcelas que o cliente escolheu de verdade
-  salvar(); desenharPagar();
-  clearTimeout(relogio);
+  salvar(); clearTimeout(relogio);
+  const feita = partes.find(p => p.status === 'usada');   // o pedido já existe: só encerra a venda na tela
+  if (feita) return pronto({ numero: (String(feita.detalhe).match(/\d+/) || [''])[0] });
+  desenharPagar();
   if (pago) vender(); else relogio = setTimeout(conferir, Date.now() - desde < 5 * 60e3 ? 5000 : 15000);
 }
 async function conferir() {
