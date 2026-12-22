@@ -944,7 +944,7 @@ async function registrarTroca() {
     if (!j.ok) return erro(j.erro);
     som('fim');
     $('pTit').textContent = j.teste ? 'Teste certo' : tr.tipo === 'troca' ? 'Troca registrada' : 'Devolução registrada';
-    $('pTxt').textContent = `${tr.tipo === 'troca' ? 'Troca' : 'Devolução'} do pedido ${tr.pedido.numero}, de ${tr.pedido.cliente}.` + (ACERTO[j.acerto] ? ' ' + ACERTO[j.acerto](reais(Math.round(j.acertoValor * 100))) : '') + (j.teste ? ' Foi só um teste: nenhum dinheiro saiu, e o estoque e o Bling não mudaram.' : '');
+    $('pTxt').textContent = `${tr.tipo === 'troca' ? 'Troca' : 'Devolução'} do pedido ${tr.pedido.numero}, de ${tr.pedido.cliente}.` + (ACERTO[j.acerto] ? ' ' + ACERTO[j.acerto](reais(Math.round(j.acertoValor * 100))) : '') + (j.nota ? ' ' + j.nota : '') + (j.teste ? ' Foi só um teste: nenhum dinheiro saiu, e o estoque e o Bling não mudaram.' : '');
     $('pAvisos').innerHTML = ''; $('btNova').textContent = 'Voltar para as vendas';
     tr = null; ultima = 0; guardaTroca(); tela('tPronto');
   } catch (err) { erro(falhou(err)); }
