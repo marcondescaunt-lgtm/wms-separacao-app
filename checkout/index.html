@@ -580,7 +580,8 @@ async function reimprimir(p) {
     if (!et.ok) throw new Error(et.erro || 'A etiqueta não veio.');
     if (!et.pronta) throw new Error(et.aviso || 'O Bling não devolveu a etiqueta agora. Tente de novo em alguns segundos.');
     let zpl;
-    if (et.soDanfe) { const ml = await etiquetaMlBling(nf.nfeId); zpl = ml.zpl || EtiquetaUnica.montarSoDanfe(et.danfe); }
+    if (et.soDanfe && et.local) zpl = EtiquetaUnica.montarSoDanfe(et.danfe);
+    else if (et.soDanfe) { const ml = await etiquetaMlBling(nf.nfeId); zpl = ml.zpl || EtiquetaUnica.montarSoDanfe(et.danfe); }
     else { if (!et.zpl) throw new Error(et.aviso || 'A etiqueta não veio em ZPL; imprima pelo Bling.'); zpl = await EtiquetaUnica.montarEtiquetaUnica(et.zpl, et.danfe); }
     zplAtual = zpl; pngAtual = '';
     await imprimir(p.numero);
@@ -755,6 +756,14 @@ async function notaEEtiqueta(p) {
       await espera(5000);
     }
     if (!vivo()) return;
+    if (et.soDanfe && et.local) {
+      // Uber ou retirada (22/12): não há etiqueta de transportadora; sai só o DANFE simplificado com o frete do Uber na nota.
+      zplAtual = EtiquetaUnica.montarSoDanfe(et.danfe);
+      passo('psEtq', 'ok', 'Etiqueta', 'só o DANFE simplificado (Uber ou retirada, sem Correios)');
+      previa(zplAtual);
+      await imprimir();
+      return;
+    }
     if (et.soDanfe) {
       // Mercado Livre: a API não entrega a etiqueta do Mercado Envios; o programa do balcão pega no Bling logado
       // o "DANFE simplificado + etiqueta" do ML. Sem o programa (ou se o Bling recusar) sai só o DANFE.
