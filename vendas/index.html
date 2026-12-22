@@ -311,7 +311,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 {
 // Coletor de vendas da Eduarda: bipa as peças, escolhe o cliente e cria o pedido no Bling (API no n8n).
 const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-vendas-api';
-const API_TROCAS = API.replace('vendas', 'trocas'), DAS_TROCAS = ['buscar', 'abrir', 'registrar'];
+const API_TROCAS = API.replace('vendas', 'trocas'), DAS_TROCAS = ['buscar', 'abrir', 'registrar', 'etiqueta'];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = c => String(c || '').trim().replace(/\s+/g, '').toUpperCase();
@@ -386,7 +386,7 @@ function tela(id) {
   $('btSair').hidden = id === 'tEntrar';
   const troca = id === 'tBusca' || id === 'tTroca';
   $('faixaTeste').hidden = !(troca ? trTeste : teste) || id === 'tEntrar';
-  $('faixaTeste').textContent = troca ? 'Troca e devolução em teste: o estoque e o Bling não mudam' : 'Modo teste: nenhum pedido é criado no Bling';
+  $('faixaTeste').textContent = troca ? 'Troca e devolução em teste: o estoque e o Bling não mudam. Só a etiqueta dos Correios é de verdade.' : 'Modo teste: nenhum pedido é criado no Bling';
   $('passos').hidden = passo < 0;
   $('barra').hidden = passo < 0 && id !== 'tTroca';
   $('fScan').hidden = !TEM_BIPE.includes(id);
@@ -871,7 +871,7 @@ const REVERSA = { aguardando_postagem: 'o cliente ainda não postou', postado: '
 function mudouTroca() { guardaTroca(); msg('mTroca', ''); desenharTroca(); rodape(); }
 function desenharTroca() {
   const p = tr.pedido, troca = tr.tipo === 'troca', d = valorSai() - valorVolta();
-  $('trPedido').innerHTML = `<div class="card"><b>${esc(p.cliente)}</b><div class="l2">${esc(`${p.canal} · ${dia(p.data)} · Bling ${p.numero}`)}</div>${(p.reversas || []).map(r => `<div class="l2">Etiqueta reversa ${esc(r.codigo)}: ${esc(REVERSA[r.status] || r.status)}</div>`).join('')}</div>`;
+  $('trPedido').innerHTML = `<div class="card"><b>${esc(p.cliente)}</b><div class="l2">${esc(`${p.canal} · ${dia(p.data)} · Bling ${p.numero}`)}</div>${(p.reversas || []).map(r => `<div class="l2">Etiqueta reversa ${esc(r.codigo)}: ${esc(REVERSA[r.status] || r.status)}${r.evento ? esc(` (${r.evento}${r.quando ? ', ' + dia(r.quando) : ''})`) : ''}</div>`).join('')}${(p.reversas || []).some(r => r.status === 'aguardando_postagem') ? '' : '<button class="sec" id="btEtiqueta" style="width:100%;margin-top:10px">Etiqueta para o cliente postar</button>'}</div>`;
   for (const b of $('trCond').children) { b.classList.toggle('on', b.dataset.c === tr.condicao); b.setAttribute('aria-pressed', b.dataset.c === tr.condicao); }
   for (const b of $('trTipo').children) { b.classList.toggle('on', b.dataset.t === tr.tipo); b.setAttribute('aria-pressed', b.dataset.t === tr.tipo); }
   $('trVolta').innerHTML = (troca && tr.alvo === 'volta' ? '<div class="alvo">Bipe agora a peça que voltou</div>' : '') + p.itens.map((i, n) => { const q = tr.volta[i.codigo] || 0; return `<div class="item${q ? ' feito' : ''}${ultima === i.codigo ? ' ult' : ''}">
@@ -913,6 +913,25 @@ $('trSai').addEventListener('change', e => { if (!e.target.classList.contains('p
 $('btOutroPedido').addEventListener('click', async () => {
   if (enviando || (qtdVolta() && await pergunta('Escolher outro pedido?', 'O que já foi bipado nesta tela sai.', ['Escolher outro', 'Continuar neste']) !== 0)) return;
   tr = null; ultima = 0; guardaTroca(); tela('tBusca');
+});
+// etiqueta reversa: o cliente leva a peça numa agência dos Correios com o código, sem pagar
+$('trPedido').addEventListener('click', async e => {
+  if (!e.target.closest('#btEtiqueta') || enviando) return;
+  const t = tr, n = Math.min(6, t.pedido.itens.reduce((a, i) => a + i.quantidade - i.voltou, 0));
+  if (n < 1) return msg('mTroca', 'Todas as peças deste pedido já voltaram.');
+  const q = await pergunta('Quantas peças vão voltar?', 'O cliente posta nos Correios com o código, sem pagar.', [...Array.from({ length: n }, (_, i) => i ? `${i + 1} peças` : '1 peça'), 'Cancelar']);
+  if (q < 0 || q >= n || tr !== t) return;
+  enviando = true; rodape(); msg('mTroca', 'Preparando a etiqueta…', 'info');
+  let j;
+  try { j = await api('etiqueta', { chave: t.chaveEtq = t.chaveEtq || novaChave(), pedidoId: t.pedido.id, pecas: q + 1 }); } catch (err) { j = { ok: false, erro: falhou(err) + ' Abra o pedido de novo antes de pedir outra etiqueta.' }; }
+  enviando = false; rodape(); msg('mTroca', j.ok ? '' : j.erro);
+  if (!j.ok) return void som('erro');
+  som('ok');
+  const cod = j.codigo || 'CÓDIGO DOS CORREIOS';
+  if (j.codigo) { t.pedido.reversas = [...(t.pedido.reversas || []), { codigo: j.codigo, status: 'aguardando_postagem' }]; delete t.chaveEtq; if (tr === t) mudouTroca(); }
+  const texto = `Oi, ${t.pedido.cliente.split(' ')[0]}! Aqui é ${/eduarda/i.test(sessao.nome) ? 'a Eduarda, ' : ''}da Caunt Jeans. Para a troca ou devolução do seu pedido, embale a peça, leve em uma agência dos Correios e informe este código: ${cod}. Você não paga nada. O código vale até ${j.prazo}.`;
+  const r = await pergunta(j.teste ? 'Etiqueta em teste' : 'Etiqueta ' + j.codigo, `${j.teste ? 'Nada foi pedido aos Correios. Sairia assim: ' : j.aviso ? j.aviso + ' ' : ''}${j.pecas} ${j.pecas > 1 ? 'peças' : 'peça'}, saindo de ${j.de}. Vale até ${j.prazo}.`, j.teste ? ['Entendi'] : ['Mandar no WhatsApp', 'Fechar']);
+  if (r === 0 && !j.teste) open(`https://wa.me/55${j.celular}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
 });
 async function registrarTroca() {
   if (enviando) return;
