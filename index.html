@@ -111,6 +111,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
       <div id="mEntrar"></div>
       <button class="prim" style="margin-top:18px" id="btEntrar">Entrar</button>
     </form>
+    <p class="rod versao"></p>
   </section>
 
   <!-- Lista -->
@@ -122,7 +123,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
     <input id="iBusca" type="search" inputmode="search" autocomplete="off" placeholder="Buscar nº do pedido ou nome do cliente" style="margin-bottom:12px">
     <div id="mLista"></div>
     <div id="lista"></div>
-    <p class="rod">Pedidos do Varejo, da Shopify e do Mercado Livre para separar no Bling (Separar; no Mercado Livre também Em aberto). A lista atualiza sozinha a cada minuto.</p>
+    <p class="rod">Pedidos do Varejo, da Shopify e do Mercado Livre para separar no Bling (Separar; no Mercado Livre também Em aberto). A lista atualiza sozinha a cada minuto.<br>Ao bipar a última peça, a nota e a etiqueta de envio saem sozinhas na Zebra do Checkout 1 (menos Mercado Livre).<br><span class="versao"></span></p>
   </section>
 
   <!-- Separação -->
@@ -130,6 +131,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
     <h2 class="num" id="sNum"></h2>
     <div class="cli" id="sCli"></div>
     <div class="prog"><i id="sProg"></i></div>
+    <div class="msg info" id="avisoEtq" hidden>Ao bipar a última peça, a nota e a etiqueta saem sozinhas na Zebra. Deixe a etiqueta junto com as peças.</div>
     <div id="mSep"></div>
     <div id="itens"></div>
     <button class="perigo" id="btFalta" style="width:100%;margin-top:6px">Falta peça</button>
@@ -171,6 +173,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 </dialog>
 
 <script src="checkout/etiqueta.js?v=3"></script>
+<script src="atualizar.js?v=1"></script>
 <script>
 {
 // A API fica sempre no n8n. A página pode vir do próprio n8n ou do GitHub Pages (onde a câmera ao vivo funciona).
@@ -323,7 +326,8 @@ function abrirSep() {
   cabec('Pedido #' + atual.numero, sessao.nome);
   $('sNum').textContent = '#' + atual.numero + (atual.loja ? '  ·  ' + atual.loja : '') + (atual.numeroLoja ? ' ' + atual.numeroLoja : '');
   $('sCli').textContent = [atual.cliente, atual.servico, atual.obs].filter(Boolean).join(' · ');
-  msg('mSep', atual.aviso ? 'Atenção: ' + atual.aviso + '. Só separe se a peça já estiver na prateleira.' : '', 'info'); tela('tSep'); desenharItens();
+  msg('mSep', atual.aviso ? 'Atenção: ' + atual.aviso + '. Só separe se a peça já estiver na prateleira.' : '', 'info');
+  $('avisoEtq').hidden = SEM_ETIQUETA.includes(atual.loja); tela('tSep'); desenharItens();
 }
 function precisa() { const m = {}; for (const i of atual.itens) m[norm(i.codigo)] = (m[norm(i.codigo)] || 0) + i.quantidade; return m; }
 function desenharItens() {
@@ -652,6 +656,11 @@ async function olharFila() {
   } finally { olhando = false; }
 }
 setInterval(() => { olharFila(); rodarEtqs(); if (etqs.some(e => e.estado === 'ok')) desenharEtqs(); }, 3000);
+
+// ---------- tela nova publicada: recarrega sozinha ----------
+// Só com a pessoa parada: na lista ou no Entrar, sem pedido aberto, sem aviso na tela e sem nota sendo emitida.
+if (window.manterAtualizada) manterAtualizada(() => !atual && !concluindo && !etqRodando && !rodando && !$('dlg').open && !$('alerta').classList.contains('on') && !$('iBusca').value && !$('iPin').value,
+  v => { for (const e of document.querySelectorAll('.versao')) e.textContent = 'Tela publicada em ' + v; });
 
 // ---------- início ----------
 desenharEtqs();

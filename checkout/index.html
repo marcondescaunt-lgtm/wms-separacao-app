@@ -132,6 +132,7 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
     <div id="mEntrar"></div>
     <button class="prim grande" style="margin-top:18px">Entrar</button>
   </form>
+  <p class="versao" style="color:var(--sub);font-size:13px"></p>
 </section>
 
 <!-- Caixa -->
@@ -167,6 +168,7 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
         <button class="sec" id="btAtualizar">Atualizar</button>
       </div>
       <div class="lista" id="lista"></div>
+      <p class="versao" style="color:var(--sub);font-size:13px;margin:12px 0 0"></p>
     </div>
 
     <!-- pedido aberto -->
@@ -247,6 +249,7 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
 </dialog>
 
 <script src="etiqueta.js?v=3"></script>
+<script src="../atualizar.js?v=1"></script>
 <script>
 'use strict';
 const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-checkout-api';
@@ -1050,6 +1053,10 @@ let pedidoInstalar = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; $('btInstalar').hidden = false; });
 $('btInstalar').onclick = async () => { if (!pedidoInstalar) return; pedidoInstalar.prompt(); await pedidoInstalar.userChoice; pedidoInstalar = null; $('btInstalar').hidden = true; };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// Tela nova publicada: recarrega sozinha, só sem pedido aberto, sem impressão andando e sem nada sendo digitado.
+if (window.manterAtualizada) manterAtualizada(() => !atual && !ocupado && !filaOcupada && !carregandoLista && !$('alerta').classList.contains('on') && !document.querySelector('dialog[open]')
+  && !$('iScan').value && (sessao || !($('iNome').value || $('iPin').value)), v => { for (const e of document.querySelectorAll('.versao')) e.textContent = 'Tela publicada em ' + v; });
 
 // ---------- início ----------
 (async () => {
