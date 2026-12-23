@@ -17,6 +17,7 @@ body.com-abas main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .a-peca .n{font-weight:600;line-height:1.25}.a-peca .s{color:var(--sub);font-size:14px;overflow-wrap:anywhere}
 .a-peca .bs{grid-column:1/-1;display:flex;gap:8px;margin-top:4px}
 .a-peca .bs button{flex:1;min-height:44px;padding:0 6px;font-size:15px}
+.a-tudo{display:flex;gap:8px;margin:4px 0 16px}.a-tudo button{flex:1;min-height:52px;padding:0 6px;font-size:15px}
 .a-lin{padding:10px 0;border-bottom:1px solid var(--linha);font-size:15px}.a-lin small{display:block;color:var(--sub)}
 .a-duv{color:#8c1d12;font-weight:600}
 .a-onde{grid-template-columns:auto minmax(0,1fr)}.a-onde>button{background:var(--verde);color:#fff;min-height:60px;font:800 24px "Inter Tight",sans-serif;padding:0 14px}

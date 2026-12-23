@@ -185,8 +185,9 @@ window.montarArmazem = function (C) {
   const naPosicao = (a, b) => a.pique.localeCompare(b.pique) || a.nome.localeCompare(b.nome);
   const duvida = x => x.duvida ? `<div class="a-duv">Confira: ${esc(x.duvida)}</div>` : '';
   const dadosDe = x => `data-alvo="${esc(x.alvo)}" data-pique="${x.pique}"`;
-  const botoes = x => `<div class="bs">${x.duvida ? `<button class="sec" data-a="aqui" ${dadosDe(x)}>Está aqui</button>` : ''}<button class="sec" data-a="mover" ${dadosDe(x)}>Mudar de lugar</button>${eu.corrige ? `<button class="perigo" data-a="remover" ${dadosDe(x)}>Tirar</button>` : ''}</div>`;
+  const botoes = x => `<div class="bs">${x.duvida ? `<button class="sec" data-a="aqui" ${dadosDe(x)}>Está aqui</button>` : ''}<button class="sec" data-a="mover" ${dadosDe(x)}>Mudar de lugar</button>${eu.corrige ? `<button class="perigo" data-a="remover" ${dadosDe(x)}>Remover</button>` : ''}</div>`;
   const quemPos = x => `<br>${esc(x.quem)}, ${quandoFoi(x.quando)}`;
+  const noPique = c => lista.filter(x => x.pique === c).sort(naPosicao);
   const acha = d => lista.find(x => x.alvo === d.alvo && x.pique === d.pique);
   // o endereço guardado tem o formato da tela de peça
   const comoPeca = x => ({ codigo: x.codigo, alvo: x.alvo, nome: x.nome });
@@ -196,7 +197,7 @@ window.montarArmazem = function (C) {
     const ps = C.pedidos().map(p => ({ p, q: p.itens.filter(i => { const d = prod(i.codigo, i.descricao); return codigos.has(i.codigo) || (d.alvo ? alvos.has(d.alvo) : cs.has(simples(d.nome))); }).reduce((a, i) => a + i.quantidade, 0) })).filter(x => x.q);
     return `<h3 class="a-h2">Pedidos do varejo que precisam ${xs.length === 1 ? 'desta peça' : 'destas peças'}</h3>` + (ps.length ? ps.map(({ p, q }) => `<div class="a-lin"><b>#${esc(p.numero)}</b> ${esc(p.cliente)} · ${plural(q, 'peça', 'peças')}<small>${esc(p.loja || '')} · ${esc(C.dataBr(p.data))}</small></div>`).join('') : '<p class="a-passo">Nenhum pedido em aberto agora.</p>');
   }
-  const TIPOS = { guardar: 'Guardou', mover: 'Mudou de lugar', remover: 'Tirou', duvida: 'Não achou', separado: 'Separou', falta: 'Registrou falta' };
+  const TIPOS = { guardar: 'Guardou', mover: 'Mudou de lugar', remover: 'Removeu', duvida: 'Não achou', separado: 'Separou', falta: 'Registrou falta' };
   const linhaHist = m => {
     const doPedido = ['separado', 'falta'].includes(m.tipo);
     const oque = doPedido ? ` ${m.tipo === 'falta' ? 'no' : 'o'} pedido #${esc(m.numero)}: ${plural(m.pecas, 'peça', 'peças')}` : ` ${m.tipo === 'mover' ? 'para' : m.tipo === 'remover' ? 'de' : 'em'} ${esc(m.pique)}${m.numero ? ' · pedido #' + esc(m.numero) : ''}`;
@@ -235,11 +236,12 @@ window.montarArmazem = function (C) {
     pique() {
       const v = vista;
       v.desenhar = () => {
-        const xs = lista.filter(x => x.pique === v.pique).sort(naPosicao);
+        const xs = noPique(v.pique);
         corpo(`<h2 class="a-h">${nomePique(v.pique)} <small style="font-size:15px;color:var(--sub)">${v.pique}</small></h2>
           <p class="a-passo">${xs.length ? plural(xs.length, 'referência fica', 'referências ficam') + ' aqui.' : 'Nada guardado neste pique.'}</p>
           <button class="prim" data-a="guardarAqui" style="margin-bottom:12px">Guardar aqui</button>
-          ${xs.map(x => cartao(x, quemPos(x) + duvida(x), botoes(x))).join('')}${xs.length ? pedidosCom(xs) : ''}${voltar}`);
+          ${xs.map(x => cartao(x, quemPos(x) + duvida(x), botoes(x))).join('')}
+          ${xs.length > 1 ? `<div class="a-tudo"><button class="sec" data-a="moverTudo">Mudar tudo de lugar</button>${eu.corrige ? '<button class="perigo" data-a="removerTudo">Remover tudo</button>' : ''}</div>` : ''}${xs.length ? pedidosCom(xs) : ''}${voltar}`);
         buscarFotos(xs.map(x => x.codigo), () => vista === v && v.desenhar());
       };
       v.desenhar(); atualizar();
@@ -254,7 +256,7 @@ window.montarArmazem = function (C) {
       };
       v.desenhar(); buscarFotos([p.codigo], () => vista === v && v.desenhar()); atualizar();
     },
-    mover() { const x = vista.item; corpo(`<h2 class="a-h">Mudar de ${nomePique(x.pique)}</h2>${cartao(x)}<p class="a-passo">Bipe o novo pique.</p>${voltar}`); },
+    mover() { const xs = vista.itens; corpo(`<h2 class="a-h">Mudar ${xs.length > 1 ? 'tudo ' : ''}de ${nomePique(xs[0].pique)}</h2>${xs.map(x => cartao(x)).join('')}<p class="a-passo">Bipe o novo pique.</p>${voltar}`); },
     duvidas() {
       const v = vista;
       v.desenhar = () => {
@@ -301,6 +303,11 @@ window.montarArmazem = function (C) {
     if (j) { lista = j.enderecos; v.id = ''; }
     return j;
   }
+  // a mesma ação em cada referência; se a internet cair no meio, tentar de novo pega só as que faltaram
+  async function gravarTodas(acao, xs, pique, extra) {
+    for (const x of xs) if (acha(x) && !await gravar(acao, x, pique, extra)) return false;
+    return true;
+  }
   async function guardarEm(peca, pique) {
     const v = vista, la = lista.filter(x => x.alvo === peca.alvo), nomeP = peca.nome;
     let de = '';
@@ -327,8 +334,8 @@ window.montarArmazem = function (C) {
       else if (pq) { v.pique = codigo; C.som('ok'); VISTAS.guardar(); }
       else acharPeca(codigo).then(p => { if (!p || vista !== v) return; if (v.pique) return guardarEm(p, v.pique); C.som('ok'); v.peca = p; VISTAS.guardar(); C.focaScan(); });
     } else if (v.nome === 'mover') {
-      if (!pq || codigo === v.item.pique) return nao('Bipe a etiqueta do novo pique.'), true;
-      gravar('guardar', v.item, codigo, { de: v.item.pique }).then(j => { if (j && vista === v) { C.som('fim'); abrir('pique', { pique: codigo }); } });
+      if (!pq || codigo === v.itens[0].pique) return nao('Bipe a etiqueta do novo pique.'), true;
+      gravarTodas('guardar', v.itens, codigo, { de: v.itens[0].pique }).then(ok => { if (ok && vista === v) { C.som('fim'); abrir('pique', { pique: codigo }); msg(`${v.itens.length > 1 ? 'Tudo' : v.itens[0].nome} agora em ${nomePique(codigo)}.`, 'info'); } });
     } else if (pq) { C.som('ok'); abrir('pique', { pique: codigo }); }
     else acharPeca(codigo).then(p => { if (p && vista === v) { C.som('ok'); abrir('peca', { peca: p }); } });
     return true;
@@ -346,11 +353,16 @@ window.montarArmazem = function (C) {
     else if (a === 'guardarAqui') abrir('guardar', { pique: v.pique });
     else if (a === 'guardarEsta') abrir('guardar', { peca: v.peca });
     else if (a === 'mesmoPique') guardarEm(v.peca, v.ultimo);
+    else if (a === 'moverTudo') abrir('mover', { itens: noPique(v.pique) });
+    else if (a === 'removerTudo') {
+      const xs = noPique(v.pique);
+      if (await C.pergunta(`Remover tudo de ${nomePique(v.pique)}?`, `${xs.map(y => y.nome).join('; ')}. ${plural(xs.length, 'referência deixa', 'referências deixam')} de ficar aqui. O estoque não muda.`, ['Remover tudo', 'Cancelar']) === 0 && vista === v && await gravarTodas('remover', xs, v.pique) && vista === v) { C.som('ok'); v.desenhar(); }
+    }
     else if (!x) return;
     else if (a === 'ver') abrir('peca', { peca: comoPeca(x) });
-    else if (a === 'mover') abrir('mover', { item: x });
+    else if (a === 'mover') abrir('mover', { itens: [x] });
     else if (a === 'aqui') { if (await gravar('guardar', x, pique) && vista === v) { C.som('ok'); v.desenhar(); } }
-    else if (a === 'remover') { if (await C.pergunta('Tirar este endereço?', `${x.nome} deixa de ficar em ${nomePique(pique)}. O estoque não muda.`, ['Tirar', 'Cancelar']) === 0 && vista === v && await gravar('remover', x, pique) && vista === v) { C.som('ok'); v.desenhar(); } }
+    else if (a === 'remover') { if (await C.pergunta(`Remover de ${nomePique(pique)}?`, `${x.nome} deixa de ficar aqui, em todos os tamanhos. O estoque não muda.`, ['Remover', 'Cancelar']) === 0 && vista === v && await gravar('remover', x, pique) && vista === v) { C.som('ok'); v.desenhar(); } }
   });
 
   $('abas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.dataset.aba === 'arm' ? abrir('inicio') : C.abrirLista(); });
