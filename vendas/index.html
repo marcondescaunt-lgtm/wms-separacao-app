@@ -393,7 +393,7 @@ function tela(id) {
   $('fScan').hidden = !TEM_BIPE.includes(id);
   for (const b of $('passos').children) { b.classList.toggle('on', b.dataset.t === id); if (b.dataset.t !== 'tPecas') b.disabled = !v.itens.length; }
   if (passo >= 0) { v.tela = id; salvar(); }
-  if (id === 'tPecas') desenharPecas();
+  if (id === 'tPecas') { desenharPecas(); atualizarSaldos(10e3); }
   if (id === 'tCliente') { preencherCliente(); if (!v.cliente.nome && !$('iBusca').value) buscarBase(); }
   if (id === 'tFechar') desenharFechar();
   if (id === 'tTroca') desenharTroca();
@@ -456,10 +456,28 @@ function frete() {
 }
 const aCobrar = () => total() + frete();   // peças e frete num valor só
 function mudouPecas() { v.total = null; if (v.pagamentos.length === 1) v.pagamentos[0].valor = null; salvar(); rodape(); }
+const linhaSaldo = i => `<div class="c${i.saldo != null && i.saldo < i.q ? ' zero' : ''}">${esc(i.codigo)}${i.saldo != null ? ' · ' + (i.saldo < i.q ? `Bling mostra só ${i.saldo} no estoque` : i.saldo + ' no estoque') : ''}</div>`;
+// o estoque das peças da tela acompanha o Bling: a cada 30 s se falta peça, a cada 2 min se não falta (o Bling limita as consultas)
+let saldoEm = 0, vendoSaldo = false;
+async function atualizarSaldos(espera) {
+  const troca = naTroca(), l = troca ? tr.saem : v.itens;
+  if (!sessao || document.hidden || vendoSaldo || lendo || enviando || !temBipe() || !l.length) return;
+  if (Date.now() - saldoEm < (espera ?? (l.some(i => i.saldo != null && i.saldo < i.q) ? 30e3 : 120e3))) return;
+  vendoSaldo = true; saldoEm = Date.now();
+  try {
+    const j = await api('saldos', { codigos: l.map(i => i.codigo) }, [0]);
+    if (!j.ok || troca !== naTroca() || l !== (troca ? tr?.saem : v.itens)) return;
+    for (const i of l) if (j.saldos[i.codigo] != null) i.saldo = j.saldos[i.codigo];
+    if (troca) guardaTroca(); else salvar();
+    // troca só a linha do estoque: o preço que ela estiver digitando não se perde
+    for (const el of $(troca ? 'trSai' : 'pecas').querySelectorAll('.peca')) { const i = l[Number(el.dataset.n)]; if (i) el.querySelector('.c').outerHTML = linhaSaldo(i); }
+  } catch (e) {} finally { vendoSaldo = false; }   // sem resposta: fica o saldo anterior e tenta na próxima
+}
+setInterval(() => atualizarSaldos(), 5000);
 function desenharPecas() {
   $('pecas').innerHTML = v.itens.length ? v.itens.map((i, n) => `<div class="peca${i.id === ultima ? ' ult' : ''}" data-n="${n}">
     <div class="d">${esc(i.descricao)}</div>
-    <div class="c${i.saldo != null && i.saldo < i.q ? ' zero' : ''}">${esc(i.codigo)}${i.saldo != null ? ' · ' + (i.saldo < i.q ? `Bling mostra só ${i.saldo} no estoque` : i.saldo + ' no estoque') : ''}</div>
+    ${linhaSaldo(i)}
     <div class="l"><div class="qt"><button data-a="menos" aria-label="Tirar uma">−</button><b>${i.q}</b><button data-a="mais" aria-label="Mais uma">+</button></div>
       <input class="pr" inputmode="decimal" value="${campo(i.valor)}" aria-label="Preço de cada uma">
       <button class="br${i.brinde ? ' on' : ''}" data-a="brinde" aria-pressed="${!!i.brinde}">Brinde</button></div></div>`).join('')
@@ -486,7 +504,7 @@ $('pecas').addEventListener('click', async e => {
 $('pecas').addEventListener('change', e => { if (!e.target.classList.contains('pr')) return; const i = v.itens[Number(e.target.closest('.peca').dataset.n)]; i.valor = cent(e.target.value); e.target.value = campo(i.valor); mudouPecas(); });
 
 const fila = []; let lendo = false;
-const cache = {};
+const cache = {};   // só para bipadas seguidas da mesma peça: vence em 30 s, para o estoque não ficar velho
 let camUlt = '', camQuando = 0;
 function camRepetida(t) { return norm(t) === camUlt && Date.now() - camQuando < 2500; }
 function bipar(cod, daCamera) {
@@ -501,11 +519,11 @@ async function andarFila() {
     const { c, troca } = fila[0], onde = troca ? 'mTroca' : 'mPecas';
     msg(onde, `Buscando ${c}…` + (fila.length > 1 ? ` (mais ${fila.length - 1} na fila)` : ''), 'info');
     try {
-      const j = cache[c] || await api('peca', { codigo: c });
+      const j = cache[c] && Date.now() - cache[c].em < 30e3 ? cache[c].j : await api('peca', { codigo: c });
       fila.shift();
       if (!sessao) { fila.length = 0; break; }
       if (!j.ok) { som('erro'); msg(onde, ''); await alerta('PEÇA NÃO ENTROU', j.erro); continue; }
-      cache[c] = j; msg(onde, '');
+      if (cache[c]?.j !== j) cache[c] = { j, em: Date.now() }; msg(onde, '');
       if (!troca) juntar(j.peca); else if (tr?.chave === troca) saiu(j.peca); else continue;   // a troca foi fechada no meio da busca
       som('ok');
     } catch (err) { fila.length = 0; som('erro'); msg(onde, ''); await alerta('PEÇA NÃO ENTROU', falhou(err) + ' Bipe a peça ' + c + ' de novo.'); }
@@ -859,7 +877,7 @@ function retomar(c) {
   if (v.itens.length && !v.cobrando) guarda.set('pausadas', [...guarda.get('pausadas', []), v]);
   v = { ...nova, cobrando: true }; salvar(); abrirCobranca();
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { conferir(); vigiar(true); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { conferir(); vigiar(true); atualizarSaldos(10e3); } });
 $('btNova').addEventListener('click', () => tela(PASSOS.includes(v.tela) && v.itens.length ? v.tela : 'tPecas'));
 
 // ---------- troca e devolução ----------
@@ -919,7 +937,7 @@ function desenharTroca() {
     <div style="grid-column:1/-1;display:flex;gap:8px;margin-top:6px"><button class="sec" data-n="${n}" data-a="mais"${resta(i) < 1 ? ' disabled style="opacity:.5"' : ''}>Voltou, sem bipar</button>${q ? `<button class="perigo" data-n="${n}" data-a="menos">Tirar</button>` : ''}</div></div>`; }).join('');
   $('trSai').hidden = !troca;
   $('trSai').innerHTML = !troca ? '' : '<h2>Peça que sai</h2>' + (tr.alvo === 'sai' ? '<div class="alvo">Bipe agora a peça que sai</div>' : '') + tr.saem.map((i, n) => `<div class="peca${ultima === i.codigo ? ' ult' : ''}" data-n="${n}"><div class="d">${esc(i.descricao)}</div>
-    <div class="c${i.saldo != null && i.saldo < i.q ? ' zero' : ''}">${esc(i.codigo)}${i.saldo != null ? ' · ' + (i.saldo < i.q ? `Bling mostra só ${i.saldo} no estoque` : i.saldo + ' no estoque') : ''}</div>
+    ${linhaSaldo(i)}
     <div class="l"><div class="qt"><button data-a="menos" aria-label="Tirar uma">−</button><b>${i.q}</b><button data-a="mais" aria-label="Mais uma">+</button></div><input class="pr" inputmode="decimal" value="${campo(i.valor)}" aria-label="Preço de cada uma"></div></div>`).join('') +
     `<button class="sec" data-a="alvo" style="width:100%">${tr.alvo === 'sai' ? 'Voltar a bipar a que voltou' : 'Bipar a peça que sai'}</button>`;
   $('trConta').innerHTML = qtdVolta() ? `<div class="soma"><span>Valor do que voltou</span><span>${reais(valorVolta())}</span></div>` + (troca ? `<div class="soma"><span>Valor do que sai</span><span>${reais(valorSai())}</span></div>
