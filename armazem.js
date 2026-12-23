@@ -1,5 +1,5 @@
-// Armazém: em qual pique fica cada modelo (28 piques: ruas 0 a 6, apartamentos 1 a 4) e separação pelo endereço.
-// O endereço vale para o modelo e a cor, em todos os tamanhos. Não existe quantidade nem baixa.
+// Armazém: em qual pique fica cada referência (28 piques: ruas 0 a 6, apartamentos 1 a 4) e separação pelo endereço.
+// O endereço vale para a referência (cadastro pai do Bling: nome e OF), em todos os tamanhos. Não existe quantidade nem baixa.
 // Usa o login, a leitura e o Concluir do coletor (index.html). Códigos de peça e de pique são texto, com os zeros do início.
 window.montarArmazem = function (C) {
   const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-armazem-enderecos';
@@ -139,9 +139,9 @@ window.montarArmazem = function (C) {
   async function naoAchei() {
     const p = parada(); if (!p) return;
     const pd = prod(p.codigo, p.descricao), [outro, ...outros] = p.outros;
-    if (await C.pergunta('Não achou a peça?', `${pd.modelo || p.descricao}, ${corTam(pd)}.` + (p.pique ? ` O endereço ${nomePique(p.pique)} fica marcado para conferir.` + (outro ? ` Este modelo também fica em ${nomePique(outro)}: vou mandar você para lá.` : '') : ''), ['Não achei', 'Continuar procurando']) !== 0 || parada() !== p) return;
+    if (await C.pergunta('Não achou a peça?', `${pd.modelo || p.descricao}, ${corTam(pd)}.` + (p.pique ? ` O endereço ${nomePique(p.pique)} fica marcado para conferir.` + (outro ? ` Esta referência também fica em ${nomePique(outro)}: vou mandar você para lá.` : '') : ''), ['Não achei', 'Continuar procurando']) !== 0 || parada() !== p) return;
     if (p.pique) {
-      fila.push({ alvo: p.alvo, nomePeca: pd.nome || p.descricao, cor: pd.cor, codigo: p.codigo, pique: p.pique, pedidoId: rota.pedidoId, numero: String(rota.numero), chave: novaChave() });
+      fila.push({ alvo: p.alvo, nomePeca: pd.nome || p.descricao, codigo: p.codigo, pique: p.pique, pedidoId: rota.pedidoId, numero: String(rota.numero), chave: novaChave() });
       guarda.set('duvidas', fila); enviarFila();
     }
     const de = { ...p };
@@ -181,7 +181,7 @@ window.montarArmazem = function (C) {
   const corpo = h => { $('aCorpo').innerHTML = h; };
   const voltar = '<button class="sec" data-a="inicio" style="width:100%;margin-top:16px">Voltar</button>';
   const quandoFoi = q => new Date(q).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
-  const cartao = (x, meio = '', bts = '') => `<div class="a-peca">${foto(prods[x.codigo])}<div class="n">${esc(x.nome)}</div><div class="s">${esc([x.cor, todosTam].filter(Boolean).join(' · '))}${meio}</div>${bts}</div>`;
+  const cartao = (x, meio = '', bts = '') => `<div class="a-peca">${foto(prods[x.codigo])}<div class="n">${esc(x.nome)}</div><div class="s">${todosTam}${meio}</div>${bts}</div>`;
   const naPosicao = (a, b) => a.pique.localeCompare(b.pique) || a.nome.localeCompare(b.nome);
   const duvida = x => x.duvida ? `<div class="a-duv">Confira: ${esc(x.duvida)}</div>` : '';
   const dadosDe = x => `data-alvo="${esc(x.alvo)}" data-pique="${x.pique}"`;
@@ -189,25 +189,25 @@ window.montarArmazem = function (C) {
   const quemPos = x => `<br>${esc(x.quem)}, ${quandoFoi(x.quando)}`;
   const acha = d => lista.find(x => x.alvo === d.alvo && x.pique === d.pique);
   // o endereço guardado tem o formato da tela de peça
-  const comoPeca = x => ({ codigo: x.codigo, alvo: x.alvo, nome: x.nome, cor: x.cor });
+  const comoPeca = x => ({ codigo: x.codigo, alvo: x.alvo, nome: x.nome });
 
   function pedidosCom(xs) {
-    const chave = (n, c) => simples(n) + '|' + simples(c), cs = new Set(xs.map(x => chave(x.nome, x.cor))), codigos = new Set(xs.map(x => x.codigo));
-    const ps = C.pedidos().map(p => ({ p, q: p.itens.filter(i => { const d = prod(i.codigo, i.descricao); return codigos.has(i.codigo) || cs.has(chave(d.nome, d.cor)); }).reduce((a, i) => a + i.quantidade, 0) })).filter(x => x.q);
+    const alvos = new Set(xs.map(x => x.alvo)), cs = new Set(xs.map(x => simples(x.nome))), codigos = new Set(xs.map(x => x.codigo));
+    const ps = C.pedidos().map(p => ({ p, q: p.itens.filter(i => { const d = prod(i.codigo, i.descricao); return codigos.has(i.codigo) || (d.alvo ? alvos.has(d.alvo) : cs.has(simples(d.nome))); }).reduce((a, i) => a + i.quantidade, 0) })).filter(x => x.q);
     return `<h3 class="a-h2">Pedidos do varejo que precisam ${xs.length === 1 ? 'desta peça' : 'destas peças'}</h3>` + (ps.length ? ps.map(({ p, q }) => `<div class="a-lin"><b>#${esc(p.numero)}</b> ${esc(p.cliente)} · ${plural(q, 'peça', 'peças')}<small>${esc(p.loja || '')} · ${esc(C.dataBr(p.data))}</small></div>`).join('') : '<p class="a-passo">Nenhum pedido em aberto agora.</p>');
   }
   const TIPOS = { guardar: 'Guardou', mover: 'Mudou de lugar', remover: 'Tirou', duvida: 'Não achou', separado: 'Separou', falta: 'Registrou falta' };
   const linhaHist = m => {
     const doPedido = ['separado', 'falta'].includes(m.tipo);
     const oque = doPedido ? ` ${m.tipo === 'falta' ? 'no' : 'o'} pedido #${esc(m.numero)}: ${plural(m.pecas, 'peça', 'peças')}` : ` ${m.tipo === 'mover' ? 'para' : m.tipo === 'remover' ? 'de' : 'em'} ${esc(m.pique)}${m.numero ? ' · pedido #' + esc(m.numero) : ''}`;
-    return `<div class="a-lin"><b>${TIPOS[m.tipo] || esc(m.tipo)}</b>${oque}<small>${esc([quandoFoi(m.quando), m.quem, m.segundos ? `${Math.floor(m.segundos / 60)} min ${m.segundos % 60} s` : '', m.nome, m.cor, m.motivo].filter(Boolean).join(' · '))}</small></div>`;
+    return `<div class="a-lin"><b>${TIPOS[m.tipo] || esc(m.tipo)}</b>${oque}<small>${esc([quandoFoi(m.quando), m.quem, m.segundos ? `${Math.floor(m.segundos / 60)} min ${m.segundos % 60} s` : '', m.nome, m.motivo].filter(Boolean).join(' · '))}</small></div>`;
   };
 
   const VISTAS = {
     inicio() {
       const v = vista;
       corpo(`<button class="prim" data-a="guardar">Guardar</button>
-        <input id="aBusca" type="search" autocomplete="off" placeholder="Buscar por nome, cor, OF ou código" aria-label="Buscar no armazém"><div id="aAchou"></div>
+        <input id="aBusca" type="search" autocomplete="off" placeholder="Buscar por nome, OF ou código" aria-label="Buscar no armazém"><div id="aAchou"></div>
         <div id="aFora"><p class="a-passo">Ou bipe uma peça para ver onde ela fica, ou um pique para ver o que tem nele.</p><div id="aMapa"></div>
         <button class="sec" data-a="historico" style="width:100%">Histórico</button></div>`);
       v.desenhar = () => {
@@ -215,11 +215,11 @@ window.montarArmazem = function (C) {
         $('aFora').hidden = !!q;
         $('aMapa').innerHTML = `${duv ? `<button class="perigo" data-a="duvidas" style="width:100%;margin-bottom:12px">${plural(duv, 'endereço para conferir', 'endereços para conferir')}</button>` : ''}
           <div class="a-mapa"><b></b>${[1, 2, 3, 4].map(a => `<b style="text-align:center">AP${a}</b>`).join('')}
-          ${[6, 5, 4, 3, 2, 1, 0].map(r => `<b>Rua ${r}</b>` + [1, 2, 3, 4].map(a => { const c = codPique(r, a), n = lista.filter(x => x.pique === c).length; return `<button data-a="pique" data-pique="${c}" class="${n ? 'tem' : ''}" aria-label="Rua ${r}, apartamento ${a}">${n ? plural(n, 'modelo', 'modelos') : 'vazio'}</button>`; }).join('')).join('')}</div>`;
+          ${[6, 5, 4, 3, 2, 1, 0].map(r => `<b>Rua ${r}</b>` + [1, 2, 3, 4].map(a => { const c = codPique(r, a), n = lista.filter(x => x.pique === c).length; return `<button data-a="pique" data-pique="${c}" class="${n ? 'tem' : ''}" aria-label="Rua ${r}, apartamento ${a}">${n ? plural(n, 'ref.', 'refs.') : 'vazio'}</button>`; }).join('')).join('')}</div>`;
         if (!q) { $('aAchou').innerHTML = ''; return; }
-        const achou = lista.filter(x => { const t = simples([x.nome, x.cor, x.codigo, nomePique(x.pique)].join(' ')); return ts.every(p => t.includes(p)); }), por = {};
+        const achou = lista.filter(x => { const t = simples([x.nome, x.codigo, nomePique(x.pique)].join(' ')); return ts.every(p => t.includes(p)); }), por = {};
         for (const x of achou) (por[x.alvo] = por[x.alvo] || []).push(x);
-        $('aAchou').innerHTML = Object.values(por).slice(0, 30).map(xs => `<button class="a-achou" data-a="ver" ${dadosDe(xs[0])}><span>${esc(xs[0].nome)}<small>${esc([xs[0].cor, todosTam].filter(Boolean).join(' · '))}</small></span><b>${xs.map(x => nomePique(x.pique)).sort().join('<br>')}</b></button>`).join('')
+        $('aAchou').innerHTML = Object.values(por).slice(0, 30).map(xs => `<button class="a-achou" data-a="ver" ${dadosDe(xs[0])}><span>${esc(xs[0].nome)}<small>${todosTam}</small></span><b>${xs.map(x => nomePique(x.pique)).sort().join('<br>')}</b></button>`).join('')
           || `<p class="a-passo">Nenhum endereço guardado com "${esc($('aBusca').value)}".${/^\d{5,}$/.test(q) ? ' Toque em Ir para procurar pelo código no Bling.' : ''}</p>`;
       };
       v.desenhar(); atualizar();
@@ -228,7 +228,7 @@ window.montarArmazem = function (C) {
     guardar() {
       const v = vista;
       corpo(`<h2 class="a-h">Guardar${v.pique ? ' em ' + nomePique(v.pique) : ''}</h2>
-        ${v.peca ? cartao(v.peca) : ''}<p class="a-passo">${v.peca ? 'Agora bipe o pique onde vai ficar.' : v.pique ? 'Bipe uma peça de cada modelo que fica aqui. Para trocar de lugar, bipe outro pique.' : 'Bipe a peça, em qualquer tamanho, e depois o pique. Se for guardar vários modelos no mesmo pique, bipe o pique primeiro.'}</p>
+        ${v.peca ? cartao(v.peca) : ''}<p class="a-passo">${v.peca ? 'Agora bipe o pique onde vai ficar.' : v.pique ? 'Bipe uma peça de cada referência que fica aqui. Para trocar de lugar, bipe outro pique.' : 'Bipe a peça, em qualquer tamanho, e depois o pique. Se for guardar várias referências no mesmo pique, bipe o pique primeiro.'}</p>
         ${v.peca && v.ultimo ? `<button class="sec" data-a="mesmoPique" style="width:100%">Usar o mesmo pique: ${nomePique(v.ultimo)}</button>` : ''}
         ${(v.feitos || []).length ? `<h3 class="a-h2">Guardados agora</h3>${v.feitos.map(x => cartao(x, `<br><b>${nomePique(x.pique)}</b>`)).join('')}` : ''}${voltar}`);
     },
@@ -237,7 +237,7 @@ window.montarArmazem = function (C) {
       v.desenhar = () => {
         const xs = lista.filter(x => x.pique === v.pique).sort(naPosicao);
         corpo(`<h2 class="a-h">${nomePique(v.pique)} <small style="font-size:15px;color:var(--sub)">${v.pique}</small></h2>
-          <p class="a-passo">${xs.length ? plural(xs.length, 'modelo fica', 'modelos ficam') + ' aqui.' : 'Nada guardado neste pique.'}</p>
+          <p class="a-passo">${xs.length ? plural(xs.length, 'referência fica', 'referências ficam') + ' aqui.' : 'Nada guardado neste pique.'}</p>
           <button class="prim" data-a="guardarAqui" style="margin-bottom:12px">Guardar aqui</button>
           ${xs.map(x => cartao(x, quemPos(x) + duvida(x), botoes(x))).join('')}${xs.length ? pedidosCom(xs) : ''}${voltar}`);
         buscarFotos(xs.map(x => x.codigo), () => vista === v && v.desenhar());
@@ -297,12 +297,12 @@ window.montarArmazem = function (C) {
   // grava e atualiza a lista; a chave fica na tela, então tentar de novo não registra duas vezes
   async function gravar(acao, x, pique, extra = {}) {
     const v = vista, id = [acao, x.alvo, pique, extra.de].join(); if (v.id !== id) { v.id = id; v.chave = novaChave(); }
-    const j = await pede(acao, { alvo: x.alvo, nomePeca: x.nome, cor: x.cor, codigo: x.codigo, pique, chave: v.chave, ...extra });
+    const j = await pede(acao, { alvo: x.alvo, nomePeca: x.nome, codigo: x.codigo, pique, chave: v.chave, ...extra });
     if (j) { lista = j.enderecos; v.id = ''; }
     return j;
   }
   async function guardarEm(peca, pique) {
-    const v = vista, la = lista.filter(x => x.alvo === peca.alvo), nomeP = [peca.nome, peca.cor].filter(Boolean).join(', ');
+    const v = vista, la = lista.filter(x => x.alvo === peca.alvo), nomeP = peca.nome;
     let de = '';
     if (la.length && !la.some(x => x.pique === pique)) {
       const n = await C.pergunta('Esta peça já tem endereço', `${nomeP} já fica em ${la.map(x => nomePique(x.pique)).join(', ')}.`, la.length === 1 ? [`Mudou para ${nomePique(pique)}`, 'Fica nos dois', 'Cancelar'] : ['Fica aqui também', 'Cancelar']);
