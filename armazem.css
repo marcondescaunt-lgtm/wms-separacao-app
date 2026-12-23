@@ -40,3 +40,10 @@ body.com-abas main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .r-conta{font:800 44px/1 "Inter Tight",sans-serif;margin-top:12px;color:var(--ok)}
 .r-bts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
 .r-bts button{padding:0 8px;font-size:15px}
+/* histórico por pessoa */
+#aPessoa{width:100%;min-height:52px;font:600 17px Inter,sans-serif;border:2px solid var(--linha);border-radius:14px;padding:0 12px;background:#fff;color:var(--ink)}
+.a-hoje{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.a-hoje div{background:var(--card);border-radius:14px;padding:10px 4px}
+.a-hoje b{display:block;font:800 30px/1 "Inter Tight",sans-serif}.a-hoje span{display:block;font-size:13px;margin-top:4px}.a-hoje small{color:var(--sub)}
+.a-grupos{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 4px}
+.a-grupos button{width:auto;flex:1 1 30%;min-height:44px;font-size:14px;padding:0 6px}

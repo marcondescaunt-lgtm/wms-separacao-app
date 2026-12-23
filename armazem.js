@@ -245,9 +245,15 @@ window.montarArmazem = function (C) {
   const voltar = '<button class="sec" data-a="inicio" style="width:100%;margin-top:16px">Voltar</button>';
   const linhaPeca = (x, extra = '', bts = '') => { const p = prod(x.codigo, x.descricao); return `<div class="a-peca" data-codigo="${esc(x.codigo)}">${foto(p)}<div class="n">${esc(p.modelo || x.descricao || x.codigo)}</div>${extra}<div class="s" style="grid-column:2">${esc(corTam(p))}<br>${esc(x.codigo)}</div>${bts}</div>`; };
   const qtd = x => `<div class="q">${x.quantidade}<small>${x.reservado ? x.reservado + ' reserv.' : 'peças'}</small></div>`;
-  const TIPOS = { guardar: 'Guardou', mover: 'Moveu', remover: 'Removeu', contagem: 'Contou', baixa: 'Separação', saida: 'Saída por pedido', conferir: 'Pediu contagem', cancelado: 'Pedido cancelado', fim: 'Terminou o pedido' };
-  const linhasHist = h => h.length ? h.map(m => `<div class="a-lin"><b>${esc(TIPOS[m.tipo] || m.tipo)}</b>${m.quantidade ? ` ${m.quantidade > 0 ? '+' : ''}${m.quantidade}` : ''} ${m.tipo === 'fim' ? '' : 'em ' + esc(m.pique)}${m.numero ? ' · pedido #' + esc(m.numero) : ''}
-    <small>${esc(new Date(m.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ''))} · ${esc(m.quem)}${m.codigo ? ' · ' + esc(m.descricao || m.codigo) : ''}${m.motivo ? ' · ' + esc(m.motivo) : ''}</small></div>`).join('') : '<p class="a-passo">Nenhum movimento ainda.</p>';
+  const TIPOS = { guardar: 'Guardou', mover: 'Moveu', remover: 'Removeu', contagem: 'Contou', separado: 'Separou', falta: 'Registrou falta', baixa: 'Separando', saida: 'Saída por pedido', conferir: 'Pediu contagem', cancelado: 'Pedido cancelado', fim: 'Terminou o pedido' };
+  const quandoFoi = q => new Date(q).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+  const linhaHist = m => {
+    const doPedido = ['separado', 'falta', 'baixa', 'saida'].includes(m.tipo) && m.piques, sinal = ['guardar', 'mover'].includes(m.tipo) || m.quantidade <= 0 ? '' : '+';
+    const oque = doPedido ? ` ${m.tipo === 'falta' ? 'no' : 'o'} pedido #${esc(m.numero)}: ${plural(m.quantidade, 'peça', 'peças')}` : m.tipo === 'fim' ? '' : `${m.quantidade ? ` ${sinal}${m.quantidade}` : ''} em ${esc(m.pique)}${m.numero ? ' · pedido #' + esc(m.numero) : ''}`;
+    const extra = [quandoFoi(m.quando), m.quem, doPedido && m.piques.length ? 'de ' + m.piques.join(', ') : '', m.segundos ? `${Math.floor(m.segundos / 60)} min ${m.segundos % 60} s` : '', m.codigo && (m.descricao || m.codigo), m.motivo];
+    return `<div class="a-lin"><b>${esc(m.tipo === 'saida' && doPedido ? 'Deu saída:' : TIPOS[m.tipo] || m.tipo)}</b>${oque}<small>${esc(extra.filter(Boolean).join(' · '))}</small></div>`;
+  };
+  const linhasHist = h => h.length ? h.map(linhaHist).join('') : '<p class="a-passo">Nenhum movimento ainda.</p>';
   const botoesPeca = (codigo, pique) => `<div class="bs">${pique === PG ? `<button class="prim" style="min-height:44px;font-size:15px" data-a="guardarPG" data-codigo="${esc(codigo)}">Guardar</button>` : `<button class="sec" data-a="mover" data-codigo="${esc(codigo)}" data-pique="${pique}">Mover</button>`}${eu.corrige ? `${pique === PG ? '' : `<button class="sec" data-a="contar" data-codigo="${esc(codigo)}" data-pique="${pique}">Contar</button>`}<button class="perigo" data-a="remover" data-codigo="${esc(codigo)}" data-pique="${pique}">Remover</button>` : ''}</div>`;
 
   function pedidosCom(codigos) {
@@ -315,7 +321,19 @@ window.montarArmazem = function (C) {
         <h3 class="a-h2">Cancelados depois de separados (${j.cancelados.length})</h3>${j.cancelados.map(c => `<div class="a-lin"><b>#${esc(c.numero)}</b> ${plural(c.pecas, 'peça foi', 'peças foram')} para "Para guardar"<small>Veja também se a nota precisa ser cancelada.</small></div>`).join('') || '<p class="a-passo">Nenhum.</p>'}${voltar}`);
       buscarFotos(j.contar.map(x => x.codigo), () => {});
     },
-    async historico() { const v = vista, j = await pede('historico'); if (vista !== v) return; if (!j) return corpo(voltar); corpo(`<h2 class="a-h">Histórico</h2>${linhasHist(j.historico)}${voltar}`); }
+    async historico() {
+      const v = vista; if (v.pessoa === undefined) { v.pessoa = C.sessao().nome; v.grupo = ''; }
+      const j = await pede('historico', { pessoa: v.pessoa }); if (vista !== v) return; if (!j) return corpo(voltar);
+      const GRUPOS = { sep: ['Separações', ['separado', 'falta', 'baixa', 'saida']], ent: ['Entradas', ['guardar']], mov: ['Transferências', ['mover']], out: ['Outros', ['remover', 'contagem', 'conferir', 'cancelado']] };
+      const hoje = new Date().toDateString(), doDia = j.historico.filter(x => new Date(x.quando).toDateString() === hoje);
+      const conta = (g, ts) => { const l = doDia.filter(x => ts.includes(x.tipo)); return `<div><b>${l.length}</b><span>${g}</span><small>${plural(l.reduce((a, x) => a + x.quantidade, 0), 'peça', 'peças')}</small></div>`; };
+      v.desenhar = () => corpo(`<h2 class="a-h">Histórico</h2>
+        <select id="aPessoa" aria-label="De quem">${[...new Set([v.pessoa, C.sessao().nome, ...j.pessoas, ''])].map(p => `<option value="${esc(p)}"${p === v.pessoa ? ' selected' : ''}>${esc(p || 'Todas as pessoas')}</option>`).join('')}</select>
+        <h3 class="a-h2">Hoje</h3><div class="a-hoje">${conta('separações', ['separado', 'saida'])}${conta('entradas', ['guardar'])}${conta('transferências', ['mover'])}</div>
+        <div class="a-grupos">${[['', ['Tudo']], ...Object.entries(GRUPOS)].map(([g, [t]]) => `<button data-a="grupo" data-grupo="${g}" class="${g === v.grupo ? 'prim' : 'sec'}">${t}</button>`).join('')}</div>
+        ${linhasHist(v.grupo ? j.historico.filter(x => GRUPOS[v.grupo][1].includes(x.tipo)) : j.historico)}${voltar}`);
+      v.desenhar();
+    }
   };
 
   const campoQtd = v => `<div class="a-qtd"><button type="button" class="sec" data-q="-1" aria-label="Menos uma">−</button><input id="aQtd" type="number" inputmode="numeric" min="1" step="1" value="${v}" aria-label="Quantidade"><button type="button" class="sec" data-q="1" aria-label="Mais uma">+</button></div>`;
@@ -385,6 +403,7 @@ window.montarArmazem = function (C) {
     if (parada()) mostrarRota(null); else terminarSaida('');
   }
 
+  $('aCorpo').addEventListener('change', e => { if (e.target.id === 'aPessoa' && vista) { vista.pessoa = e.target.value; VISTAS.historico(); } });
   $('aCorpo').addEventListener('submit', async e => { e.preventDefault(); if (e.target.id !== 'aNum') return; const v = vista, j = await pede('numero', { numero: $('aNumero').value.trim() }); if (j && vista === v) { v.pedidos = j.pedidos; VISTAS.atacado(); } });
   $('aCorpo').addEventListener('click', async e => {
     if (maisMenos(e)) return;
@@ -392,6 +411,7 @@ window.montarArmazem = function (C) {
     const { a, codigo, pique } = b.dataset, v = vista, item = () => (v.itens || []).find(x => x.codigo === codigo && x.pique === pique);
     const q = () => { const i = $('aQtd'), n = Number(i.value); if (i.value === '' || !Number.isInteger(n) || n < 1) { C.som('erro'); msg('Digite a quantidade.'); return null; } return n; };
     if (['inicio', 'guardar', 'atacado', 'pendencias', 'historico'].includes(a)) abrir(a);
+    else if (a === 'grupo') { v.grupo = b.dataset.grupo; v.desenhar(); }
     else if (a === 'pg') abrir('pique', { pique: PG });
     else if (a === 'pique') abrir('pique', { pique });
     else if (a === 'guardarPG') { abrir('guardar', { de: PG }); escolherGuardar(codigo, PG); }
