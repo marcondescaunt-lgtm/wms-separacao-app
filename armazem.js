@@ -1,10 +1,10 @@
-// Armazém: em qual pique fica cada referência (28 piques: ruas 0 a 6, apartamentos 1 a 4) e separação pelo endereço.
+// Armazém: em qual pique fica cada referência (36 piques: ruas 0 a 8, apartamentos 1 a 4) e separação pelo endereço.
 // O endereço vale para a referência (cadastro pai do Bling: nome e OF), em todos os tamanhos. Não existe quantidade nem baixa.
 // Usa o login, a leitura e o Concluir do coletor (index.html). Códigos de peça e de pique são texto, com os zeros do início.
 window.montarArmazem = function (C) {
   const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-armazem-enderecos';
   const $ = id => document.getElementById(id), { esc, norm, guarda } = C;
-  const ehPique = c => /^\d{4}$/.test(c) && Number(c) >= 1 && Number(c) <= 28;
+  const ehPique = c => /^\d{4}$/.test(c) && Number(c) >= 1 && Number(c) <= 36;
   const codPique = (r, a) => String(r * 4 + a).padStart(4, '0');
   const ruaDe = c => Math.floor((c - 1) / 4), apDe = c => (c - 1) % 4 + 1;
   const nomePique = c => ehPique(c) ? `R${ruaDe(c)}-AP${apDe(c)}` : 'Sem endereço';
@@ -215,7 +215,7 @@ window.montarArmazem = function (C) {
         $('aFora').hidden = !!q;
         $('aMapa').innerHTML = `${duv ? `<button class="perigo" data-a="duvidas" style="width:100%;margin-bottom:12px">${plural(duv, 'endereço para conferir', 'endereços para conferir')}</button>` : ''}
           <div class="a-mapa"><b></b>${[1, 2, 3, 4].map(a => `<b style="text-align:center">AP${a}</b>`).join('')}
-          ${[6, 5, 4, 3, 2, 1, 0].map(r => `<b>Rua ${r}</b>` + [1, 2, 3, 4].map(a => { const c = codPique(r, a), n = lista.filter(x => x.pique === c).length; return `<button data-a="pique" data-pique="${c}" class="${n ? 'tem' : ''}" aria-label="Rua ${r}, apartamento ${a}">${n ? plural(n, 'ref.', 'refs.') : 'vazio'}</button>`; }).join('')).join('')}</div>`;
+          ${[8, 7, 6, 5, 4, 3, 2, 1, 0].map(r => `<b>Rua ${r}</b>` + [1, 2, 3, 4].map(a => { const c = codPique(r, a), n = lista.filter(x => x.pique === c).length; return `<button data-a="pique" data-pique="${c}" class="${n ? 'tem' : ''}" aria-label="Rua ${r}, apartamento ${a}">${n ? plural(n, 'ref.', 'refs.') : 'vazio'}</button>`; }).join('')).join('')}</div>`;
         if (!q) { $('aAchou').innerHTML = ''; return; }
         const achou = lista.filter(x => { const t = simples([x.nome, x.codigo, nomePique(x.pique)].join(' ')); return ts.every(p => t.includes(p)); }), por = {};
         for (const x of achou) (por[x.alvo] = por[x.alvo] || []).push(x);
