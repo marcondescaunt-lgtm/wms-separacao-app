@@ -90,6 +90,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 .rod{color:var(--sub);font-size:13px;text-align:center;margin-top:24px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<link rel="stylesheet" href="armazem.css?v=1">
 </head>
 <body>
 <header>
@@ -174,6 +175,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 
 <script src="checkout/etiqueta.js?v=3"></script>
 <script src="atualizar.js?v=1"></script>
+<script src="armazem.js?v=1"></script>
 <script>
 {
 // A API fica sempre no n8n. A página pode vir do próprio n8n ou do GitHub Pages (onde a câmera ao vivo funciona).
@@ -228,12 +230,15 @@ function msg(el, texto, tipo = 'erro') { $(el).innerHTML = texto ? `<div class="
 function tela(id) {
   for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id);
   $('btSair').hidden = id === 'tEntrar';
-  $('barra').hidden = id !== 'tSep';
+  if (window.Armazem) Armazem.tela(id);
+  $('barra').hidden = !comBarra();
   $('etqs').hidden = id === 'tEntrar';
   clearInterval(timerLista);
   if (id === 'tLista') timerLista = setInterval(() => !ocupado && !document.hidden && carregarLista(true), 30000);
-  if (id === 'tSep') focaScan();
+  if (comBarra()) focaScan();
 }
+// telas com a barra de bipar: a separação e as do Armazém que pedem bip
+function comBarra() { return $('tSep').classList.contains('on') || !!(window.Armazem && Armazem.usaBarra()); }
 function cabec(t, s) { $('titulo').innerHTML = esc(t) + `<small>${esc(s)}</small>`; }
 
 // ---------- entrar ----------
@@ -256,7 +261,7 @@ $('btSair').addEventListener('click', () => {
 function confirmaSaida() { return Object.keys(bip).length === 0; }
 
 // ---------- lista ----------
-function abrirLista() { cabec('Separar', sessao.nome + ' · Varejo, Shopify e ML'); tela('tLista'); carregarLista(); }
+function abrirLista() { cabec('Separar', sessao.nome + ' · Varejo, Shopify e ML'); tela('tLista'); carregarLista(); if (window.Armazem) Armazem.naLista(); }
 $('btAtualizar').addEventListener('click', () => carregarLista());
 $('iBusca').addEventListener('input', () => desenharLista());
 async function carregarLista(silencioso) {
@@ -318,6 +323,7 @@ async function pegar(id) {
   atual = p;
   const salvo = guarda.get('bip_' + p.id, null);
   bip = salvo?.bip || {}; erros = salvo?.erros || 0; inicio = salvo?.inicio || Date.now(); ultimo = '';
+  if (window.Armazem && await Armazem.abrirRota()) return;
   abrirSep();
 }
 
@@ -350,15 +356,16 @@ function desenharItens() {
   guarda.set('bip_' + atual.id, { bip, erros, inicio });
   return pronto;
 }
-function focaScan() { setTimeout(() => { if (!$('alerta').classList.contains('on') && !$('dlg').open && $('tSep').classList.contains('on')) $('iScan').focus({ preventScroll: true }); }, 60); }
+function focaScan() { setTimeout(() => { if (!$('alerta').classList.contains('on') && !$('dlg').open && comBarra()) $('iScan').focus({ preventScroll: true }); }, 60); }
 
 // mesma etiqueta lida pela câmera de novo em menos de 2,5 s é a mesma peça (câmera ainda apontada), não conta nem dá erro
 let camUlt = '', camQuando = 0;
 function camRepetida(t) { return norm(t) === camUlt && Date.now() - camQuando < 2500; }
 function bipar(codigoLido, daCamera) {
-  if (!atual) return;
   const c = norm(codigoLido); if (!c) return;
   if (daCamera) { camUlt = c; camQuando = Date.now(); }
+  if (window.Armazem && Armazem.bipar(String(codigoLido).trim())) return;
+  if (!atual) return;
   const pr = precisa();
   if (!(c in pr)) {
     erros++; som('erro');
@@ -375,6 +382,7 @@ function bipar(codigoLido, daCamera) {
     return;
   }
   bip[c] = (bip[c] || 0) + 1; ultimo = c;
+  if (window.Armazem) Armazem.bipou(c);
   const pronto = desenharItens();
   if (pronto) { fecharCam(); concluir(); }
   else som('ok');
@@ -382,7 +390,7 @@ function bipar(codigoLido, daCamera) {
 $('fScan').addEventListener('submit', e => { e.preventDefault(); const v = $('iScan').value; $('iScan').value = ''; bipar(v); focaScan(); });
 $('iScan').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); const v = $('iScan').value; $('iScan').value = ''; bipar(v); } });
 $('btTeclado').addEventListener('click', () => { const i = $('iScan'); i.inputMode = i.inputMode === 'none' ? 'text' : 'none'; i.blur(); setTimeout(() => i.focus(), 30); });
-document.addEventListener('click', e => { if ($('tSep').classList.contains('on') && !e.target.closest('input,button,dialog,#alerta,#cam')) focaScan(); });
+document.addEventListener('click', e => { if (comBarra() && !e.target.closest('input,button,dialog,#alerta,#cam')) focaScan(); });
 
 function alerta(tipo, tit, txt, txt2) {
   $('alerta').className = 'on ' + tipo; $('aTit').textContent = tit; $('aTxt').textContent = txt; $('aTxt2').textContent = txt2 || '';
@@ -405,7 +413,8 @@ async function concluir() {
     }
     if (!j.ok) { som('erro'); msg('mSep', (j.erro || 'Não deu para mandar ao Bling.') + ' Toque em Concluir para tentar de novo.'); alerta('erro', 'NÃO FOI PARA SEPARADO', j.erro || 'O Bling não aceitou a mudança.', 'Toque em Concluir para tentar de novo.'); return; }
     guarda.del('bip_' + atual.id);
-    som('fim'); alerta('ok', 'Separado!', j.jaEstava ? `Pedido #${atual.numero} já estava em Separado no Bling.` : `Pedido #${atual.numero} foi para Separado no Bling.`,
+    const comRota = !!(window.Armazem && Armazem.concluiu(atual));
+    som('fim'); alerta('ok', comRota ? 'Lista completa, levar para a conferência' : 'Separado!', j.jaEstava ? `Pedido #${atual.numero} já estava em Separado no Bling.` : `Pedido #${atual.numero} foi para Separado no Bling.`,
       SEM_ETIQUETA.includes(atual.loja) ? 'Leve as peças para o balcão. A etiqueta desta loja sai no checkout.' : 'A etiqueta deste pedido está saindo na Zebra. Deixe junto com as peças.');
     pedirEtiqueta(atual);
     feitos[atual.id] = Date.now(); pedidos = pedidos.filter(p => p.id !== atual.id); guarda.set('lista', { t: Date.now(), pedidos });
@@ -669,8 +678,15 @@ setInterval(() => { olharFila(); rodarEtqs(); if (etqs.some(e => e.estado === 'o
 
 // ---------- tela nova publicada: recarrega sozinha ----------
 // Só com a pessoa parada: na lista ou no Entrar, sem pedido aberto, sem aviso na tela e sem nota sendo emitida.
-if (window.manterAtualizada) manterAtualizada(() => !atual && !concluindo && !etqRodando && !rodando && !$('dlg').open && !$('alerta').classList.contains('on') && !$('iBusca').value && !$('iPin').value,
+if (window.manterAtualizada) manterAtualizada(() => !atual && !concluindo && !etqRodando && !rodando && !$('dlg').open && !$('alerta').classList.contains('on') && !$('iBusca').value && !$('iPin').value && !(window.Armazem && Armazem.ocupado()),
   v => { for (const e of document.querySelectorAll('.versao')) e.textContent = 'Tela publicada em ' + v; });
+
+// ---------- armazém (endereço das peças e separação com rota) ----------
+// Fica em armazem.js. Enquanto o fluxo do armazém não estiver publicado no n8n, nada disto aparece e a separação é a de sempre.
+window.Coletor = { esc, norm, guarda, som, alerta, pergunta, tela, cabec, msg, focaScan, dataBr, abrirLista, abrirSep, concluir, fecharCam, precisa,
+  sessao: () => sessao, pedidos: () => pedidos, atual: () => atual, bip: () => bip, errou: () => { erros++; },
+  salvarBip: () => guarda.set('bip_' + atual.id, { bip, erros, inicio }) };
+if (window.montarArmazem) window.Armazem = montarArmazem(window.Coletor);
 
 // ---------- início ----------
 desenharEtqs();
