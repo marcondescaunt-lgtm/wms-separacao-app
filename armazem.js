@@ -308,10 +308,10 @@ window.montarArmazem = function (C) {
     },
     async atacado() {
       const v = vista, j = v.pedidos ? v : await pede('atacado'); if (vista !== v) return; if (!j) return corpo(voltar);
-      v.pedidos = j.pedidos;
+      v.pedidos = [...j.pedidos].sort((x, y) => y.numero - x.numero); // o mais novo primeiro
       corpo(`<h2 class="a-h">Saída por pedido</h2><p class="a-passo">Escolha o pedido do atacado, ou digite o número. O pedido no Bling não muda.</p>
         <form id="aNum" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:12px"><input id="aNumero" inputmode="numeric" autocomplete="off" placeholder="Número do pedido" aria-label="Número do pedido"><button class="sec">Abrir</button></form>
-        ${j.pedidos.length ? j.pedidos.map(p => `<button class="card" data-a="saida" data-id="${esc(p.id)}"><div class="l1"><span class="num">#${esc(p.numero)}</span><span class="pc">${esc(C.dataBr(p.data))}</span></div><div class="l2">${esc(p.cliente)}${p.feito ? ' · saída já registrada' : ''}</div></button>`).join('') : '<div class="vazio">Nenhum pedido do atacado esperando saída.</div>'}${voltar}`);
+        ${v.pedidos.length ? v.pedidos.map(p => `<button class="card" data-a="saida" data-id="${esc(p.id)}"><div class="l1"><span class="num">#${esc(p.numero)}</span><span class="pc">${esc(C.dataBr(p.data))}</span></div><div class="l2">${esc(p.cliente)}${p.feito ? ' · saída já registrada' : ''}</div></button>`).join('') : '<div class="vazio">Nenhum pedido do atacado esperando saída.</div>'}${voltar}`);
     },
     async pendencias() {
       const v = vista, j = await pede('pendencias'); if (vista !== v) return; if (!j) return corpo(voltar);
