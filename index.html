@@ -407,7 +407,7 @@ async function concluir() {
     guarda.del('bip_' + atual.id);
     som('fim'); alerta('ok', 'Separado!', j.jaEstava ? `Pedido #${atual.numero} já estava em Separado no Bling.` : `Pedido #${atual.numero} foi para Separado no Bling.`,
       SEM_ETIQUETA.includes(atual.loja) ? 'Leve as peças para o balcão. A etiqueta desta loja sai no checkout.' : 'A etiqueta deste pedido está saindo na Zebra. Deixe junto com as peças.');
-    pedirEtiqueta(atual, !!j.jaEstava);
+    pedirEtiqueta(atual);
     feitos[atual.id] = Date.now(); pedidos = pedidos.filter(p => p.id !== atual.id); guarda.set('lista', { t: Date.now(), pedidos });
     atual = null; bip = {}; abrirLista();
   } catch (err) { som('erro'); msg('mSep', 'Sem conexão: o pedido NÃO foi para Separado. Toque em Concluir para tentar de novo. ' + err.message); alerta('erro', 'SEM CONEXÃO', 'O pedido ainda não foi para Separado.', 'Toque em Concluir para tentar de novo.'); }
@@ -586,52 +586,62 @@ function desenharEtqs() {
   $('etqs').innerHTML = etqs.map(e => `<div class="etq ${e.estado === 'ok' ? 'ok' : e.estado === 'erro' ? 'erro' : ''}"><span><b>#${esc(e.numero)}</b> ${esc(e.txt)}</span>${
     e.estado === 'erro' ? `<button class="prim" style="width:auto" data-etq="${esc(e.id)}" data-f="de-novo">Tentar de novo</button><button class="sec" data-etq="${esc(e.id)}" data-f="tirar" aria-label="Tirar o aviso do pedido ${esc(e.numero)}">Tirar</button>` : ''}</div>`).join('');
 }
-function pedirEtiqueta(p, seNova) {
+function pedirEtiqueta(p) {
   if (SEM_ETIQUETA.includes(p.loja) || etqs.some(e => String(e.id) === String(p.id) && e.estado !== 'ok')) return;
   etqs = etqs.filter(e => String(e.id) !== String(p.id));
-  etqs.unshift({ id: p.id, numero: p.numero, t: Date.now(), estado: 'nota', seNova: !!seNova, txt: 'emitindo a nota…' });
+  etqs.unshift({ id: p.id, numero: p.numero, t: Date.now(), estado: 'nota', txt: 'emitindo a nota…' });
   etqMuda(etqs[0], {}); rodarEtqs();
 }
 $('etqs').addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b) return;
   const e = etqs.find(x => String(x.id) === b.dataset.etq); if (!e) return;
   if (b.dataset.f === 'tirar') { etqs = etqs.filter(x => x !== e); guarda.set('etiquetas', etqs); desenharEtqs(); }
-  else { etqMuda(e, { estado: 'nota', t: Date.now(), filaId: null, seNova: false, txt: 'tentando de novo…' }); rodarEtqs(); }
+  else { etqMuda(e, { estado: 'nota', t: Date.now(), filaId: null, repete: true, txt: 'tentando de novo…' }); rodarEtqs(); }
   focaScan();
 });
 async function rodarEtqs() {
   if (etqRodando || !sessao) return;
   etqRodando = true;
+  // segura a tela acesa até a etiqueta sair: com a tela apagada o celular para no meio
+  let acesa = null; try { acesa = await navigator.wakeLock.request('screen'); } catch (e) {}
   try {
     let e;
     while (sessao && (e = etqs.slice().reverse().find(x => x.estado === 'nota'))) {
       try { await fazerEtiqueta(e); }
       catch (err) { som('erro'); etqMuda(e, { estado: 'erro', txt: 'a etiqueta não saiu: ' + (/fetch|network|abort|timed/i.test(err.message) ? 'sem conexão.' : err.message) }); }
     }
-  } finally { etqRodando = false; }
+  } finally { etqRodando = false; if (acesa) acesa.release().catch(() => {}); }
 }
 async function fazerEtiqueta(e) {
   if (!window.EtiquetaUnica) throw new Error('a tela não carregou inteira. Feche e abra o app.');
   await dorme(1200); // folga para o limite de consultas do Bling
   let nf, fim = Date.now() + 120e3;
   for (;;) {
-    nf = await chamar(API_NOTA, 'nfe', { pedidoId: e.id, antes: true, seNova: !!e.seNova });
+    // seNova: se a etiqueta deste pedido já saiu por outro aparelho, não imprime de novo. Só repete quem já tinha a etiqueta na mão
+    // (parou antes da Zebra) ou quando a pessoa toca em Tentar de novo.
+    nf = await chamar(API_NOTA, 'nfe', { pedidoId: e.id, antes: true, seNova: !e.repete });
     if (!nf.ok) throw new Error(nf.erro || 'a nota não saiu.');
-    if (nf.jaImpressa) return etqMuda(e, { estado: 'ok', fim: Date.now(), txt: 'a etiqueta já tinha saído.' });
+    if (nf.jaImpressa) return etqMuda(e, { estado: 'ok', fim: Date.now(), txt: nf.conferido ? 'já foi conferido no checkout.' : 'a etiqueta já tinha saído.' });
     if (nf.autorizada) break;
     if (Date.now() > fim) throw new Error(nf.ocupado ? 'o Bling está ocupado.' : 'a SEFAZ ainda não autorizou a nota.');
     etqMuda(e, { txt: nf.ocupado ? 'Bling ocupado, esperando…' : 'esperando a SEFAZ autorizar a nota…' });
     await dorme(4000);
   }
   etqMuda(e, { txt: `nota ${nf.nfeNumero} autorizada, esperando a etiqueta de envio…` });
-  let et; fim = Date.now() + 150e3;
+  let et; const ini = Date.now(); fim = ini + 150e3;
   for (;;) {
     et = await chamar(API_NOTA, 'etiqueta', { pedidoId: e.id, nfeId: nf.nfeId });
     if (!et.ok) throw new Error(et.erro || 'a etiqueta não veio.');
     if (et.pronta) break;
     if (Date.now() > fim) throw new Error(et.aviso || 'a etiqueta de envio ainda não saiu no Bling.');
     await dorme(5000);
+    // demorou: o computador da Zebra pode ter terminado esta etiqueta enquanto isso
+    if (Date.now() - ini > 35e3) {
+      const j = await chamar(API_NOTA, 'nfe', { pedidoId: e.id, antes: true, seNova: !e.repete });
+      if (j.ok && j.jaImpressa) return etqMuda(e, { estado: 'ok', fim: Date.now(), txt: 'a etiqueta já saiu na Zebra.' });
+    }
   }
+  etqMuda(e, { repete: true });
   const danfe = { ...et.danfe, pedido: e.numero };
   if (!et.soDanfe && !et.zpl) throw new Error(et.aviso || 'a etiqueta não veio no formato da Zebra.');
   const zpl = et.soDanfe ? EtiquetaUnica.montarSoDanfe(danfe) : await EtiquetaUnica.montarEtiquetaUnica(et.zpl, danfe);
