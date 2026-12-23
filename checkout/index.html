@@ -511,6 +511,32 @@ async function pegarDaFila() {
 }
 setInterval(pegarDaFila, 4e3);
 
+// ---------- etiqueta que o celular não terminou (23/12) ----------
+// O separador bipa a última peça e guarda o celular: com a tela apagada ele para antes de mandar a etiqueta. O computador da Zebra
+// termina as que ficaram mais de 1 min paradas. O servidor nunca emite duas notas e avisa se a etiqueta já saiu ou se já foi conferido.
+const ZEBRA_SEPARACAO = /^\s*checkout 1\s*$/i; // o mesmo destino que o celular usa
+let terminando = false;
+async function terminarParadas() {
+  if (terminando || !sessao || cfg.longe || !ZEBRA_SEPARACAO.test(cfg.nome || '') || !(window.caixaDesktop && window.caixaDesktop.imprimirZpl)) return;
+  terminando = true;
+  try {
+    const l = await api('listar');
+    for (const p of (l.ok && l.pedidos || []).filter(x => x.semEtiqueta)) {
+      if (atual && atual.id === p.id) continue; // já está sendo conferido aqui: a etiqueta sai no Finalizar
+      const nf = await api('nfe', { pedidoId: p.id, antes: true, seNova: true });
+      if (!nf.ok || nf.jaImpressa || !nf.autorizada) continue; // tenta de novo na próxima volta
+      if (atual && atual.id === p.id) continue;
+      const et = await api('etiqueta', { pedidoId: p.id, nfeId: nf.nfeId });
+      if (!et.ok || !et.pronta || (!et.soDanfe && !et.zpl)) continue;
+      const danfe = { ...et.danfe, pedido: p.numero };
+      const zpl = et.soDanfe ? EtiquetaUnica.montarSoDanfe(danfe) : await EtiquetaUnica.montarEtiquetaUnica(et.zpl, danfe);
+      await api('enviar', { destino: cfg.nome, zpl, pedido: String(p.numero) }, API_IMP);
+    }
+  } catch (e) {}
+  finally { terminando = false; }
+}
+setInterval(terminarParadas, 20e3);
+
 // ---------- lista de pedidos ----------
 // Atualiza sozinha a cada 5 s (só com nenhum pedido aberto e a janela à vista) e quando a janela volta a aparecer.
 // O servidor guarda a lista do Bling por 45 s e junta na hora o que o coletor acabou de separar: o pedido bipado no
@@ -1073,7 +1099,7 @@ $('btInstalar').onclick = async () => { if (!pedidoInstalar) return; pedidoInsta
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // Tela nova publicada: recarrega sozinha, só sem pedido aberto, sem impressão andando e sem nada sendo digitado.
-if (window.manterAtualizada) manterAtualizada(() => !atual && !ocupado && !filaOcupada && !carregandoLista && !$('alerta').classList.contains('on') && !document.querySelector('dialog[open]')
+if (window.manterAtualizada) manterAtualizada(() => !atual && !ocupado && !filaOcupada && !terminando && !carregandoLista && !$('alerta').classList.contains('on') && !document.querySelector('dialog[open]')
   && !$('iScan').value && (sessao || !($('iNome').value || $('iPin').value)), v => { for (const e of document.querySelectorAll('.versao')) e.textContent = 'Tela publicada em ' + v; });
 
 // ---------- início ----------
