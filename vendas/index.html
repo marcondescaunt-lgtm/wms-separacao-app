@@ -81,6 +81,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog h3{margin:0 0 8px;font-size:22px}
 dialog .bts{display:grid;gap:8px;margin-top:16px}
 .chk{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--linha);font-weight:500;margin:0}
+.chk.loja{border:2px solid #b3261e;border-radius:14px;padding:12px;margin:8px 0;background:#fff}.chk.loja:has(input:checked){background:#fde8e4}
 .chk input{width:24px;min-height:24px;height:24px;flex:none}
 .rod{color:var(--sub);font-size:13px;text-align:center;margin-top:24px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -208,6 +209,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
       <h2>Entrega</h2>
       <div class="esc" id="entrega"><button data-e="sedex">SEDEX</button><button data-e="jet">J&amp;T</button><button data-e="uber">Uber</button><button data-e="retirada">Retirada</button></div>
       <label class="chk" id="lLevou" hidden style="border:0"><input type="checkbox" id="cLevou"> <span>O cliente já levou as peças (o pedido vai direto para Atendido)</span></label>
+      <label class="chk loja" id="lNaLoja" hidden><input type="checkbox" id="cNaLoja"> <span><b>Cliente está na loja esperando</b><br>O pedido vai para o topo da separação, com aviso no celular e na TV.</span></label>
       <div id="dFrete"><label for="cFrete" id="lFrete"></label><input id="cFrete" inputmode="decimal" autocomplete="off" placeholder="0,00"></div>
       <div id="fTxt" aria-live="polite"></div>
       <div id="dEnd">
@@ -336,7 +338,7 @@ const FORMAS = [
 const PIX = 1639003, LINKS = FORMAS[1][1].map(f => f[0]);
 const cobraMp = f => f === PIX || LINKS.includes(f);   // o Mercado Pago cobra e o pedido espera a aprovação
 const novaChave = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-const vazia = () => ({ chave: novaChave(), itens: [], cliente: {}, entrega: '', levou: false, total: null, pagamentos: [{ forma: 0, valor: null }], tela: 'tPecas' });
+const vazia = () => ({ chave: novaChave(), itens: [], cliente: {}, entrega: '', levou: false, naLoja: false, total: null, pagamentos: [{ forma: 0, valor: null }], tela: 'tPecas' });
 
 let sessao = guarda.get('sessao', null);
 let teste = guarda.get('teste', false);
@@ -534,9 +536,9 @@ $('aOk').addEventListener('click', () => { $('alerta').className = ''; soltaAler
 const CAMPOS = { cNome: 'nome', cDoc: 'doc', cCel: 'celular', cEmail: 'email', eCep: 'cep', eRua: 'endereco', eNum: 'numero', eCompl: 'complemento', eBairro: 'bairro', eCid: 'municipio', eUf: 'uf' };
 function preencherCliente() {
   for (const [id, k] of Object.entries(CAMPOS)) $(id).value = v.cliente[k] || '';
-  $('cFrete').value = v.freteCobrado || ''; $('cLevou').checked = v.levou;
+  $('cFrete').value = v.freteCobrado || ''; $('cLevou').checked = v.levou; $('cNaLoja').checked = !!v.naLoja;
   for (const b of $('entrega').children) { b.classList.toggle('on', b.dataset.e === v.entrega); b.setAttribute('aria-pressed', b.dataset.e === v.entrega); }
-  $('lLevou').hidden = v.entrega !== 'retirada';
+  $('lLevou').hidden = $('lNaLoja').hidden = v.entrega !== 'retirada';
   mostrarFrete(); cotar();
   $('dEnd').hidden = !v.entrega || v.entrega === 'retirada';
 }
@@ -563,8 +565,10 @@ function cotar() {
 }
 for (const [id, k] of Object.entries(CAMPOS)) $(id).addEventListener('input', () => { v.cliente[k] = $(id).value; salvar(); if (id === 'eCep' || id === 'eUf') { mostrarFrete(); cotar(); } });
 $('cFrete').addEventListener('input', () => { v.freteCobrado = $('cFrete').value; salvar(); });
-$('cLevou').addEventListener('change', () => { v.levou = $('cLevou').checked; salvar(); });
-$('entrega').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; v.entrega = b.dataset.e; v.freteCobrado = ''; if (v.entrega !== 'retirada') v.levou = false; salvar(); preencherCliente(); msg('mCliente', ''); });
+// "já levou" e "está esperando" não valem juntos: marcar um desmarca o outro
+$('cLevou').addEventListener('change', () => { v.levou = $('cLevou').checked; if (v.levou) v.naLoja = $('cNaLoja').checked = false; salvar(); });
+$('cNaLoja').addEventListener('change', () => { v.naLoja = $('cNaLoja').checked; if (v.naLoja) v.levou = $('cLevou').checked = false; salvar(); });
+$('entrega').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; v.entrega = b.dataset.e; v.freteCobrado = ''; if (v.entrega !== 'retirada') v.levou = v.naLoja = false; salvar(); preencherCliente(); msg('mCliente', ''); });
 // a base da Eduarda vem do n8n e responde rápido; o Bling todo só entra quando a base não tem o cliente
 let vezBusca = 0, esperaBusca;
 const cartao = c => `<button class="card" data-id="${esc(c.id)}"><b>${esc(c.nome)}</b><div class="l2">${esc([c.doc, c.celular].filter(Boolean).join(' · ') || 'sem CPF')}</div>${c.compras ? `<div class="l2">${esc(`${c.compras} compra${c.compras > 1 ? 's' : ''} · última em ${c.ultima.split('-').reverse().join('/')}`)}</div>` : ''}</button>`;
@@ -644,7 +648,7 @@ function faltaCliente() {
 
 // ---------- 3. fechar ----------
 function desenharFechar() {
-  $('resumo').innerHTML = `<div class="card" style="margin:0"><b>${esc(v.cliente.nome || 'Cliente não informado')}</b><div class="l2">${esc({ sedex: 'SEDEX', jet: 'J&T', uber: 'Uber', retirada: v.levou ? 'Retirada, já levou' : 'Retirada' }[v.entrega] || 'Entrega não escolhida')}</div>` +
+  $('resumo').innerHTML = `<div class="card" style="margin:0"><b>${esc(v.cliente.nome || 'Cliente não informado')}</b><div class="l2">${esc({ sedex: 'SEDEX', jet: 'J&T', uber: 'Uber', retirada: v.levou ? 'Retirada, já levou' : v.naLoja ? 'Retirada, cliente na loja esperando' : 'Retirada' }[v.entrega] || 'Entrega não escolhida')}</div>` +
     v.itens.map(i => `<div class="soma"><span>${i.q}x ${esc(i.descricao)}</span><span style="white-space:nowrap">${i.brinde ? 'Brinde' : reais(i.valor * i.q)}</span></div>`).join('') + '</div>';
   $('iTotal').value = campo(total()); $('iObs').value = v.obs || '';
   desenharDesc(); desenharPgs(); cotar();
@@ -687,7 +691,7 @@ function faltaFechar() {
 // o que vai para o servidor, igual para cobrar e para criar o pedido
 function corpoVenda() {
   const c = v.cliente;
-  return { chave: v.chave, entrega: v.entrega, levou: v.levou, frete: frete() / 100, custoFrete: cent(v.frete) / 100, obs: v.obs || '', total: total() / 100,
+  return { chave: v.chave, entrega: v.entrega, levou: v.levou, naLoja: !!v.naLoja, frete: frete() / 100, custoFrete: cent(v.frete) / 100, obs: v.obs || '', total: total() / 100,
     cliente: { nome: c.nome, doc: c.doc, celular: c.celular, email: c.email, endereco: v.entrega === 'retirada' ? {} : { cep: c.cep, endereco: c.endereco, numero: c.numero, complemento: c.complemento, bairro: c.bairro, municipio: c.municipio, uf: c.uf } },
     itens: v.itens.map(i => ({ id: i.id, codigo: i.codigo, descricao: i.descricao, quantidade: i.q, valor: i.valor / 100 })),
     pagamentos: v.pagamentos.map((p, n) => ({ forma: p.forma, valor: valorPg(n) / 100 })) };
@@ -718,7 +722,7 @@ async function vender(forcar) {
 function pronto(j) {
   som('fim');
   $('pTit').textContent = j.teste ? 'Teste certo' : 'Pedido ' + (j.numero ? '#' + j.numero : 'criado');
-  $('pTxt').textContent = j.teste ? `A venda de ${reais(aCobrar())} está completa. Nada foi criado no Bling.` : `${v.cobrando ? 'Pagamento aprovado. ' : ''}${reais(aCobrar())} para ${v.cliente.nome}. ` + (v.levou ? 'Já está como Atendido.' : 'Está em Separar no Bling, pronto para a separação.');
+  $('pTxt').textContent = j.teste ? `A venda de ${reais(aCobrar())} está completa. Nada foi criado no Bling.` : `${v.cobrando ? 'Pagamento aprovado. ' : ''}${reais(aCobrar())} para ${v.cliente.nome}. ` + (v.levou ? 'Já está como Atendido.' : v.naLoja ? 'Vai para o topo da separação, com o aviso de cliente em loja.' : 'Está em Separar no Bling, pronto para a separação.');
   $('pAvisos').innerHTML = (j.avisos || []).map(a => `<div class="msg erro">${esc(a)} Avise o Marcondes.</div>`).join('');
   abertas = abertas.filter(c => c.chave !== v.chave);
   // havia outra venda começada quando esta cobrança foi aberta: ela volta

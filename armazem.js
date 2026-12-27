@@ -99,7 +99,7 @@ window.montarArmazem = function (C) {
     const pd = prod(p.codigo, p.descricao), n = rota.paradas.indexOf(p) + 1, tot = rota.paradas.reduce((a, x) => a + x.quantidade, 0), feito = rota.paradas.reduce((a, x) => a + x.feito, 0);
     const atual = C.atual();
     $('rCorpo').innerHTML = `
-      ${atual && atual.aviso ? `<div class="msg info">Atenção: ${esc(atual.aviso)}.</div>` : ''}
+      ${atual && atual.prioridade ? '<span class="pri-faixa">PRIORIDADE: CLIENTE EM LOJA ESPERANDO</span>' : ''}${atual && atual.aviso ? `<div class="msg info">Atenção: ${esc(atual.aviso)}.</div>` : ''}
       <div class="r-aviso${p.pique ? '' : ' sem'}" aria-live="polite">${esc(rota.aviso)}</div>
       ${p.pique ? `<div class="r-local"><div><small>Rua</small><b>${p.rua}</b></div><div><small>Apartamento</small><b>${p.ap}</b></div></div>` : ''}
       ${p.duvida ? `<div class="msg info">Confira o lugar: ${esc(p.duvida)}.</div>` : ''}${!p.pique && p.parecido ? `<div class="msg info">O mesmo modelo, de outra OF, fica em ${esc(p.parecido)}.</div>` : ''}
