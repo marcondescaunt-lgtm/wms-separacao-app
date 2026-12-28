@@ -542,11 +542,13 @@ $('btCsv').addEventListener('click', () => {
 });
 
 // ---------- bipe, alerta e diálogo ----------
-function focaScan() { setTimeout(() => { if (naTela('tContar') && !$('alerta').classList.contains('on') && !$('dlg').open && document.activeElement?.tagName !== 'INPUT') $('iScan').focus({ preventScroll: true }); }, 60); }
+// no celular o campo do bipe nunca puxa o foco sozinho: isso fechava a lista de lugares no iPhone
+const comDedo = matchMedia('(pointer: coarse)').matches;
+function focaScan() { if (comDedo) return; setTimeout(() => { if (naTela('tContar') && !$('alerta').classList.contains('on') && !$('dlg').open && !['INPUT', 'SELECT'].includes(document.activeElement?.tagName)) $('iScan').focus({ preventScroll: true }); }, 60); }
 const leScan = () => { const t = $('iScan').value; $('iScan').value = ''; bipar(t); };
 $('fScan').addEventListener('submit', e => { e.preventDefault(); leScan(); });
 $('iScan').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); leScan(); } });
-document.addEventListener('click', e => { if (naTela('tContar') && !e.target.closest('input,button,dialog,#alerta,#cam')) focaScan(); });
+document.addEventListener('click', e => { if (naTela('tContar') && !e.target.closest('input,select,label,button,dialog,#alerta,#cam')) focaScan(); });
 let soltaAlerta = null;
 function alerta(tit, txt) { $('alerta').className = 'on erro'; $('aTit').textContent = tit; $('aTxt').textContent = txt; $('iScan').blur(); return new Promise(r => { soltaAlerta = r; }); }
 $('aOk').addEventListener('click', () => { $('alerta').className = ''; soltaAlerta?.(); focaScan(); });
