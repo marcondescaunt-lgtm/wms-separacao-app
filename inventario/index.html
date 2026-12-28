@@ -144,6 +144,8 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .neg{color:#b3261e;font-weight:700}.pos{color:#8a4b00;font-weight:700}.peca td.mx{font-weight:400;font-size:13px;color:#8a4b00;border:0;padding-top:0}
 summary{font-weight:600;cursor:pointer;min-height:32px}#faixaFila{border-top:1px solid #f0d48a}
 #dlg:focus{outline:0}#dlg{max-height:86vh;overflow:auto}#achados{margin-top:12px;max-height:46vh;overflow:auto}#dBts button{padding:10px 16px}
+.onde{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:8px}
+.mapa .soma{border-top:1px solid var(--linha);padding:8px 0;color:var(--ink)}.mapa small{display:block;color:var(--sub);font-size:13px}.mapa em{font-style:normal;color:#b3261e;font-weight:600}.mapa .falta b{color:var(--sub)}
 #comparar h2{font-size:22px}
 </style>
 </head>
@@ -174,8 +176,8 @@ summary{font-weight:600;cursor:pointer;min-height:32px}#faixaFila{border-top:1px
 
   <section class="tela" id="tContar">
     <div class="esc dois" id="marca"><button data-m="CAUNT">Caunt</button><button data-m="BLEND">Blend</button></div>
-    <label for="iLocal">Onde você está contando?</label>
-    <input id="iLocal" autocomplete="off" maxlength="60" placeholder="Ex.: Prateleira 3, Arara 2, Caixa 15">
+    <div class="onde"><div><label for="iLugar">Onde você está contando?</label><select id="iLugar"></select></div>
+    <div><label for="iLocal" id="lLocal">Coluna</label><input id="iLocal" autocomplete="off" maxlength="30"></div></div>
     <div id="mContar"></div>
     <div id="itens" style="margin-top:14px"></div>
   </section>
@@ -240,6 +242,13 @@ let fila = guarda.get('fila', []);       // contagens salvas que ainda não cheg
 let feitas = guarda.get('feitas', []), recontar = guarda.get('recontar', { CAUNT: [], BLEND: [] }), refeito = guarda.get('refeito', {});
 let cat = null, porId = new Map(), porCod = new Map(), semZero = new Map(), comp = null, ultima = 0;
 const salvarLote = () => { if (!guarda.set('lote', lote)) msg('mContar', 'Este celular está sem espaço para guardar a contagem. Salve este lugar agora.'); };
+// lugares do Mapa do Estoque (versão 1.1) e o que está fora das ruas; nas ruas conta-se coluna por coluna
+const NAS_RUAS = [['Black Forever', 'Alfaiataria'], ['Alfaiataria', 'Alfaiataria'], ['Destroyed', 'Destroyed'], ['Destroyed', 'Destroyed'], ['Básicas', 'Sarja'], ['Básicas', 'Básicas'], ['Blend', 'Blend'], ['Bermudas', 'Bermudas'], ['Bermudas', 'Bermudas']];
+const RUAS = NAS_RUAS.flatMap((r, n) => [['Rua ' + n + ' E', r[0]], ['Rua ' + n + ' D', r[1]]]);
+const FORA = ['Estante branca da parede', 'Estante verde da parede', 'Pilhas no chão', 'Sacos', 'Caixas plásticas', 'Separados para envio', 'Outro lugar'];
+const naRua = l => /^Rua \d [ED]$/.test(l || '');
+const juntaLocal = () => { lote.local = [lote.lugar, naRua(lote.lugar) && lote.det ? 'Coluna ' + lote.det : lote.det].filter(Boolean).join(' · '); };
+const abreLocal = t => { const [a, ...b] = t.split(' · '); return { lugar: a, det: b.join(' · ').replace(/^Coluna /, '') }; };
 const MARCAS = { CAUNT: 'Caunt', BLEND: 'Blend' };
 
 // ---------- som e vibração ----------
@@ -319,7 +328,8 @@ function partes(nome) { const t = /Tamanho:\s*([^;]+)/i.exec(nome), c = /Cor:\s*
 // ---------- contar ----------
 function desenhar() {
   for (const b of $('marca').children) { b.classList.toggle('on', b.dataset.m === lote.marca); b.setAttribute('aria-pressed', b.dataset.m === lote.marca); }
-  if (document.activeElement !== $('iLocal')) $('iLocal').value = lote.local;
+  $('iLugar').value = lote.lugar || ''; if (document.activeElement !== $('iLocal')) $('iLocal').value = lote.det || '';
+  $('lLocal').textContent = naRua(lote.lugar) ? 'Coluna' : 'Qual?'; $('iLocal').inputMode = naRua(lote.lugar) ? 'numeric' : 'text'; $('iLocal').placeholder = naRua(lote.lugar) ? 'Nº' : 'Nº ou nome';
   $('itens').innerHTML = lote.itens.length ? lote.itens.map((i, n) => { const p = partes(nomeItem(i)); return `<div class="peca${ultima && ultima === (i.id || i.c) ? ' ult' : ''}${i.id ? '' : ' sem'}" data-n="${n}">
     <div class="d">${p.tam ? `<span class="tam">${esc(p.tam)}</span>` : ''}${esc(p.nome)}</div><div class="c">${esc(i.id ? porId.get(i.id)?.codigo || i.c : i.c)}</div>
     <div class="l"><button class="qb" data-a="menos" aria-label="Tirar uma">−</button><input class="qi" inputmode="numeric" value="${i.q}" aria-label="Quantidade"><button class="qb" data-a="mais" aria-label="Mais uma">+</button><button class="tira" data-a="tira">Tirar</button></div></div>`; }).join('')
@@ -328,7 +338,9 @@ function desenhar() {
 }
 function rodape() { const q = lote.itens.reduce((a, i) => a + i.q, 0); $('bQtd').textContent = q ? `${q} peça${q > 1 ? 's' : ''} neste lugar` : 'Nenhuma peça neste lugar'; $('btSalvar').disabled = !lote.itens.length; }
 $('marca').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; lote.marca = b.dataset.m; msg('mContar', ''); salvarLote(); desenhar(); focaScan(); });
-$('iLocal').addEventListener('input', () => { lote.local = $('iLocal').value; salvarLote(); });
+$('iLugar').innerHTML = '<option value="">Escolha…</option><optgroup label="Ruas">' + RUAS.map(([a, b]) => `<option value="${a}">${a} · ${b}</option>`).join('') + '</optgroup><optgroup label="Fora das ruas">' + FORA.map(a => `<option>${a}</option>`).join('') + '</optgroup>';
+$('iLugar').addEventListener('change', () => { lote.lugar = $('iLugar').value; lote.det = ''; juntaLocal(); msg('mContar', ''); salvarLote(); desenhar(); $('iLocal').focus(); });
+$('iLocal').addEventListener('input', () => { lote.det = $('iLocal').value.trim(); juntaLocal(); salvarLote(); });
 $('iLocal').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('iLocal').blur(); focaScan(); } });
 const inteiro = t => { const n = parseInt(String(t).replace(/\D/g, ''), 10); return Number.isFinite(n) ? Math.min(n, 20000) : 0; };
 $('itens').addEventListener('input', e => { if (!e.target.classList.contains('qi')) return; lote.itens[Number(e.target.closest('.peca').dataset.n)].q = inteiro(e.target.value); salvarLote(); rodape(); });
@@ -344,7 +356,7 @@ $('itens').addEventListener('click', async e => {
   else { if (await pergunta('Tirar da contagem?', `${nomeItem(i)}, ${i.q} peça(s).`, ['Tirar', 'Deixar']) !== 0) return; lote.itens.splice(lote.itens.indexOf(i), 1); }
   salvarLote(); desenhar();
 });
-function falta() { return !lote.marca ? 'Escolha Caunt ou Blend.' : !lote.local.trim() ? 'Escreva onde você está contando.' : ''; }
+function falta() { return !lote.marca ? 'Escolha Caunt ou Blend.' : !lote.lugar ? 'Escolha onde você está contando.' : !lote.det ? (naRua(lote.lugar) ? 'Digite o número da coluna, contando da entrada da rua.' : 'Diga qual é, com um número ou nome.') : ''; }
 let camUlt = '', camQuando = 0;
 const camRepetida = t => norm(t) === camUlt && Date.now() - camQuando < 2500;
 async function bipar(cod, daCamera) {
@@ -372,10 +384,29 @@ $('btSalvar').addEventListener('click', async () => {
   const zero = lote.itens.find(i => !i.q); if (zero) return msg('mContar', 'Falta a quantidade de ' + nomeItem(zero) + '.'), scrollTo(0, 0);
   const igual = [...fila.filter(l => !l.excluir && l.tipo === 'contagem'), ...feitas].find(l => l.chave !== lote.chave && l.marca === lote.marca && norm(l.local) === norm(lote.local));
   if (igual && await pergunta('Este lugar já foi contado', `${igual.quem} já salvou "${igual.local}" com ${igual.pecas ?? igual.itens.reduce((a, i) => a + i.q, 0)} peças. Salvar soma com aquela contagem.`, ['São outras peças, somar', 'Voltar']) !== 0) return;
-  const q = lote.itens.reduce((a, i) => a + i.q, 0), onde = lote.local.trim(), marca = lote.marca;
+  // peça da Blend no meio de uma contagem da Caunt: pergunta antes de misturar os estoques
+  const daBlend = i => i.id && /^BLEND\b/i.test(nomeItem(i)), blend = lote.marca === 'CAUNT' ? lote.itens.filter(daBlend) : [];
+  if (blend.length) {
+    const r = await pergunta('Tem peça da Blend aqui', `${blend.reduce((a, i) => a + i.q, 0)} peças são de produtos da Blend, e a contagem está na Caunt.`, ['Salvar essas na Blend', 'Deixar tudo na Caunt', 'Voltar']);
+    if (r !== 0 && r !== 1) return;
+    if (r === 0) {
+      por({ chave: novaChave(), tipo: 'contagem', marca: 'BLEND', local: lote.local, quem: sessao.quem, itens: blend.map(i => ({ id: i.id, q: i.q, c: i.c })) });
+      lote.itens = lote.itens.filter(i => !daBlend(i));
+      if (!lote.itens.length) return depoisDeSalvar(blend.reduce((a, i) => a + i.q, 0), feitas.find(l => l.chave === lote.chave));
+      salvarLote();
+    }
+  }
+  const q = lote.itens.reduce((a, i) => a + i.q, 0), onde = lote.local, marca = lote.marca;
   por({ chave: lote.chave, tipo: 'contagem', marca, local: onde, quem: sessao.quem, itens: lote.itens.map(i => ({ id: i.id, q: i.q, c: i.c })) });
-  lote = novo(marca); ultima = 0; salvarLote(); desenhar(); som('ok'); msg('mContar', `${onde} salvo com ${q} peças. Escreva o próximo lugar.`, 'info'); scrollTo(0, 0); $('iLocal').focus();
+  depoisDeSalvar(q);
 });
+// já deixa pronta a próxima coluna da mesma rua; "antiga" é uma contagem reaberta que foi toda para a Blend
+function depoisDeSalvar(q, antiga) {
+  if (antiga) por({ ...antiga, quem: sessao.quem, excluir: true });
+  const { lugar, det, local, marca } = lote; lote = novo(marca);
+  if (naRua(lugar) && Number(det) > 0) { lote.lugar = lugar; lote.det = String(Number(det) + 1); juntaLocal(); }
+  ultima = 0; $('iLocal').blur(); salvarLote(); desenhar(); som('ok'); msg('mContar', `${local} salvo com ${q} peças. ` + (lote.local ? `Agora: ${lote.local}.` : 'Escolha o próximo lugar.'), 'info'); scrollTo(0, 0); focaScan();
+}
 // sem etiqueta: procura pelo nome
 $('btBuscar').addEventListener('click', async () => {
   const f = falta(); if (f) { msg('mContar', f); return scrollTo(0, 0); }
@@ -415,17 +446,24 @@ async function puxarLotes() {
 }
 const hora = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 const doDono = l => sessao?.chefe || l.quem === sessao?.quem;
+// mapa do que já foi contado: mostra as colunas de cada lado, para ver se alguma ficou para trás
+function mapa(l) {
+  const c = {}; for (const x of l) { const a = abreLocal(x.local); (c[a.lugar] = c[a.lugar] || { n: 0, d: new Set() }).n += x.pecas; c[a.lugar].d.add(a.det); }
+  const linha = (a, b) => { const x = c[a], d = x ? [...x.d].sort((p, q) => p.localeCompare(q, 'pt-BR', { numeric: true })) : [], ns = d.map(Number), pulou = []; if (naRua(a) && x) for (let i = 1; i < Math.max(...ns.filter(n => n > 0 && n < 100), 0); i++) if (!ns.includes(i)) pulou.push(i);
+    return `<div class="soma${x ? '' : ' falta'}"><span><b>${esc(a)}</b>${b ? ' · ' + esc(b) : ''}<small>${x ? (naRua(a) ? (d.length > 1 ? 'Colunas ' : 'Coluna ') : '') + esc(d.join(', ')) + (pulou.length ? ` <em>Falta ${pulou.join(', ')}</em>` : '') : 'Nada contado'}</small></span><span>${x ? x.n + ' pç' : ''}</span></div>`; };
+  return `<details class="peca mapa"><summary>Mapa: ${RUAS.filter(r => c[r[0]]).length} de ${RUAS.length} lados com contagem</summary>${RUAS.map(r => linha(...r)).join('')}${FORA.map(f => linha(f)).join('')}</details>`;
+}
 function desenharFeitas() {
   const nFila = new Set(fila.map(l => l.chave)), l = feitas.filter(x => x.tipo === 'contagem' && !nFila.has(x.chave)).sort((a, b) => b.hora - a.hora);
   const tot = m => l.filter(x => x.marca === m).reduce((a, x) => a + x.pecas, 0).toLocaleString('pt-BR');
-  $('feitas').innerHTML = l.length ? `<div class="somas"><div><b>${tot('CAUNT')}</b>Caunt</div><div><b>${tot('BLEND')}</b>Blend</div></div>` + l.map(x => `<div class="peca" data-k="${esc(x.chave)}"><div class="d">${esc(x.local)}</div><div class="c">${MARCAS[x.marca]} · ${x.pecas} peças · ${esc(x.quem)} · ${hora(x.hora)}</div>${doDono(x) ? '<div class="l"><button class="tira" data-a="abrir">Abrir e corrigir</button><button class="tira" data-a="excluir">Excluir</button></div>' : ''}</div>`).join('')
+  $('feitas').innerHTML = l.length ? `<div class="somas"><div><b>${tot('CAUNT')}</b>Caunt</div><div><b>${tot('BLEND')}</b>Blend</div></div>` + mapa(l) + l.map(x => `<div class="peca" data-k="${esc(x.chave)}"><div class="d">${esc(x.local)}</div><div class="c">${MARCAS[x.marca]} · ${x.pecas} peças · ${esc(x.quem)} · ${hora(x.hora)}</div>${doDono(x) ? '<div class="l"><button class="tira" data-a="abrir">Abrir e corrigir</button><button class="tira" data-a="excluir">Excluir</button></div>' : ''}</div>`).join('')
     : '<div class="vazio">Nenhum lugar contado ainda.</div>';
 }
 $('feitas').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const x = feitas.find(l => l.chave === b.closest('.peca').dataset.k); if (!x) return;
   if (b.dataset.a === 'abrir') {
     if (lote.itens.length) return msg('mFeitas', `Antes, salve o lugar que está aberto em Contar${lote.local ? ' (' + lote.local + ')' : ''}.`), scrollTo(0, 0);
-    msg('mFeitas', ''); lote = { chave: x.chave, marca: x.marca, local: x.local, itens: x.itens.map(i => ({ ...i })) }; salvarLote(); tela('tContar'); return msg('mContar', 'Corrija e salve de novo. A contagem antiga deste lugar é trocada por esta.', 'info');
+    msg('mFeitas', ''); lote = { chave: x.chave, marca: x.marca, local: x.local, ...abreLocal(x.local), itens: x.itens.map(i => ({ ...i })) }; salvarLote(); tela('tContar'); return msg('mContar', 'Corrija e salve de novo. A contagem antiga deste lugar é trocada por esta.', 'info');
   }
   if (await pergunta('Excluir esta contagem?', `${x.local}, ${x.pecas} peças contadas por ${x.quem}. Este lugar vai precisar ser contado de novo.`, ['Excluir', 'Deixar']) !== 0) return;
   por({ chave: x.chave, tipo: x.tipo, marca: x.marca, local: x.local, quem: x.quem, itens: x.itens, excluir: true }); feitas = feitas.filter(l => l !== x); desenharFeitas();
