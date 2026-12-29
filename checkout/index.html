@@ -254,6 +254,7 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
 </dialog>
 
 <script src="etiqueta.js?v=3"></script>
+<script src="../etiqueta-pdf.js?v=3"></script>
 <script src="../atualizar.js?v=1"></script>
 <script>
 'use strict';
@@ -287,6 +288,17 @@ function som(tipo) {
 // ---------- API ----------
 // Zebra compartilhada (22/12): o computador sem Zebra manda a etiqueta para esta fila e o computador com a Zebra imprime.
 const API_IMP = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-impressao';
+// 29/12 (Marcondes): os pedidos do TikTok da Blend separados no coletor também são conferidos aqui. Eles ficam em outro fluxo do n8n,
+// que não muda o Bling nem emite nota (a nota da Blend sai sozinha, pela filial). Nunca chamar 'nfe' para eles.
+const API_BLEND = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-separacao-tiktok-blend', LOJA_BLEND = 'TikTok Blend';
+const apiPedido = (p, acao, dados) => p && p.loja === LOJA_BLEND ? api('conf-' + acao, dados, API_BLEND) : api(acao, dados);
+let blend = [], blendT = 0;
+async function listaBlend(forcar) {
+  if (!forcar && Date.now() - blendT < 12e3) return blend;
+  blendT = Date.now();
+  try { const r = await api('conf-listar', {}, API_BLEND); if (r.ok) blend = r.pedidos || []; } catch (e) {} // se falhar, a lista da Caunt continua normal
+  return blend;
+}
 async function api(acao, dados = {}, url = API) {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, estacao: cfg.nome || '', ...dados }) });
@@ -556,10 +568,14 @@ async function carregarLista(forcar) {
   if (carregandoLista) return;
   carregandoLista = true;
   try {
-    const r = await api('listar', forcar ? { forcarLista: true } : {});
+    const [r, daBlend] = await Promise.all([api('listar', forcar ? { forcarLista: true } : {}), listaBlend(forcar)]);
     if (!r.ok) { if (/PIN/.test(r.erro || '')) { loja.del('sessao'); location.reload(); } throw new Error(r.erro); }
-    pedidos = r.pedidos || [];
     embalados = r.embalados || [];
+    // o que acabou de ser separado na Blend também vem, só com o número, na lista da Caunt: vale o da Blend
+    const idsBlend = new Set(daBlend.concat(embalados.filter(p => p.loja === LOJA_BLEND)).map(p => String(p.id))), jaFoi = new Set(embalados.map(p => String(p.id)));
+    pedidos = (r.pedidos || []).filter(p => !idsBlend.has(String(p.id)));
+    if (daBlend.length) pedidos = pedidos.concat(daBlend.filter(p => !jaFoi.has(String(p.id))))
+      .sort((a, b) => (b.separado - a.separado) || String(b.separadoEm || '').localeCompare(String(a.separadoEm || '')));
     listaHora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     desenharLista();
   } catch (e) { $('contLista').textContent = 'Não consegui carregar: ' + e.message; }
@@ -612,6 +628,16 @@ async function reimprimir(p) {
   if (ocupado || atual) return;
   ocupado = true;
   try {
+    if (p.loja === LOJA_BLEND) {
+      msg('mScan', `Pedido ${p.numero}: buscando a etiqueta…`, 'info');
+      const et = await api('etiqueta', { pedidoId: p.id, repete: true }, API_BLEND);
+      if (!et.ok || !et.pronta) throw new Error(et.erro || et.aviso || 'A etiqueta não veio.');
+      zplAtual = await EtiquetaPdf.paraZpl(et.pdf, et.rastreio); pngAtual = '';
+      await imprimir(p.numero);
+      const falhou = $('psImp').classList.contains('erro'), txt = $('psImp').querySelector('small'); zplAtual = ''; pngAtual = '';
+      if (falhou) throw new Error('A impressão falhou: ' + (txt ? txt.textContent : ''));
+      return msg('mScan', `Etiqueta do pedido ${p.numero} enviada de novo para a Zebra.`, 'ok');
+    }
     msg('mScan', `Pedido ${p.numero}: buscando a nota…`, 'info');
     let nf;
     for (let t = 1; ; t++) { nf = await api('nfe', { pedidoId: p.id, soLer: true }); if (nf.ok && nf.ocupado && t < 5) { await espera(2000 * t); continue; } break; }
@@ -654,7 +680,7 @@ async function abrir(id, forcar = false) {
   if (ocupado || atual) return;
   ocupado = true; msg('mScan', 'Abrindo o pedido…', 'info');
   try {
-    const r = await api('abrir', { pedidoId: id, forcar });
+    const r = await apiPedido(pedidos.find(x => x.id === id), 'abrir', { pedidoId: id, forcar });
     if (!r.ok) {
       msg('mScan', '');
       if (r.reservado && await confirma('Pedido aberto em outro checkout', `${r.erro} Abrir aqui mesmo assim?`, 'Abrir aqui')) { ocupado = false; return abrir(id, true); }
@@ -662,7 +688,7 @@ async function abrir(id, forcar = false) {
       return;
     }
     msg('mScan', '');
-    atual = r.pedido; { const l = pedidos.find(x => x.id === atual.id) || {}; atual.chave = l.chave || ''; atual.rastreio = l.rastreio || ''; } bip = {}; erros = 0; eventos = []; inicio = Date.now();
+    atual = r.pedido; { const l = pedidos.find(x => x.id === atual.id) || {}; atual.chave = l.chave || ''; atual.rastreio = atual.rastreio || l.rastreio || ''; } bip = {}; erros = 0; eventos = []; inicio = Date.now();
     if (!stream) await ligarCamera();
     comecarGravacao();
     if (!stream) msg('mScan', 'Sem webcam: este pedido NÃO está sendo filmado.', 'erro');
@@ -671,7 +697,7 @@ async function abrir(id, forcar = false) {
     $('pCli').innerHTML = `${esc(atual.cliente)} <span class="tag loja">${esc(atual.loja)}${atual.numeroLoja ? ' ' + esc(atual.numeroLoja) : ''}</span>${atual.separado ? '' : '<span class="tag nsep">Não passou pela separação</span>'}${atual.servico ? '<br>Envio: ' + esc(atual.servico) : ''}${atual.obs ? '<br>Obs.: ' + esc(atual.obs) : ''}`;
     $('iScan').placeholder = 'Bipe a peça';
     som('ok'); desenharItens();
-    if (atual.comNota) conferirNota(atual);
+    if (atual.comNota && atual.loja !== LOJA_BLEND) conferirNota(atual); // o da Blend já veio conferido do Bling ao abrir
   } catch (e) { msg('mScan', 'Sem conexão com o servidor: ' + e.message); }
   finally { ocupado = false; foco(); }
 }
@@ -722,7 +748,7 @@ $('fScan').onsubmit = async e => {
     let p = acharPedido(v);
     if (!p) { msg('mScan', 'Procurando o pedido…', 'info'); await carregarLista(true); p = acharPedido(v); msg('mScan', ''); }
     if (!p) { const e = acharEmbalado(v); if (e) return pedirReimpressao(e); }
-    if (!p) { som('erro'); return alerta('Pedido não encontrado', `O pedido ${v} não está em Separado nem em Separar (Varejo, Shopify e Mercado Livre). Confira o número.`); }
+    if (!p) { som('erro'); return alerta('Pedido não encontrado', `O pedido ${v} não está em Separado nem em Separar (Varejo, Shopify, Mercado Livre e TikTok Blend). Confira o número.`); }
     return abrir(p.id);
   }
   if (fase === 'etiqueta') {
@@ -759,7 +785,7 @@ $('fScan').onsubmit = async e => {
 // ---------- finalizar e cancelar ----------
 async function finalizar() {
   if (ocupado || !atual || atual.notaRuim || fase !== 'bipando') return;
-  ocupado = true; $('btFinalizar').disabled = true; msg('mScan', 'Mudando para Conferido no Bling…', 'info');
+  ocupado = true; $('btFinalizar').disabled = true; msg('mScan', atual.loja === LOJA_BLEND ? 'Gravando a conferência…' : 'Mudando para Conferido no Bling…', 'info');
   const p = atual, segundos = Math.round((Date.now() - inicio) / 1000);
   p.video = nomeVideo();
   try {
@@ -767,7 +793,7 @@ async function finalizar() {
     // até 5 vezes. Concluir só muda a situação (não emite nota), então repetir é seguro.
     let r;
     for (let tent = 1; ; tent++) {
-      r = await api('concluir', { pedidoId: p.id, numero: String(p.numero), loja: p.loja, bipados: bip, erros, segundos,
+      r = await apiPedido(p, 'concluir', { pedidoId: p.id, numero: String(p.numero), loja: p.loja, bipados: bip, erros, segundos,
         video: stream ? p.video : '', detalhe: eventos.join('; ') });
       if (!r.ok && r.ocupado && tent < 5) { msg('mScan', `Bling ocupado, tentando de novo (${tent + 1} de 5)…`, 'info'); await espera(2000 * tent); continue; }
       break;
@@ -1006,7 +1032,7 @@ async function cancelar(semPerguntar) {
   const blob = await pararGravacao();
   const s = await salvarVideo(blob, nome);
   anotarSalvo(p, s);
-  api('cancelar', { pedidoId: p.id, numero: String(p.numero), loja: p.loja, bipados: bip, erros, segundos: Math.round((Date.now() - inicio) / 1000),
+  apiPedido(p, 'cancelar', { pedidoId: p.id, numero: String(p.numero), loja: p.loja, bipados: bip, erros, segundos: Math.round((Date.now() - inicio) / 1000),
     video: blob ? nome : '', detalhe: eventos.join('; ') }).catch(() => {});
   msg('mScan', `Checkout do pedido ${p.numero} cancelado.`, 'info');
   fechar();
