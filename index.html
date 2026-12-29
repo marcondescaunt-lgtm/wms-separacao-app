@@ -126,6 +126,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
     <input id="iBusca" type="search" inputmode="search" autocomplete="off" placeholder="Buscar nº do pedido ou nome do cliente" style="margin-bottom:12px">
     <div id="mLista"></div>
     <div id="lista"></div>
+    <div id="reimp" hidden></div>
     <p class="rod" id="rodBlend" hidden>Pedidos do TikTok da Blend Denim que ainda não foram enviados. Os kits aparecem calça por calça.<br>Ao bipar a última peça, a etiqueta da J&amp;T sai sozinha na Zebra do Checkout 1. A nota não é emitida por aqui.<br><span class="versao"></span></p>
     <p class="rod" id="rodGeral">Pedidos do Varejo, da Shopify e do Mercado Livre para separar no Bling (Separar; no Mercado Livre também Em aberto). A lista atualiza sozinha a cada minuto.<br>Ao bipar a última peça, a nota e a etiqueta de envio saem sozinhas na Zebra do Checkout 1 (menos Mercado Livre).<br><span class="versao"></span></p>
   </section>
@@ -178,7 +179,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 </dialog>
 
 <script src="checkout/etiqueta.js?v=3"></script>
-<script src="etiqueta-pdf.js?v=1"></script>
+<script src="etiqueta-pdf.js?v=2"></script>
 <script src="atualizar.js?v=1"></script>
 <script src="armazem.js?v=7"></script>
 <script>
@@ -276,7 +277,7 @@ function abrirLista(aba) {
   if (outro && pegando) return;
   if (outro) { canal = aba; pedidos = []; atualizadoEm = null; $('iBusca').value = ''; msg('mLista', ''); $('lista').innerHTML = ''; }
   cabec(ehBlend() ? 'TikTok Blend' : 'Separar', sessao.nome + (ehBlend() ? ' · Blend Denim' : ' · Varejo, Shopify e ML')); tela('tLista');
-  $('rodGeral').hidden = ehBlend(); $('rodBlend').hidden = !ehBlend(); carregarLista(); if (window.Armazem) Armazem.naLista();
+  $('rodGeral').hidden = ehBlend(); $('rodBlend').hidden = !ehBlend(); if (!ehBlend()) $('reimp').hidden = true; carregarLista(); if (window.Armazem) Armazem.naLista();
 }
 $('btAtualizar').addEventListener('click', () => carregarLista());
 $('iBusca').addEventListener('input', () => desenharLista());
@@ -301,7 +302,7 @@ async function carregarLista(silencioso) {
     atualizadoEm = new Date();
     avisarPrioridade();
     guarda.set(chaveLista(), { t: Date.now(), pedidos });
-    desenharLista();
+    desenharLista(); desenharReimp(ehBlend() ? j.separados : null);
     // primeira vez do dia: os pedidos chegam em partes, para não estourar o limite do Bling
     if (j.carregando) { $('contLista').textContent = `${pedidos.length} de ${pedidos.length + j.carregando} pedidos · carregando…`; setTimeout(() => { if (deQual === canal && !ocupado && $('tLista').classList.contains('on')) carregarLista(true); }, 2500); }
   } catch (err) { if (deQual === canal) msg('mLista', 'Sem conexão com o servidor. ' + err.message); }
@@ -315,6 +316,18 @@ function avisarPrioridade() {
   if (novos.length) som('erro');
 }
 const faixaPrioridade = p => p && p.prioridade ? '<span class="pri-faixa">PRIORIDADE: CLIENTE EM LOJA ESPERANDO</span>' : '';
+// TikTok Blend: os separados nas últimas 24 h, para tirar a etiqueta de novo se ela não saiu ou rasgou
+let separados = [];
+function desenharReimp(l) {
+  separados = l || []; $('reimp').hidden = !separados.length;
+  $('reimp').innerHTML = separados.length ? '<h3 style="margin:22px 0 8px">Já separados</h3>' + separados.map(p => `<div class="etq"><span><b>#${esc(p.numero)}</b> ${esc(new Date(p.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))}</span><button class="sec" style="width:auto" data-reimp="${esc(p.id)}">Imprimir etiqueta</button></div>`).join('') : '';
+}
+$('reimp').addEventListener('click', e => {
+  const b = e.target.closest('[data-reimp]'); if (!b) return;
+  const p = separados.find(x => String(x.id) === b.dataset.reimp); if (!p) return;
+  b.disabled = true; b.textContent = 'Mandando…'; setTimeout(() => { b.disabled = false; b.textContent = 'Imprimir etiqueta'; }, 15e3); // evita sair em dobro com dois toques
+  pedirEtiqueta({ id: p.id, numero: p.numero, loja: LOJA_BLEND }, true); scrollTo({ top: 0, behavior: 'smooth' });
+});
 function desenharLista() {
   const pecas = pedidos.reduce((s, p) => s + p.itens.reduce((a, i) => a + i.quantidade, 0), 0);
   $('contLista').textContent = pedidos.length ? `${pedidos.length} pedido${pedidos.length > 1 ? 's' : ''} · ${pecas} peça${pecas > 1 ? 's' : ''}` : 'Nada para separar';
@@ -629,10 +642,10 @@ function desenharEtqs() {
   $('etqs').innerHTML = etqs.map(e => `<div class="etq ${e.estado === 'ok' ? 'ok' : e.estado === 'erro' ? 'erro' : ''}"><span><b>#${esc(e.numero)}</b> ${esc(e.txt)}</span>${
     e.estado === 'erro' ? `<button class="prim" style="width:auto" data-etq="${esc(e.id)}" data-f="de-novo">Tentar de novo</button><button class="sec" data-etq="${esc(e.id)}" data-f="tirar" aria-label="Tirar o aviso do pedido ${esc(e.numero)}">Tirar</button>` : ''}</div>`).join('');
 }
-function pedirEtiqueta(p) {
+function pedirEtiqueta(p, repete) {
   if (SEM_ETIQUETA.includes(p.loja) || etqs.some(e => String(e.id) === String(p.id) && e.estado !== 'ok')) return;
   etqs = etqs.filter(e => String(e.id) !== String(p.id));
-  etqs.unshift({ id: p.id, numero: p.numero, loja: p.loja, t: Date.now(), estado: 'nota', txt: p.loja === LOJA_BLEND ? 'buscando a etiqueta…' : 'emitindo a nota…' });
+  etqs.unshift({ id: p.id, numero: p.numero, loja: p.loja, repete: !!repete, t: Date.now(), estado: 'nota', txt: p.loja === LOJA_BLEND ? 'buscando a etiqueta…' : 'emitindo a nota…' });
   etqMuda(etqs[0], {}); rodarEtqs();
 }
 $('etqs').addEventListener('click', ev => {
@@ -720,7 +733,7 @@ async function olharFila() {
     for (const e of etqs.filter(x => x.estado === 'fila')) {
       const s = await chamar(API_ZEBRA, 'estado', { id: e.filaId }).catch(() => null);
       const passou = Date.now() - e.filaT;
-      if (s && s.ok && s.status === 'impressa') etqMuda(e, { estado: 'ok', fim: Date.now(), txt: 'etiqueta impressa. Deixe junto com as peças.' });
+      if (s && s.ok && s.status === 'impressa') etqMuda(e, { estado: 'ok', fim: Date.now(), txt: 'etiqueta enviada para a Zebra. Deixe junto com as peças.' + (e.loja === LOJA_BLEND ? ' Não saiu? Use Já separados, no fim da lista.' : '') });
       else if (s && s.ok && s.status === 'erro') { som('erro'); etqMuda(e, { estado: 'erro', txt: 'a Zebra não imprimiu: ' + (s.erro || 'sem detalhe') }); }
       else if (passou > 31 * 60e3) { som('erro'); etqMuda(e, { estado: 'erro', txt: `a etiqueta não saiu: o ${ZEBRA} ficou fechado.` }); }
       else if (passou > 30e3) etqMuda(e, { txt: `na fila: abra o Checkout Caunt no ${ZEBRA} para a etiqueta sair.` });
