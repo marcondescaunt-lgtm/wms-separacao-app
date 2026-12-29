@@ -213,6 +213,7 @@ window.montarArmazem = function (C) {
       corpo(`<button class="prim" data-a="guardar">Guardar</button>
         <input id="aBusca" type="search" autocomplete="off" placeholder="Buscar por nome, OF ou código" aria-label="Buscar no armazém"><div id="aAchou"></div>
         <div id="aFora"><p class="a-passo">Ou bipe uma peça para ver onde ela fica, ou um pique para ver o que tem nele.</p><div id="aMapa"></div>
+        <a class="a-3d" href="mapa/">Ver o mapa 3D do estoque</a>
         <button class="sec" data-a="historico" style="width:100%">Histórico</button></div>`);
       v.desenhar = () => {
         const q = simples($('aBusca').value), ts = q.split(' ').filter(Boolean), duv = lista.filter(x => x.duvida).length;
@@ -245,7 +246,7 @@ window.montarArmazem = function (C) {
           <p class="a-passo">${xs.length ? plural(xs.length, 'referência fica', 'referências ficam') + ' aqui.' : 'Nada guardado neste pique.'}</p>
           <button class="prim" data-a="guardarAqui" style="margin-bottom:12px">Guardar aqui</button>
           ${xs.map(x => cartao(x, quemPos(x) + duvida(x), botoes(x))).join('')}
-          ${xs.length > 1 ? `<div class="a-tudo"><button class="sec" data-a="moverTudo">Mudar tudo de lugar</button>${eu.corrige ? '<button class="perigo" data-a="removerTudo">Remover tudo</button>' : ''}</div>` : ''}${xs.length ? pedidosCom(xs) : ''}${voltar}`);
+          ${xs.length > 1 ? `<div class="a-tudo"><button class="sec" data-a="moverTudo">Mudar tudo de lugar</button>${eu.corrige ? '<button class="perigo" data-a="removerTudo">Remover tudo</button>' : ''}</div>` : ''}${xs.length ? pedidosCom(xs) : ''}<a class="a-3d" href="mapa/#pique=${v.pique}">Ver no mapa 3D</a>${voltar}`);
         buscarFotos(xs.map(x => x.codigo), () => vista === v && v.desenhar());
       };
       v.desenhar(); atualizar();
@@ -374,10 +375,16 @@ window.montarArmazem = function (C) {
 
   // pergunta uma vez por login se o armazém está ligado; sem resposta boa, as abas não aparecem
   let quem = '';
+  // quem volta do mapa 3D cai direto na aba, ou no pique que estava vendo
+  function doMapa() {
+    const [, aba, c] = location.hash.match(/^#(armazem|pique=(\d{3}))$/) || []; if (!aba) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    if (ehPique(c)) abrir('pique', { pique: c }); else abrir('inicio');
+  }
   async function ligar() {
     const s = C.sessao(); if (!s || (eu && quem === s.nome)) return;
     eu = null; quem = s.nome;
-    try { const j = await api('entrar', {}, 10000); if (j.ok && C.sessao() && C.sessao().nome === s.nome) { eu = j; if (ligada('tLista')) tela('tLista'); enviarFila(); } else quem = ''; } catch (e) { quem = ''; }
+    try { const j = await api('entrar', {}, 10000); if (j.ok && C.sessao() && C.sessao().nome === s.nome) { eu = j; if (ligada('tLista')) { tela('tLista'); doMapa(); } enviarFila(); } else quem = ''; } catch (e) { quem = ''; }
   }
   function tela(id) {
     if (id === 'tEntrar') { eu = null; rota = null; quem = ''; vista = null; lista = []; }
