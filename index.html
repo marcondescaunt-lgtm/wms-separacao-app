@@ -42,6 +42,8 @@ main{padding:16px;max-width:720px;margin:0 auto;padding-bottom:calc(120px + env(
 .tag.res{background:#fff4d6;border-color:#f0d48a}
 .tag.loja{background:#eef2ff;border-color:#c7d0f5;color:#2a3a8c}
 .tag.aviso{background:#fff0e0;border-color:#f5c48a;color:#8a4b00}
+.card.pri{border:3px solid #b3261e;background:#fde8e4}
+.pri-faixa{display:block;background:#b3261e;color:#fff;border-radius:10px;padding:8px 12px;margin-bottom:10px;font:800 17px/1.25 "Inter Tight",sans-serif}
 .tag.falta{background:#fde8e4;border-color:#f3c2bb;color:#8c1d12}
 .topo{display:flex;gap:10px;align-items:center;margin-bottom:12px}
 .topo .cont{flex:1;color:var(--sub);font-size:15px}
@@ -82,17 +84,15 @@ dialog h3{margin:0 0 8px;font-size:22px}
 dialog .bts{display:grid;gap:8px;margin-top:16px}
 .chk{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--linha);font-weight:500;margin:0}
 .chk input{width:24px;min-height:24px;height:24px;flex:none}
+.etq{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;margin:0 0 10px;font-size:15px;font-weight:500;background:var(--card);border:2px solid var(--linha)}
+.etq span{flex:1 1 100%}.etq b{font-weight:700}
+.etq.ok{background:#eaf7ef;border-color:var(--ok)}
+.etq.erro{background:#fde8e4;border-color:#f3c2bb;color:#8c1d12}
+.etq button{min-height:40px;padding:0 12px;font-size:14px;flex:none}
 .rod{color:var(--sub);font-size:13px;text-align:center;margin-top:24px}
-.saldo{display:flex;align-items:baseline;gap:10px;margin:12px 0}
-.saldo b{font:800 46px "Inter Tight",sans-serif;line-height:1}
-.modos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
-.modos button{padding:0 6px}
-.modos .on{background:var(--verde);color:#fff;border-color:var(--verde)}
-.qtd{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;gap:8px}
-.qtd input{text-align:center;font:800 28px "Inter Tight",sans-serif;min-height:60px}
-.qtd button{font-size:28px;min-height:60px;padding:0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<link rel="stylesheet" href="armazem.css?v=7">
 </head>
 <body>
 <header>
@@ -101,6 +101,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 </header>
 
 <main>
+  <div id="etqs" aria-live="polite"></div>
   <!-- Entrar -->
   <section class="tela on" id="tEntrar">
     <h2 style="font-size:30px;margin:8px 0 4px">Entrar</h2>
@@ -113,6 +114,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
       <div id="mEntrar"></div>
       <button class="prim" style="margin-top:18px" id="btEntrar">Entrar</button>
     </form>
+    <p class="rod versao"></p>
   </section>
 
   <!-- Lista -->
@@ -121,52 +123,25 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
       <div class="cont" id="contLista">Carregando…</div>
       <button class="sec" id="btAtualizar">Atualizar</button>
     </div>
-    <button class="sec" id="btEstoque" style="width:100%;margin-bottom:12px">Atualizar estoque</button>
     <input id="iBusca" type="search" inputmode="search" autocomplete="off" placeholder="Buscar nº do pedido ou nome do cliente" style="margin-bottom:12px">
     <div id="mLista"></div>
     <div id="lista"></div>
-    <p class="rod">Pedidos do Varejo, da Shopify e do Mercado Livre para separar no Bling (Separar; no Mercado Livre também Em aberto). A lista atualiza sozinha a cada minuto.</p>
+    <div id="reimp" hidden></div>
+    <p class="rod" id="rodBlend" hidden>Pedidos do TikTok da Blend Denim que ainda não foram enviados. Os kits aparecem calça por calça.<br>Ao bipar a última peça, a etiqueta da J&amp;T sai sozinha na Zebra do Checkout 1. A nota não é emitida por aqui.<br><span class="versao"></span></p>
+    <p class="rod" id="rodGeral">Pedidos do Varejo, da Shopify e do Mercado Livre para separar no Bling (Separar; no Mercado Livre também Em aberto). A lista atualiza sozinha a cada minuto.<br>Ao bipar a última peça, a nota e a etiqueta de envio saem sozinhas na Zebra do Checkout 1 (menos Mercado Livre).<br><span class="versao"></span></p>
   </section>
 
   <!-- Separação -->
   <section class="tela ped" id="tSep">
+    <div id="sPri"></div>
     <h2 class="num" id="sNum"></h2>
     <div class="cli" id="sCli"></div>
     <div class="prog"><i id="sProg"></i></div>
+    <div class="msg info" id="avisoEtq" hidden>Ao bipar a última peça, a etiqueta sai sozinha na Zebra. Deixe junto com as peças.</div>
     <div id="mSep"></div>
     <div id="itens"></div>
     <button class="perigo" id="btFalta" style="width:100%;margin-top:6px">Falta peça</button>
     <button class="sec" id="btVoltar" style="width:100%;margin-top:8px">Voltar para a lista</button>
-  </section>
-
-  <!-- Estoque -->
-  <section class="tela" id="tEst">
-    <p id="eDica" style="color:var(--sub);margin:0 0 12px">Bipe a etiqueta da peça, ou toque em 123 e digite o código ou o nome.</p>
-    <div id="mEst"></div>
-    <div id="eLista"></div>
-    <div id="ePeca" hidden>
-      <h2 id="eNome" style="font-size:22px;line-height:1.2;margin:0"></h2>
-      <div id="eCod" style="color:var(--sub);font-family:ui-monospace,Menlo,monospace"></div>
-      <div class="saldo"><b id="eSaldo"></b><span>no estoque do Bling</span></div>
-      <div id="eObs" style="color:var(--sub);font-size:15px"></div>
-      <div id="eMuda">
-        <div class="modos" id="eModos">
-          <button type="button" class="sec" data-m="B">Contei</button>
-          <button type="button" class="sec" data-m="E">Entrou</button>
-          <button type="button" class="sec" data-m="S">Saiu</button>
-        </div>
-        <label for="iQtd" id="eRot"></label>
-        <div class="qtd">
-          <button type="button" class="sec" id="btMenos" aria-label="Diminuir">−</button>
-          <input id="iQtd" inputmode="numeric" autocomplete="off">
-          <button type="button" class="sec" id="btMais" aria-label="Aumentar">+</button>
-        </div>
-        <p id="ePrev" aria-live="polite" style="font-weight:600;min-height:1.5em"></p>
-        <button class="prim" id="btGravar">Gravar no Bling</button>
-      </div>
-      <button class="sec" id="btOutra" style="width:100%;margin-top:8px">Outra peça</button>
-    </div>
-    <button class="sec" id="btVoltarEst" style="width:100%;margin-top:8px">Voltar para os pedidos</button>
   </section>
 </main>
 
@@ -203,11 +178,19 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
   <div class="bts" id="dBts"></div>
 </dialog>
 
+<script src="checkout/etiqueta.js?v=3"></script>
+<script src="etiqueta-pdf.js?v=4"></script>
+<script src="atualizar.js?v=1"></script>
+<script src="armazem.js?v=7"></script>
 <script>
 {
 // A API fica sempre no n8n. A página pode vir do próprio n8n ou do GitHub Pages (onde a câmera ao vivo funciona).
 const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-separacao-api';
-const API_ESTOQUE = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-estoque-api';
+// 29/12 (Marcondes): aba só com os pedidos do TikTok da Blend. A lista e a baixa ficam em outro fluxo do n8n, que não mexe no Bling:
+// nada muda de situação e nenhuma nota é emitida por aqui. A etiqueta da J&T que já existe no Bling é impressa ao bipar a última peça.
+const API_BLEND = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-separacao-tiktok-blend', LOJA_BLEND = 'TikTok Blend';
+let canal = 'geral';                        // aba aberta: 'geral' ou 'blend'
+const ehBlend = () => canal === 'blend', chaveLista = () => ehBlend() ? 'lista_blend' : 'lista';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = c => String(c || '').trim().replace(/\s+/g, '').replace(/^0+/, '').toUpperCase();
@@ -243,9 +226,9 @@ function som(tipo) {
 }
 
 // ---------- API ----------
-async function api(acao, dados = {}, url = API) {
+async function api(acao, dados = {}) {
   // sem resposta em 25 s (60 s no Concluir) desiste, para a lista não ficar travada esperando
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(acao === 'concluir' || url === API_ESTOQUE ? 60000 : 25000),
+  const r = await fetch(acao !== 'entrar' && ehBlend() ? API_BLEND : API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(acao === 'concluir' ? 60000 : 25000),
     body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, ...dados }) });
   let j = null;
   try { j = await r.json(); } catch (e) {}
@@ -258,13 +241,15 @@ function msg(el, texto, tipo = 'erro') { $(el).innerHTML = texto ? `<div class="
 function tela(id) {
   for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id);
   $('btSair').hidden = id === 'tEntrar';
-  $('barra').hidden = id !== 'tSep' && id !== 'tEst';
+  if (window.Armazem) Armazem.tela(id);
+  $('barra').hidden = !comBarra();
+  $('etqs').hidden = id === 'tEntrar';
   clearInterval(timerLista);
   if (id === 'tLista') timerLista = setInterval(() => !ocupado && !document.hidden && carregarLista(true), 30000);
-  if (id === 'tEst') { $('fScan').hidden = false; $('btConcluir').hidden = true; }
-  $('iScan').placeholder = id === 'tEst' ? 'Bipe ou digite a peça' : 'Bipe a peça';
-  if (id === 'tSep' || id === 'tEst') focaScan();
+  if (comBarra()) focaScan();
 }
+// telas com a barra de bipar: a separação e as do Armazém que pedem bip
+function comBarra() { return $('tSep').classList.contains('on') || !!(window.Armazem && Armazem.usaBarra()); }
 function cabec(t, s) { $('titulo').innerHTML = esc(t) + `<small>${esc(s)}</small>`; }
 
 // ---------- entrar ----------
@@ -282,61 +267,94 @@ $('fEntrar').addEventListener('submit', async e => {
 });
 $('btSair').addEventListener('click', () => {
   if (atual && !confirmaSaida()) return;
-  guarda.del('sessao'); sessao = null; atual = null; cabec('Separação', 'Varejo, Shopify e ML · Caunt'); tela('tEntrar');
+  guarda.del('sessao'); sessao = null; atual = null; canal = 'geral'; pedidos = []; cabec('Separação', 'Varejo, Shopify e ML · Caunt'); tela('tEntrar');
 });
 function confirmaSaida() { return Object.keys(bip).length === 0; }
 
 // ---------- lista ----------
-function abrirLista() { cabec('Separar', sessao.nome + ' · Varejo, Shopify e ML'); tela('tLista'); carregarLista(); }
+function abrirLista(aba) {
+  const outro = (aba === 'blend' || aba === 'geral') && aba !== canal;
+  if (outro && pegando) return;
+  if (outro) { canal = aba; pedidos = []; atualizadoEm = null; $('iBusca').value = ''; msg('mLista', ''); $('lista').innerHTML = ''; }
+  cabec(ehBlend() ? 'TikTok Blend' : 'Separar', sessao.nome + (ehBlend() ? ' · Blend Denim' : ' · Varejo, Shopify e ML')); tela('tLista');
+  $('rodGeral').hidden = ehBlend(); $('rodBlend').hidden = !ehBlend(); if (!ehBlend()) $('reimp').hidden = true; carregarLista(); if (window.Armazem) Armazem.naLista();
+}
 $('btAtualizar').addEventListener('click', () => carregarLista());
 $('iBusca').addEventListener('input', () => desenharLista());
 async function carregarLista(silencioso) {
+  const deQual = canal; // se a pessoa trocar de aba no meio, a resposta da outra aba é ignorada
   ocupado = true;
   if (!silencioso) {
     $('btAtualizar').disabled = true;
     // mostra na hora a última lista guardada no celular enquanto busca a atual
-    const salva = guarda.get('lista', null);
+    const salva = guarda.get(chaveLista(), null);
     if (!pedidos.length && salva && salva.pedidos && salva.pedidos.length) { pedidos = salva.pedidos; desenharLista(); $('contLista').textContent += ' · atualizando…'; }
     else $('contLista').textContent = 'Buscando no Bling…';
   }
   try {
     const j = await api('listar');
+    if (deQual !== canal) return;
     if (!j.ok) { if (/PIN/.test(j.erro || '')) { guarda.del('sessao'); tela('tEntrar'); msg('mEntrar', j.erro); return; } msg('mLista', j.erro); return; }
     msg('mLista', '');
     // pedido concluído há pouco neste celular não volta para a lista (o Bling demora a atualizar)
     for (const k in feitos) if (Date.now() - feitos[k] > 15 * 60e3) delete feitos[k];
     pedidos = (j.pedidos || []).filter(p => !feitos[p.id]);
     atualizadoEm = new Date();
-    guarda.set('lista', { t: Date.now(), pedidos });
-    desenharLista();
-  } catch (err) { msg('mLista', 'Sem conexão com o servidor. ' + err.message); }
-  finally { ocupado = false; $('btAtualizar').disabled = false; }
+    avisarPrioridade();
+    guarda.set(chaveLista(), { t: Date.now(), pedidos });
+    desenharLista(); desenharReimp(ehBlend() ? j.separados : null);
+    // primeira vez do dia: os pedidos chegam em partes, para não estourar o limite do Bling
+    if (j.carregando) { $('contLista').textContent = `${pedidos.length} de ${pedidos.length + j.carregando} pedidos · carregando…`; setTimeout(() => { if (deQual === canal && !ocupado && $('tLista').classList.contains('on')) carregarLista(true); }, 2500); }
+  } catch (err) { if (deQual === canal) msg('mLista', 'Sem conexão com o servidor. ' + err.message); }
+  finally { if (deQual === canal) { ocupado = false; $('btAtualizar').disabled = false; } }
 }
+// pedido de cliente esperando na loja (marcado no coletor de vendas): toca e vibra uma vez quando entra na lista
+const avisados = new Set();
+function avisarPrioridade() {
+  const novos = pedidos.filter(p => p.prioridade && !p.reserva && !avisados.has(p.id));
+  novos.forEach(p => avisados.add(p.id));
+  if (novos.length) som('erro');
+}
+const faixaPrioridade = p => p && p.prioridade ? '<span class="pri-faixa">PRIORIDADE: CLIENTE EM LOJA ESPERANDO</span>' : '';
+// TikTok Blend: os separados nas últimas 24 h, para tirar a etiqueta de novo se ela não saiu ou rasgou
+let separados = [];
+function desenharReimp(l) {
+  separados = l || []; $('reimp').hidden = !separados.length;
+  $('reimp').innerHTML = separados.length ? '<h3 style="margin:22px 0 8px">Já separados</h3>' + separados.map(p => `<div class="etq"><span><b>#${esc(p.numero)}</b> ${esc(new Date(p.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))}</span><button class="sec" style="width:auto" data-reimp="${esc(p.id)}">Imprimir etiqueta</button></div>`).join('') : '';
+}
+$('reimp').addEventListener('click', e => {
+  const b = e.target.closest('[data-reimp]'); if (!b) return;
+  const p = separados.find(x => String(x.id) === b.dataset.reimp); if (!p) return;
+  b.disabled = true; b.textContent = 'Mandando…'; setTimeout(() => { b.disabled = false; b.textContent = 'Imprimir etiqueta'; }, 15e3); // evita sair em dobro com dois toques
+  pedirEtiqueta({ id: p.id, numero: p.numero, loja: LOJA_BLEND }, true); scrollTo({ top: 0, behavior: 'smooth' });
+});
 function desenharLista() {
   const pecas = pedidos.reduce((s, p) => s + p.itens.reduce((a, i) => a + i.quantidade, 0), 0);
   $('contLista').textContent = pedidos.length ? `${pedidos.length} pedido${pedidos.length > 1 ? 's' : ''} · ${pecas} peça${pecas > 1 ? 's' : ''}` : 'Nada para separar';
   if (atualizadoEm) $('contLista').textContent += ' · atualizada ' + atualizadoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  if (!pedidos.length) { $('lista').innerHTML = '<div class="vazio"><b>Nenhum pedido em Separar.</b><br>Quando entrar pedido novo, ele aparece aqui.</div>'; return; }
+  if (!pedidos.length) { $('lista').innerHTML = `<div class="vazio"><b>${ehBlend() ? 'Nenhum pedido do TikTok da Blend para separar.' : 'Nenhum pedido em Separar.'}</b><br>Quando entrar pedido novo, ele aparece aqui.</div>`; return; }
   // busca: número do Bling, número da loja (ex.: 15155 ou 18228) ou nome do cliente
   const q = $('iBusca').value.trim().toLowerCase().replace(/^#/, '');
   const sem = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const lista = !q ? pedidos : pedidos.filter(p => String(p.numero).includes(q) || String(p.numeroLoja).includes(q) || sem(p.obs).includes('#' + q) || sem(p.cliente).includes(sem(q)));
-  if (!lista.length) { $('lista').innerHTML = `<div class="vazio"><b>Nenhum pedido em Separar com “${esc(q)}”.</b><br>Confira o número, ou o pedido já pode ter sido separado.</div>`; return; }
+  if (!lista.length) { $('lista').innerHTML = `<div class="vazio"><b>${ehBlend() ? 'Nenhum pedido do TikTok da Blend' : 'Nenhum pedido em Separar'} com “${esc(q)}”.</b><br>Confira o número, ou o pedido já pode ter sido separado.</div>`; return; }
   $('lista').innerHTML = lista.map(p => {
     const q = p.itens.reduce((a, i) => a + i.quantidade, 0);
     const res = p.reserva && p.reserva !== sessao.nome ? `<span class="tag res">Com ${esc(p.reserva)}</span>` : p.reserva ? '<span class="tag res">Com você</span>' : '';
     const fal = p.falta ? `<span class="tag falta">Falta: ${esc(p.falta.nome)}</span>` : '';
     const andamento = guarda.get('bip_' + p.id, null) ? '<span class="tag">Em andamento</span>' : '';
-    return `<button class="card" data-id="${esc(p.id)}">
+    return `<button class="card${p.prioridade ? ' pri' : ''}" data-id="${esc(p.id)}">${faixaPrioridade(p)}
       <div class="l1"><span class="num">#${esc(p.numero)}</span><span class="pc">${q} peça${q > 1 ? 's' : ''}</span></div>
       <div class="l2">${esc(p.cliente)}${p.servico ? ' · ' + esc(p.servico) : ''} · ${esc(dataBr(p.data))}</div>
-      ${p.loja ? `<span class="tag loja">${esc(p.loja)}</span>` : ''}${p.aviso ? `<span class="tag aviso">Aguardando: ${esc(p.aviso)}</span>` : ''}${res}${fal}${andamento}</button>`;
+      ${p.loja ? `<span class="tag loja">${esc(p.loja)}${p.loja === LOJA_BLEND && p.numeroLoja ? ' ' + esc(p.numeroLoja) : ''}</span>` : ''}${p.aviso ? `<span class="tag aviso">Aguardando: ${esc(p.aviso)}</span>` : ''}${res}${fal}${andamento}</button>`;
   }).join('');
 }
 $('lista').addEventListener('click', e => { const b = e.target.closest('.card'); if (b) pegar(b.dataset.id); });
 function dataBr(d) { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}` : d; }
 
-async function pegar(id) {
+let pegando = false; // enquanto o pedido abre, a troca de aba espera
+async function pegar(id) { if (pegando) return; pegando = true; try { await abrirPedido(id); } finally { pegando = false; } }
+async function abrirPedido(id) {
   const p = pedidos.find(x => String(x.id) === String(id)); if (!p) return;
   if (p.reserva && p.reserva !== sessao.nome) {
     const ok = await pergunta('Pedido com outra pessoa', `O pedido #${p.numero} está com ${p.reserva}. Só pegue se tiver certeza de que ele parou.`, ['Pegar mesmo assim', 'Cancelar']);
@@ -349,6 +367,7 @@ async function pegar(id) {
   atual = p;
   const salvo = guarda.get('bip_' + p.id, null);
   bip = salvo?.bip || {}; erros = salvo?.erros || 0; inicio = salvo?.inicio || Date.now(); ultimo = '';
+  if (window.Armazem && await Armazem.abrirRota()) return;
   abrirSep();
 }
 
@@ -357,7 +376,9 @@ function abrirSep() {
   cabec('Pedido #' + atual.numero, sessao.nome);
   $('sNum').textContent = '#' + atual.numero + (atual.loja ? '  ·  ' + atual.loja : '') + (atual.numeroLoja ? ' ' + atual.numeroLoja : '');
   $('sCli').textContent = [atual.cliente, atual.servico, atual.obs].filter(Boolean).join(' · ');
-  msg('mSep', atual.aviso ? 'Atenção: ' + atual.aviso + '. Só separe se a peça já estiver na prateleira.' : '', 'info'); tela('tSep'); desenharItens();
+  $('sPri').innerHTML = faixaPrioridade(atual);
+  msg('mSep', atual.aviso ? 'Atenção: ' + atual.aviso + '. Só separe se a peça já estiver na prateleira.' : '', 'info');
+  $('avisoEtq').hidden = SEM_ETIQUETA.includes(atual.loja); $('btConcluir').textContent = ehBlend() ? 'Concluir' : 'Concluir: mandar para Separado'; tela('tSep'); desenharItens();
 }
 function precisa() { const m = {}; for (const i of atual.itens) m[norm(i.codigo)] = (m[norm(i.codigo)] || 0) + i.quantidade; return m; }
 function desenharItens() {
@@ -380,16 +401,16 @@ function desenharItens() {
   guarda.set('bip_' + atual.id, { bip, erros, inicio });
   return pronto;
 }
-function focaScan() { setTimeout(() => { if (!$('alerta').classList.contains('on') && !$('dlg').open && ($('tSep').classList.contains('on') || ($('tEst').classList.contains('on') && $('ePeca').hidden))) $('iScan').focus({ preventScroll: true }); }, 60); }
+function focaScan() { setTimeout(() => { if (!$('alerta').classList.contains('on') && !$('dlg').open && comBarra()) $('iScan').focus({ preventScroll: true }); }, 60); }
 
 // mesma etiqueta lida pela câmera de novo em menos de 2,5 s é a mesma peça (câmera ainda apontada), não conta nem dá erro
 let camUlt = '', camQuando = 0;
 function camRepetida(t) { return norm(t) === camUlt && Date.now() - camQuando < 2500; }
 function bipar(codigoLido, daCamera) {
-  if ($('tEst').classList.contains('on')) { if (daCamera) { camUlt = norm(codigoLido); camQuando = Date.now(); } buscarPeca(codigoLido); return; }
-  if (!atual) return;
   const c = norm(codigoLido); if (!c) return;
   if (daCamera) { camUlt = c; camQuando = Date.now(); }
+  if (window.Armazem && Armazem.bipar(String(codigoLido).trim())) return;
+  if (!atual) return;
   const pr = precisa();
   if (!(c in pr)) {
     erros++; som('erro');
@@ -406,6 +427,7 @@ function bipar(codigoLido, daCamera) {
     return;
   }
   bip[c] = (bip[c] || 0) + 1; ultimo = c;
+  if (window.Armazem) Armazem.bipou(c);
   const pronto = desenharItens();
   if (pronto) { fecharCam(); concluir(); }
   else som('ok');
@@ -413,7 +435,7 @@ function bipar(codigoLido, daCamera) {
 $('fScan').addEventListener('submit', e => { e.preventDefault(); const v = $('iScan').value; $('iScan').value = ''; bipar(v); focaScan(); });
 $('iScan').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); const v = $('iScan').value; $('iScan').value = ''; bipar(v); } });
 $('btTeclado').addEventListener('click', () => { const i = $('iScan'); i.inputMode = i.inputMode === 'none' ? 'text' : 'none'; i.blur(); setTimeout(() => i.focus(), 30); });
-document.addEventListener('click', e => { if (($('tSep').classList.contains('on') || $('tEst').classList.contains('on')) && !e.target.closest('input,button,dialog,#alerta,#cam')) focaScan(); });
+document.addEventListener('click', e => { if (comBarra() && !e.target.closest('input,button,dialog,#alerta,#cam')) focaScan(); });
 
 function alerta(tipo, tit, txt, txt2) {
   $('alerta').className = 'on ' + tipo; $('aTit').textContent = tit; $('aTxt').textContent = txt; $('aTxt2').textContent = txt2 || '';
@@ -425,16 +447,27 @@ $('aOk').addEventListener('click', () => { $('alerta').className = ''; focaScan(
 let concluindo = false;
 async function concluir() {
   if (concluindo || !atual) return; concluindo = true;
-  const bt = $('btConcluir'); bt.hidden = false; bt.disabled = true; bt.textContent = 'Enviando ao Bling…'; msg('mSep', '');
+  const bt = $('btConcluir'); bt.hidden = false; bt.disabled = true; bt.textContent = ehBlend() ? 'Gravando…' : 'Enviando ao Bling…'; msg('mSep', '');
   try {
-    const j = await api('concluir', { pedidoId: atual.id, numero: atual.numero, bipados: bip, erros, segundos: Math.round((Date.now() - inicio) / 1000) });
-    if (!j.ok) { som('erro'); msg('mSep', (j.erro || 'Não deu para mandar ao Bling.') + ' Toque em Concluir para tentar de novo.'); alerta('erro', 'NÃO FOI PARA SEPARADO', j.erro || 'O Bling não aceitou a mudança.', 'Toque em Concluir para tentar de novo.'); return; }
+    // se o Bling disser "limite de requisições" (429), espera um pouco e tenta de novo sozinho
+    let j = null;
+    for (const espera of [0, 1500, 3000, 5000, 8000]) {
+      if (espera) { bt.textContent = 'Bling ocupado, tentando de novo…'; await new Promise(r => setTimeout(r, espera)); }
+      j = await api('concluir', { pedidoId: atual.id, numero: atual.numero, bipados: bip, erros, segundos: Math.round((Date.now() - inicio) / 1000) });
+      if (j.ok || !/429|limite de requisi/i.test(j.erro || '')) break;
+    }
+    if (!j.ok) { som('erro'); msg('mSep', (j.erro || 'Não deu para concluir.') + ' Toque em Concluir para tentar de novo.'); alerta('erro', ehBlend() ? 'NÃO FOI CONCLUÍDO' : 'NÃO FOI PARA SEPARADO', j.erro || 'O Bling não aceitou a mudança.', 'Toque em Concluir para tentar de novo.'); return; }
     guarda.del('bip_' + atual.id);
-    som('fim'); alerta('ok', 'Separado!', j.jaEstava ? `Pedido #${atual.numero} já estava em Separado no Bling.` : `Pedido #${atual.numero} foi para Separado no Bling.`, 'Leve as peças para o balcão.');
-    feitos[atual.id] = Date.now(); pedidos = pedidos.filter(p => p.id !== atual.id); guarda.set('lista', { t: Date.now(), pedidos });
+    const comRota = !!(window.Armazem && Armazem.concluiu(atual));
+    som('fim');
+    if (ehBlend()) alerta('ok', 'Separado!', `Pedido #${atual.numero} separado${j.jaEstava ? ' (já estava marcado)' : ''}.`, 'A etiqueta está saindo na Zebra. Deixe junto com as peças.');
+    else alerta('ok', comRota ? 'Lista completa, levar para a conferência' : 'Separado!', j.jaEstava ? `Pedido #${atual.numero} já estava em Separado no Bling.` : `Pedido #${atual.numero} foi para Separado no Bling.`,
+      SEM_ETIQUETA.includes(atual.loja) ? 'Leve as peças para o balcão. A etiqueta desta loja sai no checkout.' : 'A etiqueta deste pedido está saindo na Zebra. Deixe junto com as peças.');
+    pedirEtiqueta(atual);
+    feitos[atual.id] = Date.now(); pedidos = pedidos.filter(p => p.id !== atual.id); guarda.set(chaveLista(), { t: Date.now(), pedidos });
     atual = null; bip = {}; abrirLista();
-  } catch (err) { som('erro'); msg('mSep', 'Sem conexão: o pedido NÃO foi para Separado. Toque em Concluir para tentar de novo. ' + err.message); alerta('erro', 'SEM CONEXÃO', 'O pedido ainda não foi para Separado.', 'Toque em Concluir para tentar de novo.'); }
-  finally { concluindo = false; bt.disabled = false; bt.textContent = 'Concluir: mandar para Separado'; }
+  } catch (err) { som('erro'); msg('mSep', 'Sem conexão: o pedido ainda NÃO foi concluído. Toque em Concluir para tentar de novo. ' + err.message); alerta('erro', 'SEM CONEXÃO', 'O pedido ainda não foi concluído.', 'Toque em Concluir para tentar de novo.'); }
+  finally { concluindo = false; bt.disabled = false; bt.textContent = ehBlend() ? 'Concluir' : 'Concluir: mandar para Separado'; }
 }
 $('btConcluir').addEventListener('click', concluir);
 
@@ -454,7 +487,7 @@ $('btFalta').addEventListener('click', async () => {
   if (!falt.length) { msg('mSep', 'Não falta nada: todas as peças foram bipadas.', 'info'); return; }
   $('dTit').textContent = 'Qual peça faltou?';
   $('dCorpo').innerHTML = falt.map((x, n) => `<label class="chk"><input type="checkbox" id="fal${n}" checked> <span>${esc(x.i.descricao)} <b>(${x.f})</b></span></label>`).join('') +
-    '<p style="color:var(--sub);font-size:14px">O pedido continua em Separar e fica marcado com falta. Guarde as peças já pegas separadas.</p>';
+    '<p style="color:var(--sub);font-size:14px">O pedido continua na lista e fica marcado com falta. Guarde as peças já pegas separadas.</p>';
   const r = await pergunta(null, null, ['Registrar falta', 'Cancelar'], true);
   if (r !== 0) return;
   const itens = falt.filter((x, n) => $('fal' + n).checked).map(x => `${x.i.codigo} ${x.i.descricao} (${x.f})`);
@@ -479,99 +512,6 @@ function pergunta(tit, txt, botoes, manterCorpo) {
     d.showModal();
   });
 }
-
-// ---------- estoque ----------
-let achadas = [], peca = null, modo = 'B', chaveGrav = '', podeGravar = false, estOcupado = false, vezBusca = 0;
-const pausa = ms => new Promise(ok => setTimeout(ok, ms));
-// quando o Bling recusa por limite nada foi gravado: tenta de novo sozinho, até 3 vezes
-async function apiEstoque(acao, dados) {
-  for (let n = 1; ; n++) {
-    const j = await api(acao, dados, API_ESTOQUE);
-    if (!j.ocupado || n >= 3) return j;
-    await pausa(2000);
-  }
-}
-function limparPeca() { peca = null; achadas = []; $('ePeca').hidden = true; $('eLista').innerHTML = ''; $('eDica').hidden = false; }
-$('btEstoque').addEventListener('click', () => { cabec('Estoque', sessao.nome + ' · saldo no Bling'); limparPeca(); msg('mEst', ''); tela('tEst'); });
-$('btVoltarEst').addEventListener('click', () => { if (estOcupado) return; vezBusca++; limparPeca(); abrirLista(); });
-$('btOutra').addEventListener('click', () => { if (estOcupado) return; limparPeca(); msg('mEst', ''); focaScan(); });
-async function buscarPeca(texto) {
-  texto = String(texto || '').trim(); if (!texto || estOcupado) return;
-  const vez = ++vezBusca;
-  limparPeca(); msg('mEst', 'Buscando ' + texto + ' no Bling…', 'info');
-  try {
-    const j = await apiEstoque('buscar', { texto });
-    if (vez !== vezBusca) return;   // já bipou outra peça ou saiu da tela
-    if (!j.ok) { som('erro'); msg('mEst', j.erro || 'Não deu para buscar.'); return; }
-    podeGravar = !!j.podeGravar; achadas = j.pecas || [];
-    if (!achadas.length) { som('erro'); msg('mEst', 'Não achei “' + texto + '” no Bling.'); return; }
-    som('ok'); msg('mEst', '');
-    if (achadas.length === 1) { abrirPeca(achadas[0]); return; }
-    $('eLista').innerHTML = achadas.map((p, n) => `<button class="card" data-n="${n}"><div class="l1"><span>${esc(p.nome)}</span><span class="num">${esc(p.saldo)}</span></div><div class="l2">${esc(p.codigo)}</div></button>`).join('')
-      + (achadas.length >= 30 ? '<p class="rod">Mostrando 30 peças. Escreva mais do nome ou bipe a etiqueta.</p>' : '');
-  } catch (err) { if (vez === vezBusca) { som('erro'); msg('mEst', 'Sem conexão com o servidor. ' + err.message); } }
-  finally { focaScan(); }
-}
-$('eLista').addEventListener('click', e => { const b = e.target.closest('.card'); if (b) abrirPeca(achadas[Number(b.dataset.n)]); });
-function abrirPeca(p) {
-  peca = p; $('eLista').innerHTML = ''; $('eDica').hidden = true; $('ePeca').hidden = false;
-  $('eNome').textContent = p.nome; $('eCod').textContent = p.codigo;
-  $('eMuda').hidden = !podeGravar || p.kit;
-  mostraSaldo(); mudaModo('B'); $('iScan').blur(); scrollTo(0, 0);
-}
-function mostraSaldo() {
-  $('eSaldo').textContent = peca.saldo;
-  $('eObs').textContent = [peca.disponivel !== peca.saldo ? `Disponível para vender: ${peca.disponivel}.` : '', peca.outros ? `Em outros depósitos: ${peca.outros}.` : '',
-    peca.kit ? 'É um kit: o saldo vem das peças dele. Ajuste cada peça.' : !podeGravar ? 'Seu login só consulta o estoque.' : ''].filter(Boolean).join(' ');
-}
-function novaChave() { chaveGrav = Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
-function mudaModo(m) {
-  modo = m; $('iQtd').value = '';
-  for (const b of $('eModos').children) { b.classList.toggle('on', b.dataset.m === m); b.setAttribute('aria-pressed', b.dataset.m === m); }
-  $('eRot').textContent = { B: 'Quantas peças tem na prateleira?', E: 'Quantas peças entraram?', S: 'Quantas peças saíram?' }[m];
-  previa();
-}
-// saldo final, ou null se a quantidade não serve
-function saldoFinal() {
-  const v = $('iQtd').value.trim(); if (!/^\d{1,4}$/.test(v)) return null;
-  const q = Number(v); return modo === 'B' ? q : modo === 'E' ? peca.saldo + q : peca.saldo - q;
-}
-function previa() {
-  novaChave();
-  const f = saldoFinal();
-  $('ePrev').textContent = f === null ? '' : f < 0 ? `Só tem ${peca.saldo} no estoque.` : f === peca.saldo ? 'O saldo não muda.' : `O saldo vai de ${peca.saldo} para ${f}.`;
-  $('btGravar').disabled = estOcupado || f === null || f < 0 || f === peca.saldo;
-}
-$('eModos').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !estOcupado) mudaModo(b.dataset.m); });
-$('iQtd').addEventListener('input', previa);
-// o leitor bipou com o cursor na quantidade: é outra peça, não um número
-$('iQtd').addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== 'Tab') return; const v = $('iQtd').value.trim(); if (v.length > 4) { e.preventDefault(); $('iQtd').value = ''; buscarPeca(v); } else if (e.key === 'Enter') $('iQtd').blur(); });
-function passoQtd(d) { if (estOcupado) return; const v = $('iQtd').value.trim(); const base = v === '' ? (modo === 'B' ? peca.saldo : 0) : Number(v) || 0; $('iQtd').value = Math.min(5000, Math.max(0, base + d)); previa(); }
-$('btMenos').addEventListener('click', () => passoQtd(-1));
-$('btMais').addEventListener('click', () => passoQtd(1));
-$('btGravar').addEventListener('click', async () => {
-  const f = saldoFinal(); if (estOcupado || f === null) return;
-  const chave = chaveGrav, p = peca, quantidade = Number($('iQtd').value);
-  estOcupado = true; previa(); chaveGrav = chave;
-  let ok = false;
-  try {
-    if (await pergunta('Gravar no Bling?', `${p.nome}: o saldo vai de ${p.saldo} para ${f}.`, ['Gravar', 'Cancelar']) !== 0) return;
-    $('btGravar').textContent = 'Gravando no Bling…'; msg('mEst', '');
-    const j = await apiEstoque('gravar', { produtoId: p.id, operacao: modo, quantidade, saldoVisto: p.saldo, chave });
-    if (!j.ok) {
-      som('erro'); msg('mEst', j.erro || 'Não deu para gravar.');
-      if (j.saldo != null) { p.saldo = j.saldo; mostraSaldo(); }
-      if (j.incerto) limparPeca();
-      return;
-    }
-    ok = true; som('fim'); limparPeca();
-    alerta('ok', 'Estoque atualizado', p.nome, `Saldo: ${j.antes} → ${j.saldo}`);
-  } catch (err) { som('erro'); limparPeca(); msg('mEst', 'A conexão caiu e não sei se gravou. Busque a peça de novo e confira o saldo. ' + err.message); }
-  finally {
-    estOcupado = false; $('btGravar').textContent = 'Gravar no Bling';
-    if (peca) previa(); else if (!ok) focaScan();
-  }
-});
 
 // ---------- câmera ----------
 let stream = null, detector = null, zx = null, rodando = false, semVideo = false;
@@ -672,10 +612,152 @@ $('iFoto').addEventListener('change', async e => {
   let t = '';
   try { t = detector ? (await detector.detect(img))[0]?.rawValue || '' : await lerQuadro(img); } catch (er) {}
   URL.revokeObjectURL(img.src);
-  if (t) bipar(t); else { som('erro'); msg($('tEst').classList.contains('on') ? 'mEst' : 'mSep', 'Não consegui ler o código na foto. Tente de novo mais perto, ou digite o código.'); }
+  if (t) bipar(t); else { som('erro'); msg('mSep', 'Não consegui ler o código na foto. Tente de novo mais perto, ou digite o código.'); }
 });
 
+// ---------- nota + etiqueta de envio ao bipar a última peça (22/12, Marcondes) ----------
+// O pedido foi para Separado: emite a nota (o servidor nunca emite duas do mesmo pedido), monta o adesivo único
+// (DANFE + etiqueta de envio) e manda para a fila da Zebra do Checkout 1. O separador já pode ir para o próximo pedido.
+// Se algo falhar o pedido continua em Separado, e a nota sai no checkout como antes.
+const API_NOTA = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-checkout-api';
+const API_ZEBRA = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-impressao';
+const ZEBRA = 'Checkout 1';
+const SEM_ETIQUETA = ['Mercado Livre']; // a etiqueta do Mercado Envios só sai pelo programa do balcão
+const dorme = ms => new Promise(r => setTimeout(r, ms));
+// fila guardada no celular: se a tela fechar no meio, continua quando abrir de novo
+let etqs = guarda.get('etiquetas', []).filter(e => Date.now() - e.t < 12 * 3600e3);
+// parada há mais de 2 h: não imprime sozinha horas depois, espera alguém pedir
+for (const e of etqs) if (e.estado === 'nota' && Date.now() - e.t > 2 * 3600e3) Object.assign(e, { estado: 'erro', txt: 'a etiqueta não chegou a sair.' });
+let etqRodando = false;
+async function chamar(url, acao, dados) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60000),
+    body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, estacao: 'Separação', ...dados }) });
+  const j = await r.json().catch(() => null);
+  if (!j) throw new Error('O servidor não respondeu direito (HTTP ' + r.status + ').');
+  return j;
+}
+function etqMuda(e, o) { Object.assign(e, o); guarda.set('etiquetas', etqs); desenharEtqs(); }
+function desenharEtqs() {
+  etqs = etqs.filter(e => e.estado !== 'ok' || Date.now() - e.fim < 5 * 60e3);
+  $('etqs').innerHTML = etqs.map(e => `<div class="etq ${e.estado === 'ok' ? 'ok' : e.estado === 'erro' ? 'erro' : ''}"><span><b>#${esc(e.numero)}</b> ${esc(e.txt)}</span>${
+    e.estado === 'erro' ? `<button class="prim" style="width:auto" data-etq="${esc(e.id)}" data-f="de-novo">Tentar de novo</button><button class="sec" data-etq="${esc(e.id)}" data-f="tirar" aria-label="Tirar o aviso do pedido ${esc(e.numero)}">Tirar</button>` : ''}</div>`).join('');
+}
+function pedirEtiqueta(p, repete) {
+  if (SEM_ETIQUETA.includes(p.loja) || etqs.some(e => String(e.id) === String(p.id) && e.estado !== 'ok')) return;
+  etqs = etqs.filter(e => String(e.id) !== String(p.id));
+  etqs.unshift({ id: p.id, numero: p.numero, loja: p.loja, repete: !!repete, t: Date.now(), estado: 'nota', txt: p.loja === LOJA_BLEND ? 'buscando a etiqueta…' : 'emitindo a nota…' });
+  etqMuda(etqs[0], {}); rodarEtqs();
+}
+$('etqs').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  const e = etqs.find(x => String(x.id) === b.dataset.etq); if (!e) return;
+  if (b.dataset.f === 'tirar') { etqs = etqs.filter(x => x !== e); guarda.set('etiquetas', etqs); desenharEtqs(); }
+  else { etqMuda(e, { estado: 'nota', t: Date.now(), filaId: null, repete: true, txt: 'tentando de novo…' }); rodarEtqs(); }
+  focaScan();
+});
+async function rodarEtqs() {
+  if (etqRodando || !sessao) return;
+  etqRodando = true;
+  // segura a tela acesa até a etiqueta sair: com a tela apagada o celular para no meio
+  let acesa = null; try { acesa = await navigator.wakeLock.request('screen'); } catch (e) {}
+  try {
+    let e;
+    while (sessao && (e = etqs.slice().reverse().find(x => x.estado === 'nota'))) {
+      try { await (e.loja === LOJA_BLEND ? fazerEtiquetaBlend(e) : fazerEtiqueta(e)); }
+      catch (err) { som('erro'); etqMuda(e, { estado: 'erro', txt: 'a etiqueta não saiu: ' + (/fetch|network|abort|timed/i.test(err.message) ? 'sem conexão.' : err.message) }); }
+    }
+  } finally { etqRodando = false; if (acesa) acesa.release().catch(() => {}); }
+}
+async function fazerEtiqueta(e) {
+  if (!window.EtiquetaUnica) throw new Error('a tela não carregou inteira. Feche e abra o app.');
+  await dorme(1200); // folga para o limite de consultas do Bling
+  let nf, fim = Date.now() + 120e3;
+  for (;;) {
+    // seNova: se a etiqueta deste pedido já saiu por outro aparelho, não imprime de novo. Só repete quem já tinha a etiqueta na mão
+    // (parou antes da Zebra) ou quando a pessoa toca em Tentar de novo.
+    nf = await chamar(API_NOTA, 'nfe', { pedidoId: e.id, antes: true, seNova: !e.repete });
+    if (!nf.ok) throw new Error(nf.erro || 'a nota não saiu.');
+    if (nf.jaImpressa) return etqMuda(e, { estado: 'ok', fim: Date.now(), txt: nf.conferido ? 'já foi conferido no checkout.' : 'a etiqueta já tinha saído.' });
+    if (nf.autorizada) break;
+    if (Date.now() > fim) throw new Error(nf.ocupado ? 'o Bling está ocupado.' : 'a SEFAZ ainda não autorizou a nota.');
+    etqMuda(e, { txt: nf.ocupado ? 'Bling ocupado, esperando…' : 'esperando a SEFAZ autorizar a nota…' });
+    await dorme(4000);
+  }
+  etqMuda(e, { txt: `nota ${nf.nfeNumero} autorizada, esperando a etiqueta de envio…` });
+  let et; const ini = Date.now(); fim = ini + 150e3;
+  for (;;) {
+    et = await chamar(API_NOTA, 'etiqueta', { pedidoId: e.id, nfeId: nf.nfeId });
+    if (!et.ok) throw new Error(et.erro || 'a etiqueta não veio.');
+    if (et.pronta) break;
+    if (Date.now() > fim) throw new Error(et.aviso || 'a etiqueta de envio ainda não saiu no Bling.');
+    await dorme(5000);
+    // demorou: o computador da Zebra pode ter terminado esta etiqueta enquanto isso
+    if (Date.now() - ini > 35e3) {
+      const j = await chamar(API_NOTA, 'nfe', { pedidoId: e.id, antes: true, seNova: !e.repete });
+      if (j.ok && j.jaImpressa) return etqMuda(e, { estado: 'ok', fim: Date.now(), txt: 'a etiqueta já saiu na Zebra.' });
+    }
+  }
+  etqMuda(e, { repete: true });
+  const danfe = { ...et.danfe, pedido: e.numero };
+  if (!et.soDanfe && !et.zpl) throw new Error(et.aviso || 'a etiqueta não veio no formato da Zebra.');
+  const zpl = et.soDanfe ? EtiquetaUnica.montarSoDanfe(danfe) : await EtiquetaUnica.montarEtiquetaUnica(et.zpl, danfe);
+  const r = await chamar(API_ZEBRA, 'enviar', { destino: ZEBRA, zpl, pedido: String(e.numero) });
+  if (!r.ok) throw new Error(r.erro || 'a fila da Zebra recusou.');
+  etqMuda(e, { estado: 'fila', filaId: r.id, filaT: Date.now(), txt: 'mandando para a Zebra…' });
+}
+// TikTok da Blend: só busca a etiqueta que já existe no Bling (PDF da J&T). Nunca pede nota.
+async function fazerEtiquetaBlend(e) {
+  if (!window.EtiquetaPdf) throw new Error('a tela não carregou inteira. Feche e abra o app.');
+  const ini = Date.now(), fim = ini + 60e3; let et, nfeId;
+  for (;;) {
+    et = await chamar(API_BLEND, 'etiqueta', { pedidoId: e.id, repete: !!e.repete, nfeId });
+    if (!et.ok) throw new Error(et.erro || 'a etiqueta não veio.');
+    if (et.jaImpressa) return etqMuda(e, { estado: 'ok', fim: Date.now(), txt: 'a etiqueta já tinha saído.' });
+    if (et.pronta && (et.danfe || et.semNota || Date.now() - ini > 20e3)) break; // sem os dados da nota (feita fora do Bling, ou 20 s sem resposta), sai só a de envio
+    nfeId = et.nfeId || nfeId;
+    if (Date.now() > fim) throw new Error(et.aviso || 'a etiqueta ainda não está no Bling.');
+    etqMuda(e, { txt: et.pronta ? 'esperando os dados da nota…' : 'esperando a etiqueta no Bling…' });
+    await dorme(et.nfeId ? 1200 : 5000);
+  }
+  const zpl = await EtiquetaPdf.paraZpl(et.pdf, et.rastreio, et.danfe);
+  etqMuda(e, { repete: true });
+  const r = await chamar(API_ZEBRA, 'enviar', { destino: ZEBRA, zpl, pedido: String(e.numero) });
+  if (!r.ok) throw new Error(r.erro || 'a fila da Zebra recusou.');
+  etqMuda(e, { estado: 'fila', filaId: r.id, filaT: Date.now(), txt: 'mandando para a Zebra…' });
+}
+// etiquetas que já estão na fila da Zebra: acompanha até imprimir (na fila elas valem 30 min)
+let olhando = false;
+async function olharFila() {
+  if (olhando || !sessao || document.hidden) return;
+  olhando = true;
+  try {
+    for (const e of etqs.filter(x => x.estado === 'fila')) {
+      const s = await chamar(API_ZEBRA, 'estado', { id: e.filaId }).catch(() => null);
+      const passou = Date.now() - e.filaT;
+      if (s && s.ok && s.status === 'impressa') etqMuda(e, { estado: 'ok', fim: Date.now(), txt: 'etiqueta enviada para a Zebra. Deixe junto com as peças.' + (e.loja === LOJA_BLEND ? ' Não saiu? Use Já separados, no fim da lista.' : '') });
+      else if (s && s.ok && s.status === 'erro') { som('erro'); etqMuda(e, { estado: 'erro', txt: 'a Zebra não imprimiu: ' + (s.erro || 'sem detalhe') }); }
+      else if (passou > 31 * 60e3) { som('erro'); etqMuda(e, { estado: 'erro', txt: `a etiqueta não saiu: o ${ZEBRA} ficou fechado.` }); }
+      else if (passou > 30e3) etqMuda(e, { txt: `na fila: abra o Checkout Caunt no ${ZEBRA} para a etiqueta sair.` });
+    }
+  } finally { olhando = false; }
+}
+setInterval(() => { olharFila(); rodarEtqs(); if (etqs.some(e => e.estado === 'ok')) desenharEtqs(); }, 3000);
+
+// ---------- tela nova publicada: recarrega sozinha ----------
+// Só com a pessoa parada: na lista ou no Entrar, sem pedido aberto, sem aviso na tela e sem nota sendo emitida.
+if (window.manterAtualizada) manterAtualizada(() => !atual && !concluindo && !etqRodando && !rodando && !$('dlg').open && !$('alerta').classList.contains('on') && !$('iBusca').value && !$('iPin').value && !(window.Armazem && Armazem.ocupado()),
+  v => { for (const e of document.querySelectorAll('.versao')) e.textContent = 'Tela publicada em ' + v; });
+
+// ---------- armazém (endereço das peças e separação com rota) ----------
+// Fica em armazem.js. Enquanto o fluxo do armazém não estiver publicado no n8n, nada disto aparece e a separação é a de sempre.
+window.Coletor = { esc, norm, guarda, som, alerta, pergunta, tela, cabec, msg, focaScan, dataBr, abrirLista, canal: () => canal, abrirSep, concluir, fecharCam, precisa,
+  sessao: () => sessao, pedidos: () => ehBlend() ? (guarda.get('lista', null) || {}).pedidos || [] : pedidos, // o Armazém mostra os pedidos do varejo
+  atual: () => atual, bip: () => bip, errou: () => { erros++; },
+  salvarBip: () => guarda.set('bip_' + atual.id, { bip, erros, inicio }) };
+if (window.montarArmazem) window.Armazem = montarArmazem(window.Coletor);
+
 // ---------- início ----------
+desenharEtqs();
 if (sessao) { $('iNome').value = sessao.nome; abrirLista(); } else { const n = guarda.get('ultimoNome', ''); if (n) $('iNome').value = n; }
 $('iNome').addEventListener('change', () => guarda.set('ultimoNome', $('iNome').value.trim()));
 }

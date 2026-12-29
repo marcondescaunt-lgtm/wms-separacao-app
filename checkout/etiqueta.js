@@ -153,6 +153,12 @@
   const doc = d => { d = so(d); return d.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : d; };
   const dataBr = s => { const m = String(s || '').match(/(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : String(s || ''); };
   const moeda = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  // d.pedido (opcional): código de barras com o nº do pedido, para o conferente bipar a etiqueta e abrir o pedido no checkout
+  function codigoPedido(n) {
+    n = so(n);
+    if (!n) return '';
+    return `^FO594,48^BY2,3,52^BCN,52,N,N,N,A^FD${n}^FS^FO560,104^FB232,1,0,C^A0N,26,26^FDPEDIDO ${n}^FS`;
+  }
   function blocoDanfe(d) {
     const ch = so(d.chave);
     const t = (x, y, h, txt, extra = '') => `^FO${x},${y}^A0N,${h},${h}${extra}^FD${limpa(txt)}^FS`;
@@ -160,7 +166,8 @@
       '^FO8,8^GB784,' + (DANFE_ALT - 12) + ',2^FS',
       t(20, 18, 26, 'DANFE SIMPLIFICADO - ETIQUETA'),
       t(560, 18, 26, (d.tipo === '0' ? '0-ENTRADA' : '1-SAIDA')),
-      t(20, 50, 22, `${d.emitNome}`.slice(0, 52)),
+      codigoPedido(d.pedido),
+      t(20, 50, 22, `${d.emitNome}`.slice(0, d.pedido ? 44 : 52)),
       t(20, 76, 20, `CNPJ ${doc(d.emitCnpj)}   IE ${d.emitIe || ''}   UF ${d.emitUf || ''}`),
       t(20, 104, 24, `NF-e ${d.numero}  Serie ${d.serie}  Emissao ${dataBr(d.emissao)}`),
       `^FO40,134^BY2,3,64^BCN,64,N,N,N^FD>;${ch}^FS`,

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#00463c">
+<title>Mapa do estoque Caunt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--verde:#00463c;--lima:#e6f5c8;--coral:#ff6f59;--ink:#0f1f1c;--sub:#5b6b67;--linha:#dfe7e4;--card:#f4f8f6;--t:"Inter Tight",Inter,system-ui,sans-serif;color-scheme:light}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:#fff;color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.app{height:100dvh;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 380px}
+header{grid-column:1/-1;background:var(--verde);color:#fff;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+h1{margin:0;font:800 22px/1.1 var(--t)}
+header a{color:#fff;background:rgba(255,255,255,.14);border-radius:12px;padding:0 14px;min-height:44px;display:flex;align-items:center;text-decoration:none;font-weight:600}
+#busca{flex:1 1 220px;max-width:440px;min-height:46px;border:0;border-radius:12px;padding:0 14px;background:#fff;color:var(--ink);font-size:17px}
+#vivo{margin-left:auto;font-size:13px;color:var(--lima)}
+#stage{position:relative;overflow:hidden;background:#e8ece7}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#lb{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#lb>*{position:absolute;left:0;top:0;white-space:nowrap;pointer-events:auto;border:0;cursor:pointer}
+#lb .rua{background:var(--verde);color:#fff;border-radius:10px;padding:6px 9px;font:800 17px/1 var(--t);min-height:34px}
+#lb .rua.on{background:var(--coral);color:#2b0a04}
+#lb .ap{background:#fff;color:var(--ink);border:2px solid var(--verde);border-radius:10px;padding:5px 9px;font:700 15px/1.15 var(--t);text-align:center}
+#lb .ap small{display:block;font:500 12px Inter,sans-serif;color:var(--sub)}
+#lb .ap.on{background:var(--coral);border-color:var(--coral)}#lb .ap.on small{color:inherit}
+#lb .porta{pointer-events:none;font:700 14px/1 var(--t);background:rgba(255,255,255,.85);border-radius:4px;padding:3px 5px}
+.tools{position:absolute;left:10px;bottom:10px;right:10px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}.tools button{pointer-events:auto}
+.bt{min-height:46px;border:2px solid var(--linha);background:#fff;border-radius:12px;padding:0 14px;font-weight:600;cursor:pointer}
+.bt.p{background:var(--verde);border-color:var(--verde);color:#fff;width:100%;min-height:54px;display:flex;align-items:center;justify-content:center;text-decoration:none}
+#aviso{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--sub)}
+aside{overflow-y:auto;border-left:1px solid var(--linha);padding:16px 16px calc(28px + env(safe-area-inset-bottom))}
+h2{margin:0 0 4px;font:800 24px/1.15 var(--t)}h3{margin:20px 0 8px;font:700 18px/1.2 var(--t)}
+p{margin:4px 0 12px;color:var(--sub)}
+.lados{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;align-items:stretch}
+.lados b{font:800 17px/1 var(--t);align-self:center;padding-right:4px}
+.lado{min-height:58px;text-align:left;border:2px solid var(--linha);border-left:7px solid var(--c);border-radius:12px;background:#fff;padding:6px 8px;cursor:pointer;font-weight:600;line-height:1.2;font-size:15px}
+.lado small,.pq small{display:block;font-weight:400;font-size:13px;color:var(--sub);margin-top:2px}
+.lado.hit{border-color:var(--coral);background:#fff1ee}.lado.vago{border:0}
+.pq{display:block;width:100%;text-align:left;border:2px solid var(--linha);border-radius:14px;background:#fff;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.pq b{font:800 18px/1.2 var(--t)}.pq i{font-style:normal;float:right;color:var(--sub);font-weight:600}
+.pq.on{border-color:var(--verde);background:var(--card)}
+.it{border-bottom:1px solid var(--linha);padding:10px 0;font-weight:600;line-height:1.3}.it small{display:block;font-weight:400;color:var(--sub)}.it .al{color:#8c1d12}
+.msg{background:#fde8e4;color:#8c1d12;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-weight:500}
+form{max-width:380px;margin:10vh auto;padding:0 20px}form label{display:block;font-weight:600;margin:14px 0 6px}form input{width:100%;min-height:52px;border:2px solid var(--linha);border-radius:14px;padding:0 14px;font-size:18px}form .bt{margin-top:18px}
+@media(max-width:820px){
+.app{grid-template:auto 48% minmax(0,1fr)/minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--linha)}
+#busca{order:3;flex-basis:100%;max-width:none}#lb .rua{font-size:14px;padding:5px 6px;min-height:30px}#lb .rua em{display:none}#lb .ap{font-size:13px;padding:4px 6px}.tools .bt{padding:0 10px;font-size:14px;min-height:44px}
+}
+#lb em{font-style:normal}
+</style>
+</head>
+<body>
+<form id="fEntrar" hidden><h2>Mapa do estoque</h2><p>Entre com o mesmo nome e PIN da separação.</p><div class="msg" id="mEntrar" hidden></div>
+<label for="iNome">Nome</label><input id="iNome" autocomplete="username"><label for="iPin">PIN</label><input id="iPin" type="password" inputmode="numeric" autocomplete="current-password"><button class="bt p">Entrar</button></form>
+<div class="app" id="app" hidden>
+<header><a href="../#armazem">Voltar</a><h1>Mapa do estoque</h1><input id="busca" type="search" placeholder="Peça, OF ou etiqueta, ex.: 259" aria-label="Buscar peça, OF ou etiqueta" autocomplete="off"><span id="vivo" role="status"></span></header>
+<div id="stage"><canvas id="c" aria-label="Mapa 3D do estoque"></canvas><div id="lb"></div><div id="aviso">Abrindo o mapa 3D…</div>
+<div class="tools"><button class="bt" id="vGeral" type="button">Estoque inteiro</button><button class="bt" id="vCima" type="button">Ver de cima</button><button class="bt" id="vOutro" type="button" hidden>Outro lado da rua</button></div></div>
+<aside id="painel"></aside>
+</div>
+<script src="../vendor/three/three.min.js"></script>
+<script src="../vendor/three/OrbitControls.js"></script>
+<script src="../atualizar.js?v=1"></script>
+<script>
+{
+// Mapa 3D do estoque, feito a partir do "Estoque 3D Caunt" do Marcondes e ligado às etiquetas do Armazém (001 a 064).
+// Só mostra: lê os endereços do mesmo fluxo da aba Armazém. Guardar, mudar e remover continuam na aba.
+// Rua é o corredor. Na entrada da rua, o lado esquerdo é a estante da esquerda e o direito é a da direita.
+const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-armazem-enderecos';
+const $ = i => document.getElementById(i), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const simples = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+const guarda = { get(k) { try { return JSON.parse(localStorage.getItem('wms_' + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('wms_' + k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem('wms_' + k); } catch (e) {} } };
+// as etiquetas, na mesma ordem do armazem.js
+const PIQUES = Array.from({ length: 64 }, (_, i) => String(i + 1).padStart(3, '0'));
+const rua = c => Math.floor((Number(c) + 3) / 8), ap = c => (c - 1) % 4 + 1, lado = c => c > 60 || (c > 4 && (c - 5) % 8 > 3) ? 'D' : 'E';
+const LADO = { E: 'esquerdo', D: 'direito' }, PONTO = ['', 'começo', 'antes do meio', 'meio', 'fim'];
+const doLado = k => PIQUES.filter(c => rua(c) + lado(c) === k);
+const nomeLado = k => `Rua ${k[0]}, lado ${LADO[k[1]]}`;
+const LADOS = [...new Set(PIQUES.map(c => rua(c) + lado(c)))], outro = k => { const o = k[0] + (k[1] === 'E' ? 'D' : 'E'); return LADOS.includes(o) ? o : ''; };
+let sessao = guarda.get('sessao'), lista = guarda.get('mapa') || [], atual = null, pique = null, q = '', cena = null, lendo = false;
+
+// ---------- dados ----------
+async function api(acao, s = sessao) {
+  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ acao, nome: s.nome, pin: s.pin }) });
+  return r.json();
+}
+async function ler() {
+  if (lendo || !sessao || document.hidden) return; lendo = true;
+  try {
+    const j = await api('enderecos');
+    if (j.ok) { const novo = JSON.stringify(j.enderecos) !== JSON.stringify(lista); lista = j.enderecos; guarda.set('mapa', lista); $('vivo').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); if (novo) tudo(); }
+    else if (/PIN/.test(j.erro || '')) { guarda.del('sessao'); sessao = null; entrar(j.erro); }
+  } catch (e) { $('vivo').textContent = 'Sem conexão. Pode estar desatualizado.'; }
+  finally { lendo = false; }
+}
+const em = c => lista.filter(x => x.pique === c).sort((a, b) => a.nome.localeCompare(b.nome));
+const palavras = () => q.split(' ').filter(Boolean);
+const bate = x => { const t = simples(x.nome + ' ' + x.codigo); return palavras().every(p => t.includes(p)); };
+const etiqueta = () => /^\d{3}$/.test(q) && PIQUES.includes(q) ? q : '';   // a etiqueta tem os zeros do início; OF não começa com zero
+const piqueBate = c => !!q && (etiqueta() ? c === etiqueta() : em(c).some(bate));
+
+// ---------- painel ----------
+const item = x => `<div class="it">${esc(x.nome)}<small>Todos os tamanhos · ${esc(x.quem)}, ${new Date(x.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '')}</small>${x.duvida ? `<small class="al">Confira: ${esc(x.duvida)}</small>` : ''}</div>`;
+const cartao = c => { const xs = em(c); return `<button type="button" class="pq${c === pique ? ' on' : ''}" data-p="${c}"><i>${c}</i><b>Apartamento ${ap(c)}</b> <span>${PONTO[ap(c)]}</span><small>${xs.length ? xs.map(x => esc(x.nome)).join('<br>') : 'Vazio'}</small></button>`; };
+function painel() {
+  const P = $('painel');
+  if (q) {
+    const xs = lista.filter(x => etiqueta() ? x.pique === etiqueta() : bate(x));
+    P.innerHTML = etiqueta() ? `<h2>Etiqueta ${q}</h2>${resultado(q)}` : `<h2>${xs.length ? plural(xs.length, 'endereço encontrado', 'endereços encontrados') : 'Nada bipado com este nome'}</h2>
+      ${xs.slice(0, 40).map(x => `<button type="button" class="pq" data-p="${x.pique}"><i>${x.pique}</i><b>${nomeLado(rua(x.pique) + lado(x.pique))}, AP ${ap(x.pique)}</b><small>${esc(x.nome)}</small></button>`).join('')}`;
+    return;
+  }
+  if (pique) {
+    const xs = em(pique);
+    P.innerHTML = `<h2>${nomeLado(atual)}</h2><p>Apartamento ${ap(pique)}, ${PONTO[ap(pique)]}. Etiqueta ${pique}.</p>
+      <a class="bt p" href="../#pique=${pique}">Guardar ou mudar aqui</a>
+      <h3>${xs.length ? plural(xs.length, 'referência guardada', 'referências guardadas') : 'Nada guardado aqui'}</h3>${xs.map(item).join('')}
+      <h3>Os 4 apartamentos deste lado</h3>${doLado(atual).map(cartao).join('')}`;
+    return;
+  }
+  if (atual) {
+    P.innerHTML = `<h2>${nomeLado(atual)}</h2><p>Etiquetas ${doLado(atual)[0]} a ${doLado(atual)[3]}.</p>${doLado(atual).map(cartao).join('')}`;
+    return;
+  }
+  const usados = PIQUES.filter(c => em(c).length).length, refs = new Set(lista.map(x => x.alvo)).size;
+  P.innerHTML = `<h2>${usados ? `${usados} de 64 endereços com peça` : 'Nenhum endereço com peça ainda'}</h2><p>${usados ? plural(refs, 'referência guardada', 'referências guardadas') + '.' : 'Quando alguém guardar uma peça na aba Armazém, ela aparece aqui sozinha.'}</p>
+    <div class="lados">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => `<b>Rua ${n}</b>` + ['E', 'D'].map(s => { const k = n + s; if (!LADOS.includes(k)) return '<span></span>'; const cs = doLado(k).filter(c => em(c).length).length; return `<button type="button" class="lado" data-l="${k}" style="--c:${cs ? 'var(--verde)' : 'var(--linha)'}">${LADO[s][0].toUpperCase() + LADO[s].slice(1)}<small>${doLado(k)[0]} a ${doLado(k)[3]}<br>${cs ? cs + ' de 4 com peça' : 'vazio'}</small></button>`; }).join('')).join('')}</div>`;
+}
+const resultado = c => `<p>${nomeLado(rua(c) + lado(c))}, apartamento ${ap(c)}, ${PONTO[ap(c)]}.</p>${cartao(c)}`;
+function tudo() { painel(); cena?.pintar(); $('vOutro').hidden = !atual || !outro(atual); }
+const limpaBusca = () => { q = ''; $('busca').value = ''; };
+function abrir(k) { limpaBusca(); atual = k; pique = null; tudo(); cena?.voar(k ? 'lado' : 'geral'); $('painel').scrollTop = 0; }
+function escolher(c) { const k = rua(c) + lado(c), mudou = k !== atual; limpaBusca(); atual = k; pique = c; tudo(); if (mudou) cena?.voar('lado'); $('painel').scrollTop = 0; }
+
+$('painel').addEventListener('click', e => { const b = e.target.closest('[data-p],[data-l]'); if (!b) return; if (b.dataset.p) escolher(b.dataset.p); else abrir(b.dataset.l); });
+$('busca').oninput = () => { const tinha = !!atual; q = simples($('busca').value); if (q) { atual = pique = null; } tudo(); if (q && tinha) cena?.voar('geral'); };
+$('busca').addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); if (etiqueta()) escolher(q); else { const xs = lista.filter(bate); if (q && xs.length === 1) escolher(xs[0].pique); } e.target.blur(); });
+$('vOutro').onclick = () => abrir(outro(atual));
+$('vGeral').onclick = () => abrir(null);
+$('vCima').onclick = () => { abrir(null); cena?.voar('cima'); };
+
+// ---------- 3D ----------
+function montar() {
+  const canvas = $('c'), stage = $('stage'); let R;
+  try { R = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { $('aviso').textContent = 'O mapa 3D não abriu neste aparelho. A lista continua funcionando.'; return; }
+  $('aviso').remove();
+  R.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); R.setClearColor(0xe8ece7); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
+  const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, .1, 120), ctl = new THREE.OrbitControls(cam, canvas);
+  ctl.maxPolarAngle = 1.5; ctl.minDistance = 1.2; ctl.maxDistance = 45;
+  S.add(new THREE.HemisphereLight(0xffffff, 0xb59a7c, .72));
+  const sol = new THREE.DirectionalLight(0xfff3e0, .5); sol.position.set(3, 13, 9); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); Object.assign(sol.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 40 }); sol.target.position.set(6.5, 0, -3); S.add(sol, sol.target);
+  // medidas aproximadas: 8 estantes de dois lados, 18 colunas de 7 colmeias em cada lado
+  const W = .36, H = .34, D = .36, PE = .12, T = .022, PASSO = 1.9, COMP = 18 * W, ALT = PE + 7 * H, AP = COMP / 4, ex = n => (8 - n) * PASSO, CX = ex(4.5);
+  const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t; };
+  let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const osb = (g, w, h) => { g.fillStyle = '#c08348'; g.fillRect(0, 0, w, h); for (let i = 0; i < w * h / 260; i++) { g.save(); g.translate(rnd() * w, rnd() * h); g.rotate(rnd() * 3.14); g.fillStyle = ['#a96c36', '#d09a5f', '#b97a41', '#8f5929', '#dcae78'][Math.floor(rnd() * 5)]; g.globalAlpha = .55; g.fillRect(0, 0, 8 + rnd() * 26, 3 + rnd() * 6); g.restore(); } };
+  const mad = new THREE.MeshLambertMaterial({ map: cv(256, 256, g => osb(g, 256, 256)) }), uni = new THREE.BoxGeometry(1, 1, 1), M = new THREE.Matrix4(), v = new THREE.Vector3(), qt = new THREE.Quaternion(), sc = new THREE.Vector3();
+  const caixa = (x, y, z, a, b, c, cor) => { const m = new THREE.Mesh(uni, new THREE.MeshLambertMaterial({ color: cor })); m.position.set(x, y, z); m.scale.set(a, b, c); m.receiveShadow = true; S.add(m); return m; };
+  caixa(CX, -.05, -1.6, 18.4, .1, 13.2, 0xcfc4b2); const paredes = [caixa(CX, 1.5, -8.25, 18.4, 3, .1, 0xf2f1ee), caixa(CX - 9.25, 1.5, -1.6, .1, 3, 13.2, 0xeceae5)];
+  const fonte = (n, px) => `${n} ${px}px "Inter Tight","Arial Narrow",sans-serif`;
+  const estantes = [], zonas = [];
+  for (let n = 1; n <= 8; n++) {
+    const g = new THREE.Group(), x = ex(n), P = [[x, ALT / 2, -COMP / 2, T, ALT, COMP], [x, PE / 2, -COMP / 2, 2 * D - .02, PE, COMP]];
+    for (let l = 0; l <= 7; l++) P.push([x, PE + l * H, -COMP / 2, 2 * D, T, COMP]);
+    for (let c = 1; c <= 18; c++) P.push([x, (ALT + PE) / 2, -c * W, 2 * D, 7 * H, T]);
+    const w = new THREE.InstancedMesh(uni, mad, P.length); P.forEach(([a, b, c, d, e, f], i) => w.setMatrixAt(i, M.compose(v.set(a, b, c), qt, sc.set(d, e, f)))); w.castShadow = w.receiveShadow = true; w.frustumCulled = false; g.add(w);
+    const faces = [n + 'D', (n - 1) + 'E'];   // face esquerda da estante = lado direito da rua n; face direita = lado esquerdo da rua anterior
+    const ponta = new THREE.Mesh(new THREE.PlaneGeometry(2 * D, ALT), new THREE.MeshLambertMaterial({ map: placa(faces) })); ponta.position.set(x, ALT / 2, .012); ponta.userData.faces = faces; g.add(ponta);
+    faces.forEach((k, j) => { const s = j ? 1 : -1; doLado(k).forEach((c, a) => {
+      const z = -(a + .5) * AP, fundo = new THREE.Mesh(uni, new THREE.MeshBasicMaterial()); fundo.position.set(x + s * .02, (ALT + PE) / 2, z); fundo.scale.set(.014, 7 * H, AP - .03);
+      const topo = new THREE.Mesh(uni, new THREE.MeshLambertMaterial()); topo.position.set(x + s * D / 2, ALT + .025, z); topo.scale.set(D - .05, .024, AP - .05);
+      const toque = new THREE.Mesh(uni, new THREE.MeshBasicMaterial({ visible: false })); toque.position.set(x + s * D / 2, ALT / 2, z); toque.scale.set(D, ALT, AP); toque.userData.pique = c;
+      // a etiqueta colada na prateleira, como a de papel: apartamento e código
+      const et = new THREE.Mesh(new THREE.PlaneGeometry(AP * .62, .24), new THREE.MeshBasicMaterial({ map: cv(512, 128, h => { h.fillStyle = '#fff'; h.fillRect(0, 0, 512, 128); h.fillStyle = '#111'; h.fillRect(6, 6, 216, 116); h.textBaseline = 'middle'; h.textAlign = 'center'; h.fillStyle = '#fff'; h.font = fonte(800, 76); h.fillText('AP ' + ap(c), 114, 68); h.fillStyle = '#111'; h.font = fonte(800, 100); h.fillText(c, 366, 70); }) }));
+      et.position.set(x + s * (D + .008), PE + 4 * H, z); et.rotation.y = s * Math.PI / 2;
+      g.add(fundo, topo, et); S.add(toque); zonas.push({ c, k, n, s, x, z, fundo, topo, toque, et });
+    }); });
+    S.add(g); estantes.push({ n, g, ponta, faces });
+  }
+  // placa na ponta da estante: um lado de cada rua
+  function placa(faces) {
+    return cv(420, 1460, g => { osb(g, 420, 1460); g.fillStyle = '#7a4a20'; g.fillRect(209, 0, 3, 1460); g.textAlign = 'center'; g.textBaseline = 'middle';
+      // só o endereço das etiquetas: rua, lado e os 4 apartamentos com o código
+      faces.forEach((k, j) => { const cx = j ? 315 : 105; g.fillStyle = '#00463c'; g.fillRect(cx - 96, 20, 192, 176); g.fillStyle = '#fff'; g.font = fonte(800, 66); g.fillText('RUA ' + k[0], cx, 78, 180); g.font = fonte(700, 40); g.fillText(LADO[k[1]].toUpperCase(), cx, 152, 180);
+        doLado(k).forEach((c, i) => { const y = 214 + i * 156; g.fillStyle = '#fff'; g.fillRect(cx - 96, y, 192, 140); g.fillStyle = '#111'; g.font = fonte(700, 38); g.fillText('AP ' + ap(c), cx, y + 32); g.font = fonte(800, 82); g.fillText(c, cx, y + 94, 180); }); }); });
+  }
+  const lb = $('lb'), novo = (cls, fn) => { const b = document.createElement(fn ? 'button' : 'span'); b.className = cls; if (fn) { b.type = 'button'; b.onclick = fn; } lb.append(b); return b; };
+  const ruas = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => { const el = novo('rua', () => abrir(LADOS.includes(n + 'E') ? n + 'E' : n + 'D')); el.innerHTML = `<em>Rua </em>${n}`; el.setAttribute('aria-label', 'Abrir rua ' + n); return { el, n, p: new THREE.Vector3(ex(n + .5), .05, .95) }; });
+  const aps = [1, 2, 3, 4].map(a => ({ el: novo('ap', () => escolher(doLado(atual)[a - 1])), a, p: new THREE.Vector3() }));
+  const porta = novo('porta'); porta.textContent = 'Portão'; const portaP = new THREE.Vector3(CX + 5.4, .05, 3.2);
+  const mira = new THREE.LineSegments(new THREE.EdgesGeometry(uni), new THREE.LineBasicMaterial({ color: 0xff6f59 })); mira.scale.set(D + .05, 7 * H + .06, AP); S.add(mira);
+  let suja = true; const claro = new THREE.Color(0xf1ece2), cheia = new THREE.Color(0x1f7a68), acesa = new THREE.Color(0xff6f59), cor = new THREE.Color();
+  function pintar() {
+    // cor forte = tem peça guardada; clara = vazio; coral = achado na busca ou escolhido
+    zonas.forEach(o => { const tem = em(o.c).length > 0, achou = q ? piqueBate(o.c) : o.c === pique;
+      cor.copy(tem ? cheia : claro); if (q && !achou) cor.lerp(claro, .7); if (achou) cor.copy(acesa);
+      o.fundo.material.color.copy(cor); o.topo.material.color.copy(cor); });
+    estantes.forEach(e => { e.g.visible = !atual || e.faces.includes(atual); });
+    zonas.forEach(o => { o.toque.visible = !atual || o.k === atual; });
+    const z = zonas.find(o => o.c === pique); mira.visible = !!z; if (z) mira.position.set(z.x + z.s * D / 2, (ALT + PE) / 2, z.z);
+    if (atual) aps.forEach(o => { const c = doLado(atual)[o.a - 1], w = zonas.find(y => y.c === c), n = em(c).length; o.p.set(w.x + w.s * D, ALT + .28, w.z); o.el.innerHTML = `AP ${o.a} · ${c}<small>${n ? plural(n, 'referência', 'referências') : 'vazio'}</small>`; o.el.classList.toggle('on', c === pique); });
+    ruas.forEach(r => r.el.classList.toggle('on', !!q && LADOS.some(k => +k[0] === r.n && doLado(k).some(piqueBate))));
+    paredes[1].visible = !atual; R.shadowMap.needsUpdate = true; suja = true;
+  }
+  let anim = null, modo = 'geral'; const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function voar(m, ja) {
+    modo = m; const a = cam.aspect, t = Math.tan(cam.fov * Math.PI / 360), alvo = new THREE.Vector3(), pos = new THREE.Vector3();
+    if (m === 'lado') { const w = zonas.find(o => o.k === atual), x = w.x + w.s * D, d = Math.max((COMP / 2 + .35) / (t * a), (ALT / 2 + .6) / t) * 1.04; alvo.set(x, ALT / 2 + .05, -COMP / 2 + .05); pos.set(x + w.s * d, ALT / 2 + .35, -COMP / 2 + .05); }
+    else if (m === 'cima') { const d = Math.max(8.6 / (t * a), 6.3 / t); alvo.set(CX, 0, -2); pos.set(CX, d + 2, -1.99); }
+    else { const d = Math.max(8.9 / (t * a), 6.2 / t); alvo.set(CX, .7, -1.9); pos.set(CX - d * .3, d * .58, -1.9 + d * .86); }
+    anim = { p0: cam.position.clone(), a0: ctl.target.clone(), pos, alvo, t0: performance.now(), ms: ja || calmo ? 1 : 650 };
+  }
+  const ray = new THREE.Raycaster(), mm = new THREE.Vector2(); let dn = null;
+  canvas.addEventListener('pointerdown', e => { dn = anim ? null : [e.clientX, e.clientY]; if (anim) anim.ms = 1; });
+  canvas.addEventListener('pointerup', e => {
+    if (!dn || Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) > 6) return;
+    const r = canvas.getBoundingClientRect(); mm.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(mm, cam);
+    const h = ray.intersectObjects([...zonas.filter(o => o.toque.visible).map(o => o.toque), ...estantes.filter(o => o.g.visible).map(o => o.ponta)])[0]; if (!h) return;
+    const f = h.object.userData.faces; if (f) abrir(f[h.point.x < h.object.position.x ? 0 : 1]); else escolher(h.object.userData.pique);
+  });
+  ctl.addEventListener('change', () => { suja = true; });
+  let w0 = 0, h0 = 0; const u = new THREE.Vector3();
+  const pos = (el, p, ver) => { u.copy(p).project(cam); const f = !ver || u.z > 1 || Math.abs(u.x) > 1 || Math.abs(u.y) > 1; el.style.display = f ? 'none' : ''; if (!f) el.style.transform = `translate(${(u.x + 1) / 2 * w0}px,${(1 - u.y) / 2 * h0}px) translate(-50%,-50%)`; };
+  function quadro() {
+    requestAnimationFrame(quadro); const w = stage.clientWidth, h = stage.clientHeight;
+    if (w && h && (w !== w0 || h !== h0)) { const pri = !w0; w0 = w; h0 = h; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); voar(modo, true); if (pri) cam.position.set(0, 5, 20); suja = true; }
+    if (anim) { const k = Math.min(1, Math.max(0, (performance.now() - anim.t0) / anim.ms)), s = k * k * (3 - 2 * k); cam.position.lerpVectors(anim.p0, anim.pos, s); ctl.target.lerpVectors(anim.a0, anim.alvo, s); if (k === 1) anim = null; suja = true; }
+    if (!suja || !w0) return; ctl.update(); R.render(S, cam); suja = false;
+    ruas.forEach(o => { o.p.y = modo === 'cima' ? ALT : .05; pos(o.el, o.p, !atual); }); aps.forEach(o => pos(o.el, o.p, !!atual)); pos(porta, portaP, !atual);
+  }
+  cena = { pintar, voar }; pintar(); requestAnimationFrame(quadro);
+  document.fonts?.load?.('800 40px "Inter Tight"').then(() => { estantes.forEach(e => { e.ponta.material.map.dispose(); e.ponta.material.map = placa(e.faces); }); suja = true; }).catch(() => {});
+}
+
+// ---------- entrada ----------
+function entrar(erro) { $('app').hidden = true; $('fEntrar').hidden = false; $('mEntrar').hidden = !erro; $('mEntrar').textContent = erro || ''; $('iNome').value = guarda.get('ultimoNome') || ''; }
+function comecar() {
+  $('fEntrar').hidden = true; $('app').hidden = false; tudo();
+  if (!cena) { if (window.THREE && THREE.OrbitControls) montar(); else $('aviso').textContent = 'O mapa 3D não carregou. A lista continua funcionando.'; }
+  const c = (location.hash.match(/^#pique=(\d{3})$/) || [])[1]; if (PIQUES.includes(c)) escolher(c);
+  ler();
+}
+$('fEntrar').addEventListener('submit', async e => {
+  e.preventDefault(); const s = { nome: $('iNome').value.trim(), pin: $('iPin').value.trim() };
+  try { const j = await api('entrar', s); if (!j.ok) return entrar(j.erro); sessao = { nome: j.nome, pin: s.pin }; guarda.set('sessao', sessao); $('iPin').value = ''; comecar(); } catch (err) { entrar('Sem conexão. Tente de novo.'); }
+});
+setInterval(ler, 15000); document.addEventListener('visibilitychange', ler);
+if (window.manterAtualizada) manterAtualizada(() => !q && !atual && !(document.activeElement && document.activeElement.tagName === 'INPUT'));
+sessao ? comecar() : entrar();
+}
+</script>
+</body>
+</html>

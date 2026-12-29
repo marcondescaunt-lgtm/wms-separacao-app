@@ -56,6 +56,10 @@ button.st{border:0}
 .scanbox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .scan{font-size:22px;font-family:ui-monospace,Consolas,Menlo,monospace;min-height:60px;border-color:var(--verde)}
 .lista{overflow:auto;margin-top:12px;flex:1;min-height:120px}
+.abas{display:flex;gap:8px;margin-top:12px}
+.abas button{flex:1;min-height:48px;border-radius:12px;border:2px solid var(--linha);background:var(--card);color:var(--sub);font-weight:600}
+.abas button.on{border-color:#2a3a8c;color:#2a3a8c;background:#eef2ff}
+.card.emb{border-style:dashed}
 .card{display:block;width:100%;text-align:left;background:var(--card);border:2px solid var(--linha);border-radius:14px;padding:10px 14px;margin:0 0 8px;min-height:auto;font-weight:400;color:var(--ink)}
 .card:hover{border-color:var(--verde)}
 .card .l1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
@@ -128,6 +132,7 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
     <div id="mEntrar"></div>
     <button class="prim grande" style="margin-top:18px">Entrar</button>
   </form>
+  <p class="versao" style="color:var(--sub);font-size:13px"></p>
 </section>
 
 <!-- Caixa -->
@@ -154,11 +159,16 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
 
     <!-- sem pedido aberto -->
     <div class="col" id="vLista" style="flex:1">
+      <div class="abas">
+        <button type="button" class="on" id="abaEmbalar">Para embalar</button>
+        <button type="button" id="abaEmbalados">Já embalados (reimprimir etiqueta)</button>
+      </div>
       <div style="display:flex;align-items:center;gap:8px;margin-top:12px">
         <div id="contLista" style="flex:1;color:var(--sub);font-size:15px">Carregando pedidos…</div>
         <button class="sec" id="btAtualizar">Atualizar</button>
       </div>
       <div class="lista" id="lista"></div>
+      <p class="versao" style="color:var(--sub);font-size:13px;margin:12px 0 0"></p>
     </div>
 
     <!-- pedido aberto -->
@@ -200,12 +210,23 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
 
 <dialog id="dConfig">
   <h3>Configurar este computador</h3>
-  <label for="cNome">Nome deste checkout (aparece no vídeo)</label>
-  <input id="cNome" placeholder="Balcão 1">
+  <label for="cNome">Nome deste computador (ex.: Checkout 1, Checkout 2). Vai no vídeo e no registro de cada pedido</label>
+  <input id="cNome" placeholder="Checkout 1">
   <label for="cCam">Webcam</label>
   <select id="cCam"></select>
   <label class="chk"><input type="checkbox" id="cMic"> Gravar o som também (microfone da webcam)</label>
   <label class="chk"><input type="checkbox" id="cNfe"> Ao finalizar, gerar a NF-e e imprimir a etiqueta única</label>
+  <label class="chk"><input type="checkbox" id="cLonge"> A Zebra fica em outro computador (a etiqueta sai lá)</label>
+  <div id="cLongeBox" hidden>
+    <label for="cDestino">Nome do computador que tem a Zebra (igual ao "Nome deste computador" de lá)</label>
+    <input id="cDestino" placeholder="Checkout 1">
+  </div>
+  <div id="cPcBox" hidden>
+    <label class="chk"><input type="checkbox" id="cIniciar"> Abrir o Checkout Caunt sozinho quando ligar o computador</label>
+    <label class="chk"><input type="checkbox" id="cTv"> Mostrar o painel da TV na segunda tela (tela cheia)</label>
+    <p class="dica" id="cTvDica"></p>
+  </div>
+  <p class="dica" id="cLongeDica">Neste computador com a Zebra, o programa também imprime as etiquetas que o outro checkout mandar, enquanto estiver aberto e logado.</p>
   <label>Pasta onde os vídeos ficam salvos</label>
   <div style="display:flex;gap:8px;align-items:center">
     <div id="cPasta" style="flex:1;color:var(--sub)">Nenhuma pasta escolhida</div>
@@ -232,7 +253,9 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
   </div>
 </dialog>
 
-<script src="etiqueta.js?v=2"></script>
+<script src="etiqueta.js?v=3"></script>
+<script src="../etiqueta-pdf.js?v=4"></script>
+<script src="../atualizar.js?v=1"></script>
 <script>
 'use strict';
 const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-checkout-api';
@@ -243,8 +266,9 @@ const loja = { get(k, d) { try { const v = localStorage.getItem('ck_' + k); retu
   set(k, v) { try { localStorage.setItem('ck_' + k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem('ck_' + k); } catch (e) {} } };
 
 let sessao = loja.get('sessao', null);
+let embalados = [], aba = 'embalar';
 let pedidos = [], atual = null, bip = {}, erros = 0, inicio = 0, eventos = [], ocupado = false, timerLista = null;
-let cfg = Object.assign({ nome: 'Balcão 1', cam: '', mic: true, nfe: true }, loja.get('cfg', {}));
+let cfg = Object.assign({ nome: 'Balcão 1', cam: '', mic: true, nfe: true, longe: false, destino: '' }, loja.get('cfg', {}));
 let fase = 'bipando'; // bipando | etiqueta
 
 // ---------- som ----------
@@ -262,9 +286,22 @@ function som(tipo) {
 }
 
 // ---------- API ----------
-async function api(acao, dados = {}) {
-  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, ...dados }) });
+// Zebra compartilhada (22/12): o computador sem Zebra manda a etiqueta para esta fila e o computador com a Zebra imprime.
+const API_IMP = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-impressao';
+// 29/12 (Marcondes): os pedidos do TikTok da Blend separados no coletor também são conferidos aqui. Eles ficam em outro fluxo do n8n,
+// que não muda o Bling nem emite nota (a nota da Blend sai sozinha, pela filial). Nunca chamar 'nfe' para eles.
+const API_BLEND = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-separacao-tiktok-blend', LOJA_BLEND = 'TikTok Blend';
+const apiPedido = (p, acao, dados) => p && p.loja === LOJA_BLEND ? api('conf-' + acao, dados, API_BLEND) : api(acao, dados);
+let blend = [], blendT = 0;
+async function listaBlend(forcar) {
+  if (!forcar && Date.now() - blendT < 12e3) return blend;
+  blendT = Date.now();
+  try { const r = await api('conf-listar', {}, API_BLEND); if (r.ok) blend = r.pedidos || []; } catch (e) {} // se falhar, a lista da Caunt continua normal
+  return blend;
+}
+async function api(acao, dados = {}, url = API) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, estacao: cfg.nome || '', ...dados }) });
   let j = null;
   try { j = await r.json(); } catch (e) {}
   if (!j) throw new Error('O servidor não respondeu direito (HTTP ' + r.status + ').');
@@ -422,7 +459,7 @@ function nomeVideo(sufixo = '') {
   const d = new Date(), p = n => String(n).padStart(2, '0');
   const limpa = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
   const lojaNum = atual.numeroLoja ? `_${limpa(atual.loja)}-${limpa(atual.numeroLoja)}` : `_${limpa(atual.loja)}`;
-  return `pedido-${atual.numero}${lojaNum}_${d.toLocaleDateString('sv-SE')}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}_${limpa(sessao.nome)}${sufixo}`;
+  return `pedido-${atual.numero}${lojaNum}_${d.toLocaleDateString('sv-SE')}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}_${limpa(sessao.nome)}_${limpa(cfg.nome)}${sufixo}`;
 }
 
 // ---------- estado do topo ----------
@@ -460,6 +497,67 @@ async function abrirCaixa() {
   foco();
 }
 
+// ---------- Zebra compartilhada: este computador imprime as etiquetas que o outro checkout mandar ----------
+// Só roda no programa Checkout Caunt (que imprime direto na Zebra) e quando este computador não manda para outro.
+const filaFeitas = new Set();
+let filaOcupada = false;
+async function pegarDaFila() {
+  if (filaOcupada || !sessao || cfg.longe || !(window.caixaDesktop && window.caixaDesktop.imprimirZpl)) return;
+  filaOcupada = true;
+  try {
+    const r = await api('pegar', {}, API_IMP);
+    for (const e of (r && r.ok && r.etiquetas) || []) {
+      if (filaFeitas.has(e.id)) continue;
+      filaFeitas.add(e.id);
+      // etiqueta esquecida na fila (ex.: o programa ficou fechado) não sai horas depois sem ninguém pedir
+      if (Date.now() - new Date(e.criado).getTime() > 30 * 60e3) { await api('feito', { id: e.id, ok: false, erro: 'expirou: ficou mais de 30 min na fila' }, API_IMP).catch(() => {}); continue; }
+      let ok = true, erro = '';
+      try { await window.caixaDesktop.imprimirZpl(e.zpl); }
+      catch (err) { ok = false; erro = String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); }
+      await api('feito', { id: e.id, ok, erro }, API_IMP).catch(() => {});
+      $('salvos').innerHTML = ok ? `Zebra: etiqueta ${e.pedido === 'teste' ? 'de teste' : 'do pedido ' + esc(e.pedido)} do ${esc(e.origem || 'outro checkout')} impressa aqui às ${new Date().toLocaleTimeString('pt-BR').slice(0, 5)}.`
+        : `<b>Atenção:</b> a etiqueta do pedido ${esc(e.pedido)} do ${esc(e.origem || 'outro checkout')} não imprimiu aqui: ${esc(erro)}`;
+    }
+  } catch (e) {}
+  finally { filaOcupada = false; }
+}
+// 29/12: com a janela do Checkout escondida atrás de outra, o Windows/Chromium só deixa setInterval rodar 1 vez por minuto, e a etiqueta
+// da separação esperava até 1 min na fila. O relógio num Worker não é freado: a fila é vista a cada 4 s mesmo com a janela escondida.
+function relogio(fn, ms) {
+  let reserva = 0; const comum = () => { if (!reserva) reserva = setInterval(fn, ms); };
+  try {
+    const w = new Worker(URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`], { type: 'text/javascript' })));
+    w.onmessage = () => fn(); w.onerror = comum;
+  } catch (e) { comum(); }
+}
+relogio(pegarDaFila, 4e3);
+
+// ---------- etiqueta que o celular não terminou (23/12) ----------
+// O separador bipa a última peça e guarda o celular: com a tela apagada ele para antes de mandar a etiqueta. O computador da Zebra
+// termina as que ficaram mais de 1 min paradas. O servidor nunca emite duas notas e avisa se a etiqueta já saiu ou se já foi conferido.
+const ZEBRA_SEPARACAO = /^\s*checkout 1\s*$/i; // o mesmo destino que o celular usa
+let terminando = false;
+async function terminarParadas() {
+  if (terminando || !sessao || cfg.longe || !ZEBRA_SEPARACAO.test(cfg.nome || '') || !(window.caixaDesktop && window.caixaDesktop.imprimirZpl)) return;
+  terminando = true;
+  try {
+    const l = await api('listar');
+    for (const p of (l.ok && l.pedidos || []).filter(x => x.semEtiqueta)) {
+      if (atual && atual.id === p.id) continue; // já está sendo conferido aqui: a etiqueta sai no Finalizar
+      const nf = await api('nfe', { pedidoId: p.id, antes: true, seNova: true });
+      if (!nf.ok || nf.jaImpressa || !nf.autorizada) continue; // tenta de novo na próxima volta
+      if (atual && atual.id === p.id) continue;
+      const et = await api('etiqueta', { pedidoId: p.id, nfeId: nf.nfeId });
+      if (!et.ok || !et.pronta || (!et.soDanfe && !et.zpl)) continue;
+      const danfe = { ...et.danfe, pedido: p.numero };
+      const zpl = et.soDanfe ? EtiquetaUnica.montarSoDanfe(danfe) : await EtiquetaUnica.montarEtiquetaUnica(et.zpl, danfe);
+      await api('enviar', { destino: cfg.nome, zpl, pedido: String(p.numero) }, API_IMP);
+    }
+  } catch (e) {}
+  finally { terminando = false; }
+}
+relogio(terminarParadas, 20e3);
+
 // ---------- lista de pedidos ----------
 // Atualiza sozinha a cada 5 s (só com nenhum pedido aberto e a janela à vista) e quando a janela volta a aparecer.
 // O servidor guarda a lista do Bling por 45 s e junta na hora o que o coletor acabou de separar: o pedido bipado no
@@ -470,26 +568,111 @@ async function carregarLista(forcar) {
   if (carregandoLista) return;
   carregandoLista = true;
   try {
-    const r = await api('listar', forcar ? { forcarLista: true } : {});
+    const [r, daBlend] = await Promise.all([api('listar', forcar ? { forcarLista: true } : {}), listaBlend(forcar)]);
     if (!r.ok) { if (/PIN/.test(r.erro || '')) { loja.del('sessao'); location.reload(); } throw new Error(r.erro); }
-    pedidos = r.pedidos || [];
-    const sep = pedidos.filter(p => p.separado).length;
-    const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    $('contLista').textContent = (pedidos.length ? `${sep} separados prontos para embalar · ${pedidos.length - sep} ainda em Separar` : 'Nenhum pedido esperando.') + ` · atualizado ${hora}`;
-    $('lista').innerHTML = pedidos.length ? pedidos.map(p => `
-      <button class="card" data-id="${p.id}">
-        <div class="l1"><span class="num">${esc(p.numero)}</span>
-          <span>${p.separado ? '<span class="tag sep">Separado</span>' : '<span class="tag nsep">Ainda em Separar</span>'}<span class="tag loja">${esc(p.loja)}${p.numeroLoja ? ' ' + esc(p.numeroLoja) : ''}</span>${p.reserva ? `<span class="tag res">Com ${esc(p.reserva)}</span>` : ''}</span></div>
-        <div class="l2">${esc(p.cliente)}${p.cliente ? ' · ' : ''}${esc(String(p.data || '').split('-').reverse().join('/'))}${p.separadoEm ? ' · separado às ' + new Date(p.separadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}</div>
-      </button>`).join('') : '<div class="vazio">Nada para embalar agora.</div>';
+    embalados = r.embalados || [];
+    // o que acabou de ser separado na Blend também vem, só com o número, na lista da Caunt: vale o da Blend
+    const idsBlend = new Set(daBlend.concat(embalados.filter(p => p.loja === LOJA_BLEND)).map(p => String(p.id))), jaFoi = new Set(embalados.map(p => String(p.id)));
+    pedidos = (r.pedidos || []).filter(p => !idsBlend.has(String(p.id)));
+    if (daBlend.length) pedidos = pedidos.concat(daBlend.filter(p => !jaFoi.has(String(p.id))))
+      .sort((a, b) => (b.separado - a.separado) || String(b.separadoEm || '').localeCompare(String(a.separadoEm || '')));
+    listaHora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    desenharLista();
   } catch (e) { $('contLista').textContent = 'Não consegui carregar: ' + e.message; }
   finally { carregandoLista = false; }
 }
-$('lista').onclick = e => { const b = e.target.closest('.card'); if (b) abrir(Number(b.dataset.id)); };
+let listaHora = '';
+const horaCurta = iso => iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+function desenharLista() {
+  $('abaEmbalar').classList.toggle('on', aba === 'embalar'); $('abaEmbalados').classList.toggle('on', aba === 'embalados');
+  $('abaEmbalar').textContent = `Para embalar (${pedidos.length})`;
+  $('abaEmbalados').textContent = `Já embalados (${embalados.length}) · reimprimir`;
+  if (aba === 'embalados') {
+    $('contLista').textContent = 'Conferidos aqui nos últimos 2 dias. Toque num pedido para imprimir a mesma etiqueta de novo.' + (listaHora ? ` · atualizado ${listaHora}` : '');
+    $('lista').innerHTML = embalados.length ? embalados.map(p => `
+      <button class="card emb" data-id="${p.id}" data-emb="1">
+        <div class="l1"><span class="num">${esc(p.numero)}</span>
+          <span><span class="tag sep">Embalado</span><span class="tag loja">${esc(p.loja)}</span></span></div>
+        <div class="l2">${p.cliente ? esc(p.cliente) + ' · ' : ''}${esc(new Date(p.em).toLocaleDateString('pt-BR'))} às ${esc(horaCurta(p.em))}${p.operador ? ' · ' + esc(p.operador) : ''}${p.estacao ? ' · ' + esc(p.estacao) : ''}</div>
+      </button>`).join('') : '<div class="vazio">Nenhum pedido embalado nos últimos 2 dias.</div>';
+    return;
+  }
+  const sep = pedidos.filter(p => p.separado).length;
+  $('contLista').textContent = (pedidos.length ? `${sep} separados prontos para embalar · ${pedidos.length - sep} ainda em Separar` : 'Nenhum pedido esperando.') + (listaHora ? ` · atualizado ${listaHora}` : '');
+  $('lista').innerHTML = pedidos.length ? pedidos.map(p => `
+      <button class="card" data-id="${p.id}">
+        <div class="l1"><span class="num">${esc(p.numero)}</span>
+          <span>${p.separado ? '<span class="tag sep">Separado</span>' : '<span class="tag nsep">Ainda em Separar</span>'}${p.comNota ? '<span class="tag sep">Etiqueta já saiu</span>' : ''}<span class="tag loja">${esc(p.loja)}${p.numeroLoja ? ' ' + esc(p.numeroLoja) : ''}</span>${p.reserva ? `<span class="tag res">Com ${esc(p.reserva)}</span>` : ''}</span></div>
+        <div class="l2">${esc(p.cliente)}${p.cliente ? ' · ' : ''}${esc(String(p.data || '').split('-').reverse().join('/'))}${p.separadoEm ? ' · separado às ' + horaCurta(p.separadoEm) : ''}</div>
+      </button>`).join('') : '<div class="vazio">Nada para embalar agora.</div>';
+}
+$('abaEmbalar').onclick = () => { aba = 'embalar'; desenharLista(); foco(); };
+$('abaEmbalados').onclick = () => { aba = 'embalados'; desenharLista(); foco(); };
+$('lista').onclick = e => {
+  const b = e.target.closest('.card'); if (!b) return;
+  if (b.dataset.emb) { const p = embalados.find(x => String(x.id) === b.dataset.id); if (p) pedirReimpressao(p); return; }
+  abrir(Number(b.dataset.id));
+};
+function acharEmbalado(txt) {
+  const t = String(txt).trim().replace(/^#/, '').toUpperCase();
+  return embalados.find(p => String(p.numero) === t) || null;
+}
+async function pedirReimpressao(p) {
+  if (ocupado || atual) return;
+  if (!(await confirma(`Reimprimir a etiqueta do pedido ${p.numero}?`,
+    'Imprime de novo a mesma etiqueta com o DANFE, da nota que já foi emitida. Não emite outra nota nem gera outro envio.', 'Reimprimir'))) return foco();
+  reimprimir(p);
+}
+// Reimpressão: só lê a nota que já existe (soLer: o servidor nunca gera nem envia nota nesse caminho) e a mesma etiqueta do Bling.
+async function reimprimir(p) {
+  if (ocupado || atual) return;
+  ocupado = true;
+  try {
+    if (p.loja === LOJA_BLEND) {
+      msg('mScan', `Pedido ${p.numero}: buscando a etiqueta…`, 'info');
+      let et, nfeId;
+      for (let t = 1; ; t++) { et = await api('etiqueta', { pedidoId: p.id, repete: true, nfeId }, API_BLEND); if (!et.ok || et.danfe || et.semNota || t > 3) break; nfeId = et.nfeId || nfeId; await espera(2000); }
+      if (!et.ok || !et.pronta) throw new Error(et.erro || et.aviso || 'A etiqueta não veio.');
+      zplAtual = await EtiquetaPdf.paraZpl(et.pdf, et.rastreio, et.danfe); pngAtual = '';
+      await imprimir(p.numero);
+      const falhou = $('psImp').classList.contains('erro'), txt = $('psImp').querySelector('small'); zplAtual = ''; pngAtual = '';
+      if (falhou) throw new Error('A impressão falhou: ' + (txt ? txt.textContent : ''));
+      return msg('mScan', `Etiqueta do pedido ${p.numero} enviada de novo para a Zebra.`, 'ok');
+    }
+    msg('mScan', `Pedido ${p.numero}: buscando a nota…`, 'info');
+    let nf;
+    for (let t = 1; ; t++) { nf = await api('nfe', { pedidoId: p.id, soLer: true }); if (nf.ok && nf.ocupado && t < 5) { await espera(2000 * t); continue; } break; }
+    if (!nf.ok) throw new Error(nf.erro || 'Não achei a nota deste pedido.');
+    if (!nf.autorizada) throw new Error(nf.ocupado ? 'O Bling está ocupado. Tente de novo em alguns segundos.' : `A nota ${nf.nfeNumero || ''} ainda não está autorizada.`);
+    msg('mScan', `Pedido ${p.numero}: buscando a etiqueta da nota ${nf.nfeNumero}…`, 'info');
+    let et;
+    for (let t = 1; ; t++) { et = await api('etiqueta', { pedidoId: p.id, nfeId: nf.nfeId }); if (et.ok && !et.pronta && t < 5) { await espera(3000); continue; } break; }
+    if (!et.ok) throw new Error(et.erro || 'A etiqueta não veio.');
+    if (!et.pronta) throw new Error(et.aviso || 'O Bling não devolveu a etiqueta agora. Tente de novo em alguns segundos.');
+    let zpl;
+    if (et.soDanfe && et.local) zpl = EtiquetaUnica.montarSoDanfe(et.danfe);
+    else if (et.soDanfe) { const ml = await etiquetaMlBling(nf.nfeId); zpl = ml.zpl || EtiquetaUnica.montarSoDanfe(et.danfe); }
+    else { if (!et.zpl) throw new Error(et.aviso || 'A etiqueta não veio em ZPL; imprima pelo Bling.'); zpl = await EtiquetaUnica.montarEtiquetaUnica(et.zpl, et.danfe); }
+    zplAtual = zpl; pngAtual = '';
+    await imprimir(p.numero);
+    const falhou = $('psImp').classList.contains('erro');
+    const txt = $('psImp').querySelector('small'); 
+    zplAtual = ''; pngAtual = '';
+    if (falhou) throw new Error('A impressão falhou: ' + (txt ? txt.textContent : ''));
+    msg('mScan', `Etiqueta do pedido ${p.numero} (NF ${nf.nfeNumero}) impressa de novo.`, 'ok');
+  } catch (e) { som('erro'); msg('mScan', `Pedido ${p.numero}: ${e.message}`); }
+  finally { ocupado = false; foco(); }
+}
 $('btAtualizar').onclick = () => carregarLista(true).then(foco);
 
+// Etiqueta que saiu na separação (22/12): serve qualquer código dela (nº do pedido, chave da nota ou rastreio).
+function pedidoDaEtiqueta(t) {
+  return pedidos.find(p => (p.chave && p.chave === t.replace(/\D/g, '')) || (p.rastreio && t.includes(String(p.rastreio).toUpperCase()))) || null;
+}
 function acharPedido(txt) {
   const t = String(txt).trim().replace(/^#/, '').toUpperCase();
+  const daEtq = pedidoDaEtiqueta(t);
+  if (daEtq) return daEtq;
   return pedidos.find(p => String(p.numero) === t) || pedidos.find(p => String(p.numeroLoja).replace(/^#/, '').toUpperCase() === t) || null;
 }
 
@@ -498,7 +681,7 @@ async function abrir(id, forcar = false) {
   if (ocupado || atual) return;
   ocupado = true; msg('mScan', 'Abrindo o pedido…', 'info');
   try {
-    const r = await api('abrir', { pedidoId: id, forcar });
+    const r = await apiPedido(pedidos.find(x => x.id === id), 'abrir', { pedidoId: id, forcar });
     if (!r.ok) {
       msg('mScan', '');
       if (r.reservado && await confirma('Pedido aberto em outro checkout', `${r.erro} Abrir aqui mesmo assim?`, 'Abrir aqui')) { ocupado = false; return abrir(id, true); }
@@ -506,7 +689,7 @@ async function abrir(id, forcar = false) {
       return;
     }
     msg('mScan', '');
-    atual = r.pedido; bip = {}; erros = 0; eventos = []; inicio = Date.now();
+    atual = r.pedido; { const l = pedidos.find(x => x.id === atual.id) || {}; atual.chave = l.chave || ''; atual.rastreio = atual.rastreio || l.rastreio || ''; } bip = {}; erros = 0; eventos = []; inicio = Date.now();
     if (!stream) await ligarCamera();
     comecarGravacao();
     if (!stream) msg('mScan', 'Sem webcam: este pedido NÃO está sendo filmado.', 'erro');
@@ -515,10 +698,23 @@ async function abrir(id, forcar = false) {
     $('pCli').innerHTML = `${esc(atual.cliente)} <span class="tag loja">${esc(atual.loja)}${atual.numeroLoja ? ' ' + esc(atual.numeroLoja) : ''}</span>${atual.separado ? '' : '<span class="tag nsep">Não passou pela separação</span>'}${atual.servico ? '<br>Envio: ' + esc(atual.servico) : ''}${atual.obs ? '<br>Obs.: ' + esc(atual.obs) : ''}`;
     $('iScan').placeholder = 'Bipe a peça';
     som('ok'); desenharItens();
+    if (atual.comNota && atual.loja !== LOJA_BLEND) conferirNota(atual); // o da Blend já veio conferido do Bling ao abrir
   } catch (e) { msg('mScan', 'Sem conexão com o servidor: ' + e.message); }
   finally { ocupado = false; foco(); }
 }
 
+// A nota deste pedido já saiu na separação: confere se ela continua valendo (pode ter sido cancelada no Bling). Só lê, nunca emite.
+async function conferirNota(p) {
+  for (let t = 1; t <= 4; t++) {
+    let r = null;
+    try { r = await api('nfe', { pedidoId: p.id, soLer: true }); } catch (e) {}
+    if (atual !== p) return;
+    if (r && r.ok && r.autorizada) return;
+    if (r && !r.ok) { p.notaRuim = r.erro || 'A nota deste pedido não está autorizada.'; som('erro'); desenharItens(); await alerta('NÃO DESPACHE', p.notaRuim); return; }
+    await espera(2000 * t);
+    if (atual !== p) return;
+  }
+}
 function faltando() {
   const precisa = {};
   for (const i of atual.itens) precisa[norm(i.codigo)] = (precisa[norm(i.codigo)] || 0) + i.quantidade;
@@ -538,8 +734,8 @@ function desenharItens(ultimo) {
   }).join('');
   $('pProg').style.width = tot ? (feitas / tot * 100) + '%' : '0';
   const completo = tot > 0 && feitas === tot && Object.keys(bip).every(c => bip[c] === (precisa[c] || 0));
-  $('btFinalizar').disabled = !completo;
-  $('dicaFim').textContent = completo ? 'Tudo bipado. Feche a caixa na frente da câmera e aperte Finalizar (ou Enter).' : 'Bipe cada peça. Quando tudo estiver bipado e a caixa fechada, aperte Finalizar.';
+  $('btFinalizar').disabled = !completo || !!atual.notaRuim;
+  $('dicaFim').textContent = atual.notaRuim ? 'Não despache: ' + atual.notaRuim : completo && atual.comNota ? 'Tudo bipado. Cole a etiqueta que veio com as peças, feche a caixa na frente da câmera e aperte Finalizar (ou Enter).' : completo ? 'Tudo bipado. Feche a caixa na frente da câmera e aperte Finalizar (ou Enter).' : 'Bipe cada peça. Quando tudo estiver bipado e a caixa fechada, aperte Finalizar.';
   return completo;
 }
 
@@ -552,7 +748,8 @@ $('fScan').onsubmit = async e => {
     if (!v) return;
     let p = acharPedido(v);
     if (!p) { msg('mScan', 'Procurando o pedido…', 'info'); await carregarLista(true); p = acharPedido(v); msg('mScan', ''); }
-    if (!p) { som('erro'); return alerta('Pedido não encontrado', `O pedido ${v} não está em Separado nem em Separar (Varejo, Shopify e Mercado Livre). Confira o número.`); }
+    if (!p) { const e = acharEmbalado(v); if (e) return pedirReimpressao(e); }
+    if (!p) { som('erro'); return alerta('Pedido não encontrado', `O pedido ${v} não está em Separado nem em Separar (Varejo, Shopify, Mercado Livre e TikTok Blend). Confira o número.`); }
     return abrir(p.id);
   }
   if (fase === 'etiqueta') {
@@ -564,6 +761,14 @@ $('fScan').onsubmit = async e => {
   if (!v) { if (!$('btFinalizar').disabled) finalizar(); return; }
   const c = norm(v), precisa = faltando();
   const hora = new Date().toLocaleTimeString('pt-BR');
+  // bipou uma etiqueta de pedido no meio da conferência: não é peça errada
+  if (!precisa[c]) {
+    const cod = v.replace(/^#/, '').toUpperCase();
+    const desta = cod === String(atual.numero) || (atual.chave && atual.chave === cod.replace(/\D/g, '')) || (atual.rastreio && cod.includes(String(atual.rastreio).toUpperCase()));
+    if (desta) { msg('mScan', `Esta é a etiqueta do pedido ${atual.numero}, que já está aberto. Bipe as peças.`, 'info'); return; }
+    const outro = pedidoDaEtiqueta(cod) || pedidos.find(p => String(p.numero) === cod);
+    if (outro) { som('erro'); return alerta('ETIQUETA DE OUTRO PEDIDO', `Esta etiqueta é do pedido ${outro.numero}, e o pedido aberto é o ${atual.numero}. Confira se as peças e a etiqueta não foram trocadas.`); }
+  }
   if (!precisa[c]) {
     erros++; eventos.push(`${hora} ERRADA ${v}`); ultimoEvento = { t: Date.now(), ok: false, txt: `PEÇA ERRADA ${v}` };
     som('erro'); return alerta('PEÇA ERRADA', `O código ${v} não é deste pedido. Tire a peça da caixa.`);
@@ -580,16 +785,30 @@ $('fScan').onsubmit = async e => {
 
 // ---------- finalizar e cancelar ----------
 async function finalizar() {
-  if (ocupado || !atual || fase !== 'bipando') return;
-  ocupado = true; $('btFinalizar').disabled = true; msg('mScan', 'Mudando para Conferido no Bling…', 'info');
+  if (ocupado || !atual || atual.notaRuim || fase !== 'bipando') return;
+  ocupado = true; $('btFinalizar').disabled = true; msg('mScan', atual.loja === LOJA_BLEND ? 'Gravando a conferência…' : 'Mudando para Conferido no Bling…', 'info');
   const p = atual, segundos = Math.round((Date.now() - inicio) / 1000);
   p.video = nomeVideo();
   try {
-    const r = await api('concluir', { pedidoId: p.id, numero: String(p.numero), loja: p.loja, bipados: bip, erros, segundos,
-      video: stream ? p.video : '', detalhe: eventos.join('; ') });
+    // Bling ocupado (limite de 3 consultas por segundo, dividido com os outros fluxos): espera e tenta de novo sozinho,
+    // até 5 vezes. Concluir só muda a situação (não emite nota), então repetir é seguro.
+    let r;
+    for (let tent = 1; ; tent++) {
+      r = await apiPedido(p, 'concluir', { pedidoId: p.id, numero: String(p.numero), loja: p.loja, bipados: bip, erros, segundos,
+        video: stream ? p.video : '', detalhe: eventos.join('; ') });
+      if (!r.ok && r.ocupado && tent < 5) { msg('mScan', `Bling ocupado, tentando de novo (${tent + 1} de 5)…`, 'info'); await espera(2000 * tent); continue; }
+      break;
+    }
+    if (!r.ok && r.ocupado) r.erro = 'O Bling ficou ocupado nas 5 tentativas. Espere uns segundos e aperte Finalizar de novo.';
     if (!r.ok) { msg('mScan', ''); som('erro'); ocupado = false; desenharItens(); await alerta('Não deu para finalizar', r.erro); return; }
     ultimoEvento = { t: Date.now(), ok: true, txt: 'CONFERIDO' }; eventos.push(new Date().toLocaleTimeString('pt-BR') + ' CONFERIDO');
     msg('mScan', `Pedido ${p.numero} conferido.`, 'ok'); som('fim');
+    if (r.comNota) {
+      // a nota e a etiqueta já saíram na separação: aqui só confere, sem emitir nem imprimir de novo
+      ocupado = false; await proximo();
+      msg('mScan', `Pedido ${p.numero} conferido. A etiqueta já tinha saído na separação. Se ela sumiu, reimprima em "Já embalados".`, 'ok');
+      return;
+    }
     if (!cfg.nfe || r.semNfe) {
       ocupado = false;
       // loja marcada SEM_NFE no n8n: o checkout só confere (hoje nenhuma; o Mercado Livre emite a nota e imprime só o DANFE)
@@ -640,6 +859,14 @@ async function notaEEtiqueta(p) {
       await espera(5000);
     }
     if (!vivo()) return;
+    if (et.soDanfe && et.local) {
+      // Uber ou retirada (22/12): não há etiqueta de transportadora; sai só o DANFE simplificado com o frete do Uber na nota.
+      zplAtual = EtiquetaUnica.montarSoDanfe(et.danfe);
+      passo('psEtq', 'ok', 'Etiqueta', 'só o DANFE simplificado (Uber ou retirada, sem Correios)');
+      previa(zplAtual);
+      await imprimir();
+      return;
+    }
     if (et.soDanfe) {
       // Mercado Livre: a API não entrega a etiqueta do Mercado Envios; o programa do balcão pega no Bling logado
       // o "DANFE simplificado + etiqueta" do ML. Sem o programa (ou se o Bling recusar) sai só o DANFE.
@@ -724,10 +951,33 @@ async function zebraBP() {
   }
   return null;
 }
-async function imprimir() {
+// Manda a etiqueta para a Zebra do outro computador e espera ele avisar que imprimiu.
+async function imprimirLonge(zpl, pedido, aviso) {
+  const destino = cfg.destino || 'Checkout 1';
+  const r = await api('enviar', { destino, zpl, pedido: String(pedido || '') }, API_IMP);
+  if (!r.ok) throw new Error(r.erro || 'A fila de impressão recusou.');
+  aviso && aviso(`na fila da Zebra do ${destino}…`);
+  const fim = Date.now() + 45e3;
+  while (Date.now() < fim) {
+    await espera(1500);
+    const e = await api('estado', { id: r.id }, API_IMP).catch(() => null);
+    if (e && e.ok && e.status === 'impressa') return destino;
+    if (e && e.ok && e.status === 'erro') throw new Error(`a Zebra do ${destino} deu erro: ${e.erro || 'sem detalhe'}`);
+  }
+  throw new Error(`o ${destino} ainda não pegou a etiqueta. Ela fica na fila e sai lá assim que o Checkout Caunt estiver aberto e logado no ${destino}. Não aperte Imprimir de novo.`);
+}
+async function imprimir(pedido) {
   if (!zplAtual) return;
   passo('psImp', 'rodando', 'Impressão', 'mandando para a Zebra…'); $('btImprimir').disabled = true;
   try {
+    if (cfg.longe) {
+      const ped = (typeof pedido === 'string' || typeof pedido === 'number') ? pedido : (atual && atual.numero);
+      const onde = await imprimirLonge(zplAtual, ped, t => passo('psImp', 'rodando', 'Impressão', t));
+      passo('psImp', 'ok', 'Impressão', 'impressa na Zebra do ' + onde);
+      ultimoEvento = { t: Date.now(), ok: true, txt: 'ETIQUETA IMPRESSA' }; eventos.push(new Date().toLocaleTimeString('pt-BR') + ' ETIQUETA (' + onde + ')');
+      som('ok');
+      return;
+    }
     // programa do Windows (Checkout Caunt): manda o ZPL direto para a fila da Zebra, sem janela
     if (window.caixaDesktop && window.caixaDesktop.imprimirZpl) {
       const r = await window.caixaDesktop.imprimirZpl(zplAtual).catch(err => { throw new Error(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); });
@@ -783,7 +1033,7 @@ async function cancelar(semPerguntar) {
   const blob = await pararGravacao();
   const s = await salvarVideo(blob, nome);
   anotarSalvo(p, s);
-  api('cancelar', { pedidoId: p.id, numero: String(p.numero), loja: p.loja, bipados: bip, erros, segundos: Math.round((Date.now() - inicio) / 1000),
+  apiPedido(p, 'cancelar', { pedidoId: p.id, numero: String(p.numero), loja: p.loja, bipados: bip, erros, segundos: Math.round((Date.now() - inicio) / 1000),
     video: blob ? nome : '', detalhe: eventos.join('; ') }).catch(() => {});
   msg('mScan', `Checkout do pedido ${p.numero} cancelado.`, 'info');
   fechar();
@@ -806,6 +1056,8 @@ $('btCancelar').onclick = () => cancelar(false);
 // ---------- configurar ----------
 async function abrirConfig() {
   $('cNome').value = cfg.nome || ''; $('cMic').checked = !!cfg.mic; $('cNfe').checked = cfg.nfe !== false;
+  configPc();
+  $('cLonge').checked = !!cfg.longe; $('cDestino').value = cfg.destino || ''; mostrarLonge();
   try {
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
     $('cCam').innerHTML = '<option value="">Padrão do computador</option>' + devs.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Câmera ' + (i + 1))}</option>`).join('');
@@ -816,13 +1068,29 @@ async function abrirConfig() {
   $('dConfig').showModal();
 }
 $('btConfig').onclick = abrirConfig;
+// Opções do programa deste computador (22/12): abrir com o Windows e painel da TV na segunda tela. Só no Checkout Caunt 1.2.0+.
+async function configPc() {
+  const d = window.caixaDesktop;
+  if (!d || !d.configPc) { $('cPcBox').hidden = true; return; }
+  try {
+    const c = await d.configPc();
+    $('cIniciar').checked = !!c.iniciar; $('cTv').checked = !!c.tv; $('cPcBox').hidden = false;
+    $('cTvDica').textContent = c.segundaTela ? '' : 'Segunda tela não encontrada agora: o painel abre sozinho quando ela for ligada.';
+  } catch (e) { $('cPcBox').hidden = true; }
+}
+function mostrarLonge() { $('cLongeBox').hidden = !$('cLonge').checked; $('cLongeDica').hidden = $('cLonge').checked; }
+$('cLonge').onchange = mostrarLonge;
 // etiqueta de teste: confere a impressão direta sem bipar e sem emitir nota
 $('btTesteImp').onclick = async () => {
   const agora = new Date().toLocaleString('pt-BR');
   const zpl = `^XA^CI28^PW800^LL1200^FO40,40^GB720,1120,6^FS^CF0,70^FO80,120^FDTESTE DE IMPRESSAO^FS^CF0,45^FO80,230^FDCheckout Caunt - ${cfg.nome || ''}^FS^FO80,300^FD${agora}^FS^FO80,420^BCN,160,Y,N,N^FD123456789^FS^CF0,40^FO80,700^FDSe saiu sem abrir janela,^FS^FO80,760^FDa impressao direta funciona.^FS^XZ`;
   const bt = $('btTesteImp'); bt.disabled = true; $('cTeste').textContent = 'Mandando para a impressora…';
   try {
-    if (window.caixaDesktop && window.caixaDesktop.imprimirZpl) {
+    if ($('cLonge').checked) {
+      cfg.longe = true; cfg.destino = $('cDestino').value.trim() || 'Checkout 1'; cfg.nome = $('cNome').value.trim() || cfg.nome;
+      const onde = await imprimirLonge(zpl, 'teste', t => { $('cTeste').textContent = 'Etiqueta de teste ' + t; });
+      $('cTeste').textContent = `Etiqueta de teste impressa na Zebra do ${onde}.`;
+    } else if (window.caixaDesktop && window.caixaDesktop.imprimirZpl) {
       const r = await window.caixaDesktop.imprimirZpl(zpl).catch(err => { throw new Error(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); });
       $('cTeste').textContent = 'Etiqueta de teste enviada direto para ' + (r.impressora || 'a Zebra') + '.';
     } else {
@@ -843,8 +1111,11 @@ $('btTesteImp').onclick = async () => {
 $('btPasta').onclick = escolherPasta;
 $('btConfigOk').onclick = async () => {
   const mudouCam = cfg.cam !== $('cCam').value || cfg.mic !== $('cMic').checked;
-  cfg = { nome: $('cNome').value.trim() || 'Balcão 1', cam: $('cCam').value, mic: $('cMic').checked, nfe: $('cNfe').checked };
+  cfg = { nome: $('cNome').value.trim() || 'Balcão 1', cam: $('cCam').value, mic: $('cMic').checked, nfe: $('cNfe').checked,
+    longe: $('cLonge').checked, destino: $('cDestino').value.trim() || 'Checkout 1' };
   loja.set('cfg', cfg); $('dConfig').close(); mostrar(true);
+  if (!$('cPcBox').hidden && window.caixaDesktop && window.caixaDesktop.salvarConfigPc)
+    window.caixaDesktop.salvarConfigPc({ iniciar: $('cIniciar').checked, tv: $('cTv').checked }).catch(() => {});
   if (mudouCam && !atual) await ligarCamera();
   foco();
 };
@@ -862,6 +1133,10 @@ let pedidoInstalar = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; $('btInstalar').hidden = false; });
 $('btInstalar').onclick = async () => { if (!pedidoInstalar) return; pedidoInstalar.prompt(); await pedidoInstalar.userChoice; pedidoInstalar = null; $('btInstalar').hidden = true; };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// Tela nova publicada: recarrega sozinha, só sem pedido aberto, sem impressão andando e sem nada sendo digitado.
+if (window.manterAtualizada) manterAtualizada(() => !atual && !ocupado && !filaOcupada && !terminando && !carregandoLista && !$('alerta').classList.contains('on') && !document.querySelector('dialog[open]')
+  && !$('iScan').value && (sessao || !($('iNome').value || $('iPin').value)), v => { for (const e of document.querySelectorAll('.versao')) e.textContent = 'Tela publicada em ' + v; });
 
 // ---------- início ----------
 (async () => {
