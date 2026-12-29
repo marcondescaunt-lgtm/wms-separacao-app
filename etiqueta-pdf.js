@@ -30,19 +30,17 @@ window.EtiquetaPdf = (() => {
     if (x1 < 0) throw new Error('a etiqueta veio em branco.');
     return [x0, y0, x1 + 1, y1 + 1];
   }
-  // compressão ASCII da Zebra: G..Y = 1 a 19 repetições, g..z = 20 a 400; "," completa com 0, ":" repete a linha
-  function vezes(n) { let s = ''; while (n >= 420) { s += 'z'; n -= 400; } if (n >= 20) { s += String.fromCharCode(102 + Math.floor(n / 20)); n %= 20; } if (n) s += String.fromCharCode(70 + n); return s; }
+  // 29/12: a etiqueta inteira num ^GF só, com a compressão ASCII, era aceita pelo Windows e não saiu no papel (58133 e 58300).
+  // Agora vai em faixas baixas e em hexadecimal simples, igual aos logos da etiqueta única, que essa Zebra já imprime.
+  const FAIXA = 48, HEX = '0123456789ABCDEF';
   function grafico(p, larg, alt) {
-    const npl = larg / 8; let out = '', antes = null;
-    for (let y = 0; y < alt; y++) {
-      let hex = '';
-      for (let x = 0; x < larg; x += 4) { const i = y * larg + x; hex += ((p[i] << 3) | (p[i + 1] << 2) | (p[i + 2] << 1) | p[i + 3]).toString(16).toUpperCase(); }
-      if (hex === antes) { out += ':'; continue; }
-      antes = hex;
-      const t = hex.replace(/0+$/, '');
-      out += t.replace(/(.)\1*/g, (m, c) => m.length > 2 ? vezes(m.length) + c : m) + (t.length < hex.length ? ',' : '');
+    const npl = larg / 8; let out = '';
+    for (let y0 = 0; y0 < alt; y0 += FAIXA) {
+      const n = Math.min(FAIXA, alt - y0); let hex = '', tem = 0;
+      for (let i = y0 * larg, f = (y0 + n) * larg; i < f; i += 4) { const v = (p[i] << 3) | (p[i + 1] << 2) | (p[i + 2] << 1) | p[i + 3]; tem |= v; hex += HEX[v]; }
+      if (tem) out += `^FO0,${y0}^GFA,${npl * n},${npl * n},${npl},${hex}^FS`;
     }
-    return `^GFA,${npl * alt},${npl * alt},${npl},${out}`;
+    return out;
   }
   // rastreio (opcional): se vier, tem que estar escrito na etiqueta; senão ela é de outro pedido
   async function paraZpl(b64, rastreio) {
@@ -57,7 +55,7 @@ window.EtiquetaPdf = (() => {
         const [x0, y0, x1, y1] = limites(await desenhar(pg, 2, 0, 0, l, a), l, a).map(v => v / 2);
         const e = Math.min(ESCALA, (LARG - 2 * MARGEM) / (x1 - x0), (ALT - 2 * MARGEM) / (y1 - y0));
         const dx = Math.round((LARG - (x1 - x0) * e) / 2 - x0 * e), dy = Math.round((ALT - (y1 - y0) * e) / 2 - y0 * e);
-        zpl += `^XA^PW${LARG}^LL${ALT}^LH0,0^FO0,0${grafico(await desenhar(pg, e, dx, dy, LARG, ALT), LARG, ALT)}^FS^XZ\n`;
+        zpl += `^XA^PW${LARG}^LL${ALT}^LH0,0${grafico(await desenhar(pg, e, dx, dy, LARG, ALT), LARG, ALT)}^XZ\n`;
       }
       if (rastreio && !texto.replace(/\s/g, '').includes(String(rastreio))) throw new Error('a etiqueta que veio é de outro pedido. Não imprimi.');
       return zpl.trim();
