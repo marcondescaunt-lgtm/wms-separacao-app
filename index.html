@@ -179,7 +179,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 </dialog>
 
 <script src="checkout/etiqueta.js?v=3"></script>
-<script src="etiqueta-pdf.js?v=3"></script>
+<script src="etiqueta-pdf.js?v=4"></script>
 <script src="atualizar.js?v=1"></script>
 <script src="armazem.js?v=7"></script>
 <script>
@@ -708,17 +708,18 @@ async function fazerEtiqueta(e) {
 // TikTok da Blend: só busca a etiqueta que já existe no Bling (PDF da J&T). Nunca pede nota.
 async function fazerEtiquetaBlend(e) {
   if (!window.EtiquetaPdf) throw new Error('a tela não carregou inteira. Feche e abra o app.');
-  const fim = Date.now() + 60e3; let et;
+  const ini = Date.now(), fim = ini + 60e3; let et, nfeId;
   for (;;) {
-    et = await chamar(API_BLEND, 'etiqueta', { pedidoId: e.id, repete: !!e.repete });
+    et = await chamar(API_BLEND, 'etiqueta', { pedidoId: e.id, repete: !!e.repete, nfeId });
     if (!et.ok) throw new Error(et.erro || 'a etiqueta não veio.');
     if (et.jaImpressa) return etqMuda(e, { estado: 'ok', fim: Date.now(), txt: 'a etiqueta já tinha saído.' });
-    if (et.pronta) break;
+    if (et.pronta && (et.danfe || et.semNota || Date.now() - ini > 20e3)) break; // sem os dados da nota (feita fora do Bling, ou 20 s sem resposta), sai só a de envio
+    nfeId = et.nfeId || nfeId;
     if (Date.now() > fim) throw new Error(et.aviso || 'a etiqueta ainda não está no Bling.');
-    etqMuda(e, { txt: 'esperando a etiqueta no Bling…' });
-    await dorme(5000);
+    etqMuda(e, { txt: et.pronta ? 'esperando os dados da nota…' : 'esperando a etiqueta no Bling…' });
+    await dorme(et.nfeId ? 1200 : 5000);
   }
-  const zpl = await EtiquetaPdf.paraZpl(et.pdf, et.rastreio);
+  const zpl = await EtiquetaPdf.paraZpl(et.pdf, et.rastreio, et.danfe);
   etqMuda(e, { repete: true });
   const r = await chamar(API_ZEBRA, 'enviar', { destino: ZEBRA, zpl, pedido: String(e.numero) });
   if (!r.ok) throw new Error(r.erro || 'a fila da Zebra recusou.');
