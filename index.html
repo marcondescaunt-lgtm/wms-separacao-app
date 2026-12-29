@@ -92,7 +92,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 .rod{color:var(--sub);font-size:13px;text-align:center;margin-top:24px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<link rel="stylesheet" href="armazem.css?v=6">
+<link rel="stylesheet" href="armazem.css?v=7">
 </head>
 <body>
 <header>
@@ -126,7 +126,8 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
     <input id="iBusca" type="search" inputmode="search" autocomplete="off" placeholder="Buscar nº do pedido ou nome do cliente" style="margin-bottom:12px">
     <div id="mLista"></div>
     <div id="lista"></div>
-    <p class="rod">Pedidos do Varejo, da Shopify e do Mercado Livre para separar no Bling (Separar; no Mercado Livre também Em aberto). A lista atualiza sozinha a cada minuto.<br>Ao bipar a última peça, a nota e a etiqueta de envio saem sozinhas na Zebra do Checkout 1 (menos Mercado Livre).<br><span class="versao"></span></p>
+    <p class="rod" id="rodBlend" hidden>Pedidos do TikTok da Blend Denim que ainda não foram enviados. Os kits aparecem calça por calça.<br>A nota e a etiqueta destes pedidos saem pelo UpSeller, não por aqui.<br><span class="versao"></span></p>
+    <p class="rod" id="rodGeral">Pedidos do Varejo, da Shopify e do Mercado Livre para separar no Bling (Separar; no Mercado Livre também Em aberto). A lista atualiza sozinha a cada minuto.<br>Ao bipar a última peça, a nota e a etiqueta de envio saem sozinhas na Zebra do Checkout 1 (menos Mercado Livre).<br><span class="versao"></span></p>
   </section>
 
   <!-- Separação -->
@@ -178,11 +179,16 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 
 <script src="checkout/etiqueta.js?v=3"></script>
 <script src="atualizar.js?v=1"></script>
-<script src="armazem.js?v=6"></script>
+<script src="armazem.js?v=7"></script>
 <script>
 {
 // A API fica sempre no n8n. A página pode vir do próprio n8n ou do GitHub Pages (onde a câmera ao vivo funciona).
 const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-separacao-api';
+// 29/12 (Marcondes): aba só com os pedidos do TikTok da Blend. A lista e a baixa ficam em outro fluxo do n8n, que não mexe no Bling:
+// a nota e a etiqueta desses pedidos saem pelo UpSeller, então aqui nada é impresso nem muda de situação.
+const API_BLEND = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-separacao-tiktok-blend', LOJA_BLEND = 'TikTok Blend';
+let canal = 'geral';                        // aba aberta: 'geral' ou 'blend'
+const ehBlend = () => canal === 'blend', chaveLista = () => ehBlend() ? 'lista_blend' : 'lista';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = c => String(c || '').trim().replace(/\s+/g, '').replace(/^0+/, '').toUpperCase();
@@ -220,7 +226,7 @@ function som(tipo) {
 // ---------- API ----------
 async function api(acao, dados = {}) {
   // sem resposta em 25 s (60 s no Concluir) desiste, para a lista não ficar travada esperando
-  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(acao === 'concluir' ? 60000 : 25000),
+  const r = await fetch(acao !== 'entrar' && ehBlend() ? API_BLEND : API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(acao === 'concluir' ? 60000 : 25000),
     body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, ...dados }) });
   let j = null;
   try { j = await r.json(); } catch (e) {}
@@ -259,25 +265,33 @@ $('fEntrar').addEventListener('submit', async e => {
 });
 $('btSair').addEventListener('click', () => {
   if (atual && !confirmaSaida()) return;
-  guarda.del('sessao'); sessao = null; atual = null; cabec('Separação', 'Varejo, Shopify e ML · Caunt'); tela('tEntrar');
+  guarda.del('sessao'); sessao = null; atual = null; canal = 'geral'; pedidos = []; cabec('Separação', 'Varejo, Shopify e ML · Caunt'); tela('tEntrar');
 });
 function confirmaSaida() { return Object.keys(bip).length === 0; }
 
 // ---------- lista ----------
-function abrirLista() { cabec('Separar', sessao.nome + ' · Varejo, Shopify e ML'); tela('tLista'); carregarLista(); if (window.Armazem) Armazem.naLista(); }
+function abrirLista(aba) {
+  const outro = (aba === 'blend' || aba === 'geral') && aba !== canal;
+  if (outro && pegando) return;
+  if (outro) { canal = aba; pedidos = []; atualizadoEm = null; $('iBusca').value = ''; msg('mLista', ''); $('lista').innerHTML = ''; }
+  cabec(ehBlend() ? 'TikTok Blend' : 'Separar', sessao.nome + (ehBlend() ? ' · Blend Denim' : ' · Varejo, Shopify e ML')); tela('tLista');
+  $('rodGeral').hidden = ehBlend(); $('rodBlend').hidden = !ehBlend(); carregarLista(); if (window.Armazem) Armazem.naLista();
+}
 $('btAtualizar').addEventListener('click', () => carregarLista());
 $('iBusca').addEventListener('input', () => desenharLista());
 async function carregarLista(silencioso) {
+  const deQual = canal; // se a pessoa trocar de aba no meio, a resposta da outra aba é ignorada
   ocupado = true;
   if (!silencioso) {
     $('btAtualizar').disabled = true;
     // mostra na hora a última lista guardada no celular enquanto busca a atual
-    const salva = guarda.get('lista', null);
+    const salva = guarda.get(chaveLista(), null);
     if (!pedidos.length && salva && salva.pedidos && salva.pedidos.length) { pedidos = salva.pedidos; desenharLista(); $('contLista').textContent += ' · atualizando…'; }
     else $('contLista').textContent = 'Buscando no Bling…';
   }
   try {
     const j = await api('listar');
+    if (deQual !== canal) return;
     if (!j.ok) { if (/PIN/.test(j.erro || '')) { guarda.del('sessao'); tela('tEntrar'); msg('mEntrar', j.erro); return; } msg('mLista', j.erro); return; }
     msg('mLista', '');
     // pedido concluído há pouco neste celular não volta para a lista (o Bling demora a atualizar)
@@ -285,10 +299,12 @@ async function carregarLista(silencioso) {
     pedidos = (j.pedidos || []).filter(p => !feitos[p.id]);
     atualizadoEm = new Date();
     avisarPrioridade();
-    guarda.set('lista', { t: Date.now(), pedidos });
+    guarda.set(chaveLista(), { t: Date.now(), pedidos });
     desenharLista();
-  } catch (err) { msg('mLista', 'Sem conexão com o servidor. ' + err.message); }
-  finally { ocupado = false; $('btAtualizar').disabled = false; }
+    // primeira vez do dia: os pedidos chegam em partes, para não estourar o limite do Bling
+    if (j.carregando) { $('contLista').textContent = `${pedidos.length} de ${pedidos.length + j.carregando} pedidos · carregando…`; setTimeout(() => { if (deQual === canal && !ocupado && $('tLista').classList.contains('on')) carregarLista(true); }, 2500); }
+  } catch (err) { if (deQual === canal) msg('mLista', 'Sem conexão com o servidor. ' + err.message); }
+  finally { if (deQual === canal) { ocupado = false; $('btAtualizar').disabled = false; } }
 }
 // pedido de cliente esperando na loja (marcado no coletor de vendas): toca e vibra uma vez quando entra na lista
 const avisados = new Set();
@@ -302,12 +318,12 @@ function desenharLista() {
   const pecas = pedidos.reduce((s, p) => s + p.itens.reduce((a, i) => a + i.quantidade, 0), 0);
   $('contLista').textContent = pedidos.length ? `${pedidos.length} pedido${pedidos.length > 1 ? 's' : ''} · ${pecas} peça${pecas > 1 ? 's' : ''}` : 'Nada para separar';
   if (atualizadoEm) $('contLista').textContent += ' · atualizada ' + atualizadoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  if (!pedidos.length) { $('lista').innerHTML = '<div class="vazio"><b>Nenhum pedido em Separar.</b><br>Quando entrar pedido novo, ele aparece aqui.</div>'; return; }
+  if (!pedidos.length) { $('lista').innerHTML = `<div class="vazio"><b>${ehBlend() ? 'Nenhum pedido do TikTok da Blend para separar.' : 'Nenhum pedido em Separar.'}</b><br>Quando entrar pedido novo, ele aparece aqui.</div>`; return; }
   // busca: número do Bling, número da loja (ex.: 15155 ou 18228) ou nome do cliente
   const q = $('iBusca').value.trim().toLowerCase().replace(/^#/, '');
   const sem = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const lista = !q ? pedidos : pedidos.filter(p => String(p.numero).includes(q) || String(p.numeroLoja).includes(q) || sem(p.obs).includes('#' + q) || sem(p.cliente).includes(sem(q)));
-  if (!lista.length) { $('lista').innerHTML = `<div class="vazio"><b>Nenhum pedido em Separar com “${esc(q)}”.</b><br>Confira o número, ou o pedido já pode ter sido separado.</div>`; return; }
+  if (!lista.length) { $('lista').innerHTML = `<div class="vazio"><b>${ehBlend() ? 'Nenhum pedido do TikTok da Blend' : 'Nenhum pedido em Separar'} com “${esc(q)}”.</b><br>Confira o número, ou o pedido já pode ter sido separado.</div>`; return; }
   $('lista').innerHTML = lista.map(p => {
     const q = p.itens.reduce((a, i) => a + i.quantidade, 0);
     const res = p.reserva && p.reserva !== sessao.nome ? `<span class="tag res">Com ${esc(p.reserva)}</span>` : p.reserva ? '<span class="tag res">Com você</span>' : '';
@@ -316,13 +332,15 @@ function desenharLista() {
     return `<button class="card${p.prioridade ? ' pri' : ''}" data-id="${esc(p.id)}">${faixaPrioridade(p)}
       <div class="l1"><span class="num">#${esc(p.numero)}</span><span class="pc">${q} peça${q > 1 ? 's' : ''}</span></div>
       <div class="l2">${esc(p.cliente)}${p.servico ? ' · ' + esc(p.servico) : ''} · ${esc(dataBr(p.data))}</div>
-      ${p.loja ? `<span class="tag loja">${esc(p.loja)}</span>` : ''}${p.aviso ? `<span class="tag aviso">Aguardando: ${esc(p.aviso)}</span>` : ''}${res}${fal}${andamento}</button>`;
+      ${p.loja ? `<span class="tag loja">${esc(p.loja)}${p.loja === LOJA_BLEND && p.numeroLoja ? ' ' + esc(p.numeroLoja) : ''}</span>` : ''}${p.aviso ? `<span class="tag aviso">Aguardando: ${esc(p.aviso)}</span>` : ''}${res}${fal}${andamento}</button>`;
   }).join('');
 }
 $('lista').addEventListener('click', e => { const b = e.target.closest('.card'); if (b) pegar(b.dataset.id); });
 function dataBr(d) { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}` : d; }
 
-async function pegar(id) {
+let pegando = false; // enquanto o pedido abre, a troca de aba espera
+async function pegar(id) { if (pegando) return; pegando = true; try { await abrirPedido(id); } finally { pegando = false; } }
+async function abrirPedido(id) {
   const p = pedidos.find(x => String(x.id) === String(id)); if (!p) return;
   if (p.reserva && p.reserva !== sessao.nome) {
     const ok = await pergunta('Pedido com outra pessoa', `O pedido #${p.numero} está com ${p.reserva}. Só pegue se tiver certeza de que ele parou.`, ['Pegar mesmo assim', 'Cancelar']);
@@ -346,7 +364,7 @@ function abrirSep() {
   $('sCli').textContent = [atual.cliente, atual.servico, atual.obs].filter(Boolean).join(' · ');
   $('sPri').innerHTML = faixaPrioridade(atual);
   msg('mSep', atual.aviso ? 'Atenção: ' + atual.aviso + '. Só separe se a peça já estiver na prateleira.' : '', 'info');
-  $('avisoEtq').hidden = SEM_ETIQUETA.includes(atual.loja); tela('tSep'); desenharItens();
+  $('avisoEtq').hidden = SEM_ETIQUETA.includes(atual.loja); $('btConcluir').textContent = ehBlend() ? 'Concluir' : 'Concluir: mandar para Separado'; tela('tSep'); desenharItens();
 }
 function precisa() { const m = {}; for (const i of atual.itens) m[norm(i.codigo)] = (m[norm(i.codigo)] || 0) + i.quantidade; return m; }
 function desenharItens() {
@@ -415,7 +433,7 @@ $('aOk').addEventListener('click', () => { $('alerta').className = ''; focaScan(
 let concluindo = false;
 async function concluir() {
   if (concluindo || !atual) return; concluindo = true;
-  const bt = $('btConcluir'); bt.hidden = false; bt.disabled = true; bt.textContent = 'Enviando ao Bling…'; msg('mSep', '');
+  const bt = $('btConcluir'); bt.hidden = false; bt.disabled = true; bt.textContent = ehBlend() ? 'Gravando…' : 'Enviando ao Bling…'; msg('mSep', '');
   try {
     // se o Bling disser "limite de requisições" (429), espera um pouco e tenta de novo sozinho
     let j = null;
@@ -424,16 +442,18 @@ async function concluir() {
       j = await api('concluir', { pedidoId: atual.id, numero: atual.numero, bipados: bip, erros, segundos: Math.round((Date.now() - inicio) / 1000) });
       if (j.ok || !/429|limite de requisi/i.test(j.erro || '')) break;
     }
-    if (!j.ok) { som('erro'); msg('mSep', (j.erro || 'Não deu para mandar ao Bling.') + ' Toque em Concluir para tentar de novo.'); alerta('erro', 'NÃO FOI PARA SEPARADO', j.erro || 'O Bling não aceitou a mudança.', 'Toque em Concluir para tentar de novo.'); return; }
+    if (!j.ok) { som('erro'); msg('mSep', (j.erro || 'Não deu para concluir.') + ' Toque em Concluir para tentar de novo.'); alerta('erro', ehBlend() ? 'NÃO FOI CONCLUÍDO' : 'NÃO FOI PARA SEPARADO', j.erro || 'O Bling não aceitou a mudança.', 'Toque em Concluir para tentar de novo.'); return; }
     guarda.del('bip_' + atual.id);
     const comRota = !!(window.Armazem && Armazem.concluiu(atual));
-    som('fim'); alerta('ok', comRota ? 'Lista completa, levar para a conferência' : 'Separado!', j.jaEstava ? `Pedido #${atual.numero} já estava em Separado no Bling.` : `Pedido #${atual.numero} foi para Separado no Bling.`,
+    som('fim');
+    if (ehBlend()) alerta('ok', 'Separado!', `Pedido #${atual.numero} separado${j.jaEstava ? ' (já estava marcado)' : ''}.`, `Junte a etiqueta do UpSeller${atual.numeroLoja ? ', pedido ' + atual.numeroLoja : ''}.`);
+    else alerta('ok', comRota ? 'Lista completa, levar para a conferência' : 'Separado!', j.jaEstava ? `Pedido #${atual.numero} já estava em Separado no Bling.` : `Pedido #${atual.numero} foi para Separado no Bling.`,
       SEM_ETIQUETA.includes(atual.loja) ? 'Leve as peças para o balcão. A etiqueta desta loja sai no checkout.' : 'A etiqueta deste pedido está saindo na Zebra. Deixe junto com as peças.');
-    pedirEtiqueta(atual);
-    feitos[atual.id] = Date.now(); pedidos = pedidos.filter(p => p.id !== atual.id); guarda.set('lista', { t: Date.now(), pedidos });
+    if (!ehBlend()) pedirEtiqueta(atual);
+    feitos[atual.id] = Date.now(); pedidos = pedidos.filter(p => p.id !== atual.id); guarda.set(chaveLista(), { t: Date.now(), pedidos });
     atual = null; bip = {}; abrirLista();
-  } catch (err) { som('erro'); msg('mSep', 'Sem conexão: o pedido NÃO foi para Separado. Toque em Concluir para tentar de novo. ' + err.message); alerta('erro', 'SEM CONEXÃO', 'O pedido ainda não foi para Separado.', 'Toque em Concluir para tentar de novo.'); }
-  finally { concluindo = false; bt.disabled = false; bt.textContent = 'Concluir: mandar para Separado'; }
+  } catch (err) { som('erro'); msg('mSep', 'Sem conexão: o pedido ainda NÃO foi concluído. Toque em Concluir para tentar de novo. ' + err.message); alerta('erro', 'SEM CONEXÃO', 'O pedido ainda não foi concluído.', 'Toque em Concluir para tentar de novo.'); }
+  finally { concluindo = false; bt.disabled = false; bt.textContent = ehBlend() ? 'Concluir' : 'Concluir: mandar para Separado'; }
 }
 $('btConcluir').addEventListener('click', concluir);
 
@@ -453,7 +473,7 @@ $('btFalta').addEventListener('click', async () => {
   if (!falt.length) { msg('mSep', 'Não falta nada: todas as peças foram bipadas.', 'info'); return; }
   $('dTit').textContent = 'Qual peça faltou?';
   $('dCorpo').innerHTML = falt.map((x, n) => `<label class="chk"><input type="checkbox" id="fal${n}" checked> <span>${esc(x.i.descricao)} <b>(${x.f})</b></span></label>`).join('') +
-    '<p style="color:var(--sub);font-size:14px">O pedido continua em Separar e fica marcado com falta. Guarde as peças já pegas separadas.</p>';
+    '<p style="color:var(--sub);font-size:14px">O pedido continua na lista e fica marcado com falta. Guarde as peças já pegas separadas.</p>';
   const r = await pergunta(null, null, ['Registrar falta', 'Cancelar'], true);
   if (r !== 0) return;
   const itens = falt.filter((x, n) => $('fal' + n).checked).map(x => `${x.i.codigo} ${x.i.descricao} (${x.f})`);
@@ -588,7 +608,7 @@ $('iFoto').addEventListener('change', async e => {
 const API_NOTA = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-checkout-api';
 const API_ZEBRA = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-impressao';
 const ZEBRA = 'Checkout 1';
-const SEM_ETIQUETA = ['Mercado Livre']; // a etiqueta do Mercado Envios só sai pelo programa do balcão
+const SEM_ETIQUETA = ['Mercado Livre', LOJA_BLEND]; // a etiqueta do Mercado Envios só sai pelo programa do balcão; a do TikTok da Blend sai pelo UpSeller
 const dorme = ms => new Promise(r => setTimeout(r, ms));
 // fila guardada no celular: se a tela fechar no meio, continua quando abrir de novo
 let etqs = guarda.get('etiquetas', []).filter(e => Date.now() - e.t < 12 * 3600e3);
@@ -696,8 +716,9 @@ if (window.manterAtualizada) manterAtualizada(() => !atual && !concluindo && !et
 
 // ---------- armazém (endereço das peças e separação com rota) ----------
 // Fica em armazem.js. Enquanto o fluxo do armazém não estiver publicado no n8n, nada disto aparece e a separação é a de sempre.
-window.Coletor = { esc, norm, guarda, som, alerta, pergunta, tela, cabec, msg, focaScan, dataBr, abrirLista, abrirSep, concluir, fecharCam, precisa,
-  sessao: () => sessao, pedidos: () => pedidos, atual: () => atual, bip: () => bip, errou: () => { erros++; },
+window.Coletor = { esc, norm, guarda, som, alerta, pergunta, tela, cabec, msg, focaScan, dataBr, abrirLista, canal: () => canal, abrirSep, concluir, fecharCam, precisa,
+  sessao: () => sessao, pedidos: () => ehBlend() ? (guarda.get('lista', null) || {}).pedidos || [] : pedidos, // o Armazém mostra os pedidos do varejo
+  atual: () => atual, bip: () => bip, errou: () => { erros++; },
   salvarBip: () => guarda.set('bip_' + atual.id, { bip, erros, inicio }) };
 if (window.montarArmazem) window.Armazem = montarArmazem(window.Coletor);
 

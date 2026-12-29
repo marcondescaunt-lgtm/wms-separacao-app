@@ -18,7 +18,7 @@ window.montarArmazem = function (C) {
 
   let eu = null, vista = null, rota = null, trabalhando = false, lista = [];
   $('tSep').insertAdjacentHTML('afterend', '<section class="tela" id="tArm"><div id="aMsg"></div><div id="aCorpo"></div></section><section class="tela" id="tRota"><div id="rCorpo"></div></section>');
-  document.body.insertAdjacentHTML('beforeend', '<nav id="abas" hidden><button data-aba="sep" class="on">Separar</button><button data-aba="arm">Armazém</button></nav>');
+  document.body.insertAdjacentHTML('beforeend', '<nav id="abas" hidden><button data-aba="sep" class="on">Separar</button><button data-aba="blend">TikTok Blend</button><button data-aba="arm">Armazém</button></nav>');
   const ligada = id => $(id).classList.contains('on');
   const msg = (t, tipo) => C.msg('aMsg', t, tipo);
 
@@ -371,7 +371,7 @@ window.montarArmazem = function (C) {
     else if (a === 'remover') { if (await C.pergunta(`Remover de ${nomePique(pique)}?`, `${x.nome} deixa de ficar aqui, em todos os tamanhos. O estoque não muda.`, ['Remover', 'Cancelar']) === 0 && vista === v && await gravar('remover', x, pique) && vista === v) { C.som('ok'); v.desenhar(); } }
   });
 
-  $('abas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.dataset.aba === 'arm' ? abrir('inicio') : C.abrirLista(); });
+  $('abas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.dataset.aba === 'arm' ? abrir('inicio') : C.abrirLista(b.dataset.aba === 'blend' ? 'blend' : 'geral'); });
 
   // pergunta uma vez por login se o armazém está ligado; sem resposta boa, as abas não aparecem
   let quem = '';
@@ -391,7 +391,7 @@ window.montarArmazem = function (C) {
     if (id !== 'tArm') vista = null;
     const abas = !!eu && (id === 'tLista' || id === 'tArm');
     $('abas').hidden = !abas; document.body.classList.toggle('com-abas', abas);
-    for (const b of $('abas').children) b.classList.toggle('on', (b.dataset.aba === 'arm') === (id === 'tArm'));
+    for (const b of $('abas').children) b.classList.toggle('on', b.dataset.aba === (id === 'tArm' ? 'arm' : C.canal() === 'blend' ? 'blend' : 'sep'));
     if (id === 'tArm' || id === 'tRota') { $('fScan').hidden = false; $('btConcluir').hidden = true; }
     $('iScan').placeholder = id === 'tArm' ? 'Peça ou pique' : 'Bipe a peça';
   }
