@@ -1,13 +1,16 @@
-// Armazém: em qual pique fica cada referência (36 piques: ruas 0 a 8, apartamentos 1 a 4) e separação pelo endereço.
+// Armazém: em qual pique fica cada referência (64 piques: ruas 0 a 8, lados esquerdo e direito, apartamentos 1 a 4) e separação pelo endereço.
 // O endereço vale para a referência (cadastro pai do Bling: nome e OF), em todos os tamanhos. Não existe quantidade nem baixa.
 // Usa o login, a leitura e o Concluir do coletor (index.html). Códigos de peça e de pique são texto, com os zeros do início.
 window.montarArmazem = function (C) {
   const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-armazem-enderecos';
   const $ = id => document.getElementById(id), { esc, norm, guarda } = C;
-  const ehPique = c => /^\d{4}$/.test(c) && Number(c) >= 1 && Number(c) <= 36;
-  const codPique = (r, a) => String(r * 4 + a).padStart(4, '0');
-  const ruaDe = c => Math.floor((c - 1) / 4), apDe = c => (c - 1) % 4 + 1;
-  const nomePique = c => ehPique(c) ? `R${ruaDe(c)}-AP${apDe(c)}` : 'Sem endereço';
+  const ehPique = c => /^\d{3}$/.test(c) && Number(c) >= 1 && Number(c) <= 64;
+  const antiga = c => /^\d{4}$/.test(c) && Number(c) >= 1 && Number(c) <= 36; // etiquetas de antes dos dois lados
+  // na ordem das etiquetas: rua 0 só do lado esquerdo, ruas 1 a 7 com os dois, rua 8 só do direito
+  const PIQUES = Array.from({ length: 64 }, (_, i) => String(i + 1).padStart(3, '0'));
+  const ruaDe = c => Math.floor((Number(c) + 3) / 8), apDe = c => (c - 1) % 4 + 1, ladoDe = c => c > 60 || (c > 4 && (c - 5) % 8 > 3) ? 'D' : 'E';
+  const LADO = { E: 'esquerdo', D: 'direito' }, PONTO = ['', 'começo', 'antes do meio', 'meio', 'fim'];
+  const nomePique = c => ehPique(c) ? `R${ruaDe(c)}-AP${apDe(c)} ${ladoDe(c) === 'D' ? 'DIR' : 'ESQ'}` : 'Sem endereço';
   const novaChave = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
   const simples = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -67,13 +70,13 @@ window.montarArmazem = function (C) {
   // ---------- separação: parada por parada ----------
   const resto = p => p.quantidade - p.feito;
   const parada = () => rota && rota.paradas.find(p => !p.faltou && resto(p) > 0);
-  const naOrdem = ps => ps.sort((a, b) => !a.pique - !b.pique || b.rua - a.rua || a.ap - b.ap);
+  const naOrdem = ps => ps.sort((a, b) => !a.pique - !b.pique || b.rua - a.rua || a.ap - b.ap || b.lado.localeCompare(a.lado));
   function aviso(de, p) {
     if (!p.pique) return 'Peça sem endereço: procure e bipe';
-    if (!de || !de.pique) return `Vá para a Rua ${p.rua}, apartamento ${p.ap}`;
+    if (!de || !de.pique) return `Vá para a Rua ${p.rua}, lado ${LADO[p.lado]}, apartamento ${p.ap}`;
     if (de.pique === p.pique) return 'Mesmo apartamento, outra peça';
-    if (de.rua === p.rua) return `Continue na Rua ${p.rua}, vá ao apartamento ${p.ap}`;
-    return `Vá para a Rua ${p.rua}`;
+    if (de.rua === p.rua) return de.ap === p.ap ? `Mesmo apartamento, agora do lado ${LADO[p.lado]}` : `Continue na Rua ${p.rua}, vá ao apartamento ${p.ap}, lado ${LADO[p.lado]}`;
+    return `Vá para a Rua ${p.rua}, lado ${LADO[p.lado]}`;
   }
   // Chamada depois de "pegar" o pedido. Se algo falhar, ou se nenhuma peça tiver endereço, devolve false e abre a tela de sempre.
   async function abrirRota() {
@@ -101,7 +104,7 @@ window.montarArmazem = function (C) {
     $('rCorpo').innerHTML = `
       ${atual && atual.prioridade ? '<span class="pri-faixa">PRIORIDADE: CLIENTE EM LOJA ESPERANDO</span>' : ''}${atual && atual.aviso ? `<div class="msg info">Atenção: ${esc(atual.aviso)}.</div>` : ''}
       <div class="r-aviso${p.pique ? '' : ' sem'}" aria-live="polite">${esc(rota.aviso)}</div>
-      ${p.pique ? `<div class="r-local"><div><small>Rua</small><b>${p.rua}</b></div><div><small>Apartamento</small><b>${p.ap}</b></div></div>` : ''}
+      ${p.pique ? `<div class="r-local"><div><small>Rua</small><b>${p.rua}</b></div><div><small>Apartamento</small><b>${p.ap}</b></div><p class="${p.lado === 'D' ? 'dir' : 'esq'}">Lado ${LADO[p.lado]}, ${PONTO[p.ap]}</p></div>` : ''}
       ${p.duvida ? `<div class="msg info">Confira o lugar: ${esc(p.duvida)}.</div>` : ''}${!p.pique && p.parecido ? `<div class="msg info">O mesmo modelo, de outra OF, fica em ${esc(p.parecido)}.</div>` : ''}
       ${p.pique && p.outros.length ? `<div class="r-outros">Também fica em ${p.outros.map(nomePique).join(', ')}</div>` : ''}
       <div class="r-peca">${foto(pd)}<div><div class="m">${esc(pd.nome || p.descricao)}</div>
@@ -146,7 +149,7 @@ window.montarArmazem = function (C) {
     }
     const de = { ...p };
     if (outro) {
-      Object.assign(p, { pique: outro, rua: ruaDe(outro), ap: apDe(outro), outros, duvida: '' });
+      Object.assign(p, { pique: outro, rua: ruaDe(outro), ap: apDe(outro), lado: ladoDe(outro), outros, duvida: '' });
       rota.paradas = [...rota.paradas.filter(x => x.faltou || resto(x) <= 0), ...naOrdem(rota.paradas.filter(x => !x.faltou && resto(x) > 0))];
     } else p.faltou = true;
     if (parada()) mostrarRota(de); else fimDasParadas();
@@ -215,8 +218,8 @@ window.montarArmazem = function (C) {
         const q = simples($('aBusca').value), ts = q.split(' ').filter(Boolean), duv = lista.filter(x => x.duvida).length;
         $('aFora').hidden = !!q;
         $('aMapa').innerHTML = `${duv ? `<button class="perigo" data-a="duvidas" style="width:100%;margin-bottom:12px">${plural(duv, 'endereço para conferir', 'endereços para conferir')}</button>` : ''}
-          <div class="a-mapa"><b></b>${[1, 2, 3, 4].map(a => `<b style="text-align:center">AP${a}</b>`).join('')}
-          ${[8, 7, 6, 5, 4, 3, 2, 1, 0].map(r => `<b>Rua ${r}</b>` + [1, 2, 3, 4].map(a => { const c = codPique(r, a), n = lista.filter(x => x.pique === c).length; return `<button data-a="pique" data-pique="${c}" class="${n ? 'tem' : ''}" aria-label="Rua ${r}, apartamento ${a}">${n ? plural(n, 'ref.', 'refs.') : 'vazio'}</button>`; }).join('')).join('')}</div>`;
+          <div class="a-mapa"><b></b>${[1, 2, 3, 4].map(a => `<b style="text-align:center">AP${a}<small>${PONTO[a]}</small></b>`).join('')}
+          ${[8, 7, 6, 5, 4, 3, 2, 1, 0].flatMap(r => ['E', 'D'].map(l => PIQUES.filter(c => ruaDe(c) === r && ladoDe(c) === l))).filter(cs => cs.length).map(cs => `<b>Rua ${ruaDe(cs[0])}<small>${LADO[ladoDe(cs[0])]}</small></b>` + cs.map(c => { const n = lista.filter(x => x.pique === c).length; return `<button data-a="pique" data-pique="${c}" class="${n ? 'tem' : ''}" aria-label="${nomePique(c)}">${n ? plural(n, 'ref.', 'refs.') : 'vazio'}</button>`; }).join('')).join('')}</div>`;
         if (!q) { $('aAchou').innerHTML = ''; return; }
         const achou = lista.filter(x => { const t = simples([x.nome, x.codigo, nomePique(x.pique)].join(' ')); return ts.every(p => t.includes(p)); }), por = {};
         for (const x of achou) (por[x.alvo] = por[x.alvo] || []).push(x);
@@ -238,6 +241,7 @@ window.montarArmazem = function (C) {
       v.desenhar = () => {
         const xs = noPique(v.pique);
         corpo(`<h2 class="a-h">${nomePique(v.pique)} <small style="font-size:15px;color:var(--sub)">${v.pique}</small></h2>
+          <p class="a-passo">Rua ${ruaDe(v.pique)}, lado ${LADO[ladoDe(v.pique)]}, apartamento ${apDe(v.pique)} (${PONTO[apDe(v.pique)]}).</p>
           <p class="a-passo">${xs.length ? plural(xs.length, 'referência fica', 'referências ficam') + ' aqui.' : 'Nada guardado neste pique.'}</p>
           <button class="prim" data-a="guardarAqui" style="margin-bottom:12px">Guardar aqui</button>
           ${xs.map(x => cartao(x, quemPos(x) + duvida(x), botoes(x))).join('')}
@@ -329,6 +333,7 @@ window.montarArmazem = function (C) {
     if (trabalhando) return true;
     msg('');
     const v = vista, pq = ehPique(codigo), nao = t => { C.som('erro'); msg(t); };
+    if (antiga(codigo)) return nao('Esta é a etiqueta antiga do pique. Bipe a nova, de 3 números, com o lado da rua.'), true;
     if (v.nome === 'guardar') {
       if (pq && v.peca) guardarEm(v.peca, codigo);
       else if (pq) { v.pique = codigo; C.som('ok'); VISTAS.guardar(); }
@@ -343,7 +348,7 @@ window.montarArmazem = function (C) {
 
   $('aCorpo').addEventListener('change', e => { if (e.target.id === 'aPessoa' && vista) { vista.pessoa = e.target.value; VISTAS.historico(); } });
   $('aCorpo').addEventListener('input', e => { if (e.target.id === 'aBusca' && vista) vista.desenhar(); });
-  $('aCorpo').addEventListener('keydown', e => { if (e.target.id === 'aBusca' && e.key === 'Enter') { e.preventDefault(); const c = e.target.value.trim(); if (/^\d{4,}$/.test(c)) bipar(c); else e.target.blur(); } });
+  $('aCorpo').addEventListener('keydown', e => { if (e.target.id === 'aBusca' && e.key === 'Enter') { e.preventDefault(); const c = e.target.value.trim(); if (/^\d{3,}$/.test(c)) bipar(c); else e.target.blur(); } });
   $('aCorpo').addEventListener('click', async e => {
     const b = e.target.closest('[data-a]'); if (!b || trabalhando) return;
     const { a, pique } = b.dataset, v = vista, x = acha(b.dataset);

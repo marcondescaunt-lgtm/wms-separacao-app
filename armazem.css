@@ -6,6 +6,7 @@ body.com-abas .barra{bottom:calc(61px + env(safe-area-inset-bottom));padding-bot
 body.com-abas main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .a-mapa{display:grid;grid-template-columns:auto repeat(4,1fr);gap:6px;align-items:center;margin:8px 0 16px}
 .a-mapa b{font-size:14px;padding-right:4px;white-space:nowrap}
+.a-mapa b small{display:block;font:500 11px Inter,sans-serif;color:var(--sub)}
 .a-mapa button{min-height:44px;padding:0;background:var(--card);border:2px solid var(--linha);color:var(--sub);font-size:12px;font-weight:500}
 .a-mapa button.tem{border-color:var(--verde);color:var(--verde);background:#fff;font-weight:700}
 .a-h{font-size:24px;margin:8px 0 6px;line-height:1.1}
@@ -30,6 +31,8 @@ body.com-abas main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .r-aviso.sem{background:#fff0e0;color:#8a4b00}
 .r-local{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;margin-bottom:10px}
 .r-local div{background:var(--verde);color:#fff;border-radius:16px;padding:8px 4px}
+.r-local p{grid-column:1/-1;margin:0;border-radius:14px;padding:8px;font:800 24px/1.1 "Inter Tight",sans-serif;border:3px solid var(--verde);color:var(--verde)}
+.r-local .esq::before{content:"← "}.r-local .dir::after{content:" →"}
 .r-local small{display:block;font-size:14px;color:var(--lima)}
 .r-local b{font:800 64px/1 "Inter Tight",sans-serif}
 .r-peca{display:grid;grid-template-columns:42% minmax(0,1fr);gap:14px;align-items:center}
