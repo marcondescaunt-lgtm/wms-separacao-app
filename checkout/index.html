@@ -509,7 +509,16 @@ async function pegarDaFila() {
   } catch (e) {}
   finally { filaOcupada = false; }
 }
-setInterval(pegarDaFila, 4e3);
+// 29/12: com a janela do Checkout escondida atrás de outra, o Windows/Chromium só deixa setInterval rodar 1 vez por minuto, e a etiqueta
+// da separação esperava até 1 min na fila. O relógio num Worker não é freado: a fila é vista a cada 4 s mesmo com a janela escondida.
+function relogio(fn, ms) {
+  let reserva = 0; const comum = () => { if (!reserva) reserva = setInterval(fn, ms); };
+  try {
+    const w = new Worker(URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`], { type: 'text/javascript' })));
+    w.onmessage = () => fn(); w.onerror = comum;
+  } catch (e) { comum(); }
+}
+relogio(pegarDaFila, 4e3);
 
 // ---------- etiqueta que o celular não terminou (23/12) ----------
 // O separador bipa a última peça e guarda o celular: com a tela apagada ele para antes de mandar a etiqueta. O computador da Zebra
@@ -535,7 +544,7 @@ async function terminarParadas() {
   } catch (e) {}
   finally { terminando = false; }
 }
-setInterval(terminarParadas, 20e3);
+relogio(terminarParadas, 20e3);
 
 // ---------- lista de pedidos ----------
 // Atualiza sozinha a cada 5 s (só com nenhum pedido aberto e a janela à vista) e quando a janela volta a aparecer.
