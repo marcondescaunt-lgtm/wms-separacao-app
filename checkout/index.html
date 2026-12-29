@@ -254,7 +254,7 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
 </dialog>
 
 <script src="etiqueta.js?v=3"></script>
-<script src="../etiqueta-pdf.js?v=3"></script>
+<script src="../etiqueta-pdf.js?v=4"></script>
 <script src="../atualizar.js?v=1"></script>
 <script>
 'use strict';
@@ -630,9 +630,10 @@ async function reimprimir(p) {
   try {
     if (p.loja === LOJA_BLEND) {
       msg('mScan', `Pedido ${p.numero}: buscando a etiqueta…`, 'info');
-      const et = await api('etiqueta', { pedidoId: p.id, repete: true }, API_BLEND);
+      let et, nfeId;
+      for (let t = 1; ; t++) { et = await api('etiqueta', { pedidoId: p.id, repete: true, nfeId }, API_BLEND); if (!et.ok || et.danfe || et.semNota || t > 3) break; nfeId = et.nfeId || nfeId; await espera(2000); }
       if (!et.ok || !et.pronta) throw new Error(et.erro || et.aviso || 'A etiqueta não veio.');
-      zplAtual = await EtiquetaPdf.paraZpl(et.pdf, et.rastreio); pngAtual = '';
+      zplAtual = await EtiquetaPdf.paraZpl(et.pdf, et.rastreio, et.danfe); pngAtual = '';
       await imprimir(p.numero);
       const falhou = $('psImp').classList.contains('erro'), txt = $('psImp').querySelector('small'); zplAtual = ''; pngAtual = '';
       if (falhou) throw new Error('A impressão falhou: ' + (txt ? txt.textContent : ''));
