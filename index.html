@@ -126,7 +126,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
     <input id="iBusca" type="search" inputmode="search" autocomplete="off" placeholder="Buscar nº do pedido ou nome do cliente" style="margin-bottom:12px">
     <div id="mLista"></div>
     <div id="lista"></div>
-    <p class="rod" id="rodBlend" hidden>Pedidos do TikTok da Blend Denim que ainda não foram enviados. Os kits aparecem calça por calça.<br>A nota e a etiqueta destes pedidos saem pelo UpSeller, não por aqui.<br><span class="versao"></span></p>
+    <p class="rod" id="rodBlend" hidden>Pedidos do TikTok da Blend Denim que ainda não foram enviados. Os kits aparecem calça por calça.<br>Ao bipar a última peça, a etiqueta da J&amp;T sai sozinha na Zebra do Checkout 1. A nota não é emitida por aqui.<br><span class="versao"></span></p>
     <p class="rod" id="rodGeral">Pedidos do Varejo, da Shopify e do Mercado Livre para separar no Bling (Separar; no Mercado Livre também Em aberto). A lista atualiza sozinha a cada minuto.<br>Ao bipar a última peça, a nota e a etiqueta de envio saem sozinhas na Zebra do Checkout 1 (menos Mercado Livre).<br><span class="versao"></span></p>
   </section>
 
@@ -136,7 +136,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
     <h2 class="num" id="sNum"></h2>
     <div class="cli" id="sCli"></div>
     <div class="prog"><i id="sProg"></i></div>
-    <div class="msg info" id="avisoEtq" hidden>Ao bipar a última peça, a nota e a etiqueta saem sozinhas na Zebra. Deixe a etiqueta junto com as peças.</div>
+    <div class="msg info" id="avisoEtq" hidden>Ao bipar a última peça, a etiqueta sai sozinha na Zebra. Deixe junto com as peças.</div>
     <div id="mSep"></div>
     <div id="itens"></div>
     <button class="perigo" id="btFalta" style="width:100%;margin-top:6px">Falta peça</button>
@@ -178,6 +178,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 </dialog>
 
 <script src="checkout/etiqueta.js?v=3"></script>
+<script src="etiqueta-pdf.js?v=1"></script>
 <script src="atualizar.js?v=1"></script>
 <script src="armazem.js?v=7"></script>
 <script>
@@ -185,7 +186,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 // A API fica sempre no n8n. A página pode vir do próprio n8n ou do GitHub Pages (onde a câmera ao vivo funciona).
 const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-separacao-api';
 // 29/12 (Marcondes): aba só com os pedidos do TikTok da Blend. A lista e a baixa ficam em outro fluxo do n8n, que não mexe no Bling:
-// a nota e a etiqueta desses pedidos saem pelo UpSeller, então aqui nada é impresso nem muda de situação.
+// nada muda de situação e nenhuma nota é emitida por aqui. A etiqueta da J&T que já existe no Bling é impressa ao bipar a última peça.
 const API_BLEND = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-separacao-tiktok-blend', LOJA_BLEND = 'TikTok Blend';
 let canal = 'geral';                        // aba aberta: 'geral' ou 'blend'
 const ehBlend = () => canal === 'blend', chaveLista = () => ehBlend() ? 'lista_blend' : 'lista';
@@ -446,10 +447,10 @@ async function concluir() {
     guarda.del('bip_' + atual.id);
     const comRota = !!(window.Armazem && Armazem.concluiu(atual));
     som('fim');
-    if (ehBlend()) alerta('ok', 'Separado!', `Pedido #${atual.numero} separado${j.jaEstava ? ' (já estava marcado)' : ''}.`, `Junte a etiqueta do UpSeller${atual.numeroLoja ? ', pedido ' + atual.numeroLoja : ''}.`);
+    if (ehBlend()) alerta('ok', 'Separado!', `Pedido #${atual.numero} separado${j.jaEstava ? ' (já estava marcado)' : ''}.`, 'A etiqueta está saindo na Zebra. Deixe junto com as peças.');
     else alerta('ok', comRota ? 'Lista completa, levar para a conferência' : 'Separado!', j.jaEstava ? `Pedido #${atual.numero} já estava em Separado no Bling.` : `Pedido #${atual.numero} foi para Separado no Bling.`,
       SEM_ETIQUETA.includes(atual.loja) ? 'Leve as peças para o balcão. A etiqueta desta loja sai no checkout.' : 'A etiqueta deste pedido está saindo na Zebra. Deixe junto com as peças.');
-    if (!ehBlend()) pedirEtiqueta(atual);
+    pedirEtiqueta(atual);
     feitos[atual.id] = Date.now(); pedidos = pedidos.filter(p => p.id !== atual.id); guarda.set(chaveLista(), { t: Date.now(), pedidos });
     atual = null; bip = {}; abrirLista();
   } catch (err) { som('erro'); msg('mSep', 'Sem conexão: o pedido ainda NÃO foi concluído. Toque em Concluir para tentar de novo. ' + err.message); alerta('erro', 'SEM CONEXÃO', 'O pedido ainda não foi concluído.', 'Toque em Concluir para tentar de novo.'); }
@@ -608,7 +609,7 @@ $('iFoto').addEventListener('change', async e => {
 const API_NOTA = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-checkout-api';
 const API_ZEBRA = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-impressao';
 const ZEBRA = 'Checkout 1';
-const SEM_ETIQUETA = ['Mercado Livre', LOJA_BLEND]; // a etiqueta do Mercado Envios só sai pelo programa do balcão; a do TikTok da Blend sai pelo UpSeller
+const SEM_ETIQUETA = ['Mercado Livre']; // a etiqueta do Mercado Envios só sai pelo programa do balcão
 const dorme = ms => new Promise(r => setTimeout(r, ms));
 // fila guardada no celular: se a tela fechar no meio, continua quando abrir de novo
 let etqs = guarda.get('etiquetas', []).filter(e => Date.now() - e.t < 12 * 3600e3);
@@ -631,7 +632,7 @@ function desenharEtqs() {
 function pedirEtiqueta(p) {
   if (SEM_ETIQUETA.includes(p.loja) || etqs.some(e => String(e.id) === String(p.id) && e.estado !== 'ok')) return;
   etqs = etqs.filter(e => String(e.id) !== String(p.id));
-  etqs.unshift({ id: p.id, numero: p.numero, t: Date.now(), estado: 'nota', txt: 'emitindo a nota…' });
+  etqs.unshift({ id: p.id, numero: p.numero, loja: p.loja, t: Date.now(), estado: 'nota', txt: p.loja === LOJA_BLEND ? 'buscando a etiqueta…' : 'emitindo a nota…' });
   etqMuda(etqs[0], {}); rodarEtqs();
 }
 $('etqs').addEventListener('click', ev => {
@@ -649,7 +650,7 @@ async function rodarEtqs() {
   try {
     let e;
     while (sessao && (e = etqs.slice().reverse().find(x => x.estado === 'nota'))) {
-      try { await fazerEtiqueta(e); }
+      try { await (e.loja === LOJA_BLEND ? fazerEtiquetaBlend(e) : fazerEtiqueta(e)); }
       catch (err) { som('erro'); etqMuda(e, { estado: 'erro', txt: 'a etiqueta não saiu: ' + (/fetch|network|abort|timed/i.test(err.message) ? 'sem conexão.' : err.message) }); }
     }
   } finally { etqRodando = false; if (acesa) acesa.release().catch(() => {}); }
@@ -687,6 +688,25 @@ async function fazerEtiqueta(e) {
   const danfe = { ...et.danfe, pedido: e.numero };
   if (!et.soDanfe && !et.zpl) throw new Error(et.aviso || 'a etiqueta não veio no formato da Zebra.');
   const zpl = et.soDanfe ? EtiquetaUnica.montarSoDanfe(danfe) : await EtiquetaUnica.montarEtiquetaUnica(et.zpl, danfe);
+  const r = await chamar(API_ZEBRA, 'enviar', { destino: ZEBRA, zpl, pedido: String(e.numero) });
+  if (!r.ok) throw new Error(r.erro || 'a fila da Zebra recusou.');
+  etqMuda(e, { estado: 'fila', filaId: r.id, filaT: Date.now(), txt: 'mandando para a Zebra…' });
+}
+// TikTok da Blend: só busca a etiqueta que já existe no Bling (PDF da J&T). Nunca pede nota.
+async function fazerEtiquetaBlend(e) {
+  if (!window.EtiquetaPdf) throw new Error('a tela não carregou inteira. Feche e abra o app.');
+  const fim = Date.now() + 60e3; let et;
+  for (;;) {
+    et = await chamar(API_BLEND, 'etiqueta', { pedidoId: e.id, repete: !!e.repete });
+    if (!et.ok) throw new Error(et.erro || 'a etiqueta não veio.');
+    if (et.jaImpressa) return etqMuda(e, { estado: 'ok', fim: Date.now(), txt: 'a etiqueta já tinha saído.' });
+    if (et.pronta) break;
+    if (Date.now() > fim) throw new Error(et.aviso || 'a etiqueta ainda não está no Bling.');
+    etqMuda(e, { txt: 'esperando a etiqueta no Bling…' });
+    await dorme(5000);
+  }
+  const zpl = await EtiquetaPdf.paraZpl(et.pdf, et.rastreio);
+  etqMuda(e, { repete: true });
   const r = await chamar(API_ZEBRA, 'enviar', { destino: ZEBRA, zpl, pedido: String(e.numero) });
   if (!r.ok) throw new Error(r.erro || 'a fila da Zebra recusou.');
   etqMuda(e, { estado: 'fila', filaId: r.id, filaT: Date.now(), txt: 'mandando para a Zebra…' });
