@@ -130,10 +130,9 @@ select{font:inherit;font-size:17px;width:100%;min-height:52px;border:2px solid v
 main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 
 /* inventário */
-.passos button{font-size:14px;padding:0 4px}
-.esc.dois,.duasb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.passos button{font-size:13px;padding:0 2px}
+.duasb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tam{display:inline-block;background:var(--verde);color:#fff;border-radius:8px;padding:1px 9px;margin-right:8px;font:800 18px "Inter Tight",sans-serif}
-.peca .qb{width:48px;padding:0;font-size:22px;background:var(--card);border:2px solid var(--linha);color:var(--ink)}
 .qi{width:92px;flex:none;min-height:48px;text-align:center;padding:0 6px;font:800 20px "Inter Tight",sans-serif}
 .tira{background:#fff;border:2px solid var(--linha);color:var(--sub);font-size:15px;padding:0 12px}
 .peca.sem{border-color:#f5c48a;background:#fff8ef}
@@ -145,18 +144,23 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 summary{font-weight:600;cursor:pointer;min-height:32px}#faixaFila{border-top:1px solid #f0d48a}
 #dlg:focus{outline:0}#dlg{max-height:86vh;overflow:auto}#achados{margin-top:12px;max-height:46vh;overflow:auto}#dBts button{padding:10px 16px}
 .grade{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.grade label{margin:0;text-align:center;font:800 18px "Inter Tight",sans-serif}.grade .qi{width:100%;margin-top:4px}
-.lugar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:14px;color:var(--sub)}.lugar button{background:none;border:0;color:inherit;font-size:14px;text-decoration:underline;padding:0 4px;min-height:44px}
-.lugar.certo{color:var(--ok);font-weight:600}.lugar.errado{background:#fde8e4;color:#8c1d12;border-radius:12px;padding:8px 12px;font-size:16px}.lugar.errado b{display:block;font-size:14px}.lugar.errado strong{font-size:18px}
 select{-webkit-appearance:none;appearance:none;min-height:52px;padding-right:34px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235b6b67' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center}
-.onde.larga{grid-template-columns:1fr!important;gap:0}
+.volta{color:#fff;text-decoration:none;font-size:34px;line-height:44px;width:32px;margin:-6px 0}
+.quem{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.quem button{background:none;color:var(--verde);text-decoration:underline;padding:0 4px}
+.passo{background:var(--lima);color:var(--verde);border-radius:16px;padding:18px;margin-bottom:12px}.passo b{font:800 24px/1.15 "Inter Tight",sans-serif}.passo p{margin:6px 0 0}
+.aqui{display:flex;align-items:center;gap:10px;background:var(--lima);color:var(--verde);border-radius:16px;padding:12px 16px}.aqui div{flex:1}.aqui small{display:block;font-size:14px}.aqui b{font:800 22px/1.15 "Inter Tight",sans-serif}.aqui button{background:#fff;color:var(--verde);padding:0 16px}
+.tams{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.tams span{background:var(--card);border:1px solid var(--linha);border-radius:10px;padding:4px 10px;font-size:18px;font-variant-numeric:tabular-nums}.tams b{color:var(--sub);font-size:14px;margin-right:8px}.peca .l strong{flex:1}
+.grade .este .qi{border-color:var(--verde);background:var(--lima)}#fScan.so{grid-template-columns:minmax(0,1fr) auto}
+.aps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.aps span{border:1px solid var(--linha);border-radius:10px;padding:6px;text-align:center;font-size:13px;color:#b3261e}.aps b{display:block;color:var(--ink);font-size:16px}.aps .ok{background:var(--lima);color:var(--verde)}
+.certo{margin:10px 0 0;color:var(--ok);font-weight:600}[hidden]{display:none!important}
 .mapa h3{font-size:16px;margin:14px 0 2px}
-.onde{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:8px}
 .mapa .soma{border-top:1px solid var(--linha);padding:8px 0;color:var(--ink)}.mapa small{display:block;color:var(--sub);font-size:13px}.mapa em{font-style:normal;color:#b3261e;font-weight:600}.mapa .falta b{color:var(--sub)}
 #comparar h2{font-size:22px}
 </style>
 </head>
 <body>
 <header>
+  <a class="volta" href="../" aria-label="Voltar para a separação">‹</a>
   <h1>Inventário<small id="subt">Contagem de estoque</small></h1>
   <button class="hb" id="btSair" hidden>Sair</button>
 </header>
@@ -181,9 +185,7 @@ select{-webkit-appearance:none;appearance:none;min-height:52px;padding-right:34p
   </nav>
 
   <section class="tela" id="tContar">
-    <div class="esc dois" id="marca"><button data-m="CAUNT">Caunt</button><button data-m="BLEND">Blend</button></div>
-    <div class="onde"><div><label for="iLugar">Onde você está contando?</label><select id="iLugar"></select></div>
-    <div><label for="iLocal" id="lLocal">Coluna</label><input id="iLocal" autocomplete="off" maxlength="30"></div></div>
+    <div id="lugar"></div>
     <div id="mContar"></div>
     <div id="itens" style="margin-top:14px"></div>
   </section>
@@ -193,7 +195,7 @@ select{-webkit-appearance:none;appearance:none;min-height:52px;padding-right:34p
   </section>
 
   <section class="tela" id="tRecontar">
-    <p style="margin:0 0 12px;color:var(--sub)">Conte de novo <b>todas</b> as peças deste tamanho, em todos os lugares, e digite o total. Se não tiver nenhuma, digite 0.</p>
+    <p style="margin:0 0 12px;color:var(--sub)">Conte de novo <b>todas</b> as peças deste tamanho, em todos os endereços, e digite o total. Se não tiver nenhuma, digite 0.</p>
     <div id="mRecontar"></div><div id="recontar"></div>
     <button class="prim" id="btRecontar" hidden>Salvar recontagem</button>
   </section>
@@ -209,11 +211,11 @@ select{-webkit-appearance:none;appearance:none;min-height:52px;padding-right:34p
   <div class="in">
     <form class="linha" id="fScan">
       <input id="iScan" class="scan" inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Bipe" aria-label="Código da peça">
-      <button type="button" class="sec" id="btBuscar">Na mão</button>
+      <button type="button" class="sec" id="btBuscar">Procurar</button>
       <button type="button" class="prim" id="btCam" style="width:auto">Câmera</button>
     </form>
     <div class="res"><span id="bQtd"></span></div>
-    <button class="prim" id="btSalvar">Salvar este lugar</button>
+    <button class="prim" id="btSalvar">Salvar este endereço</button>
   </div>
 </div>
 <div id="cam">
@@ -241,48 +243,21 @@ const guarda = {
   del(k) { try { localStorage.removeItem('inv_' + k); } catch (e) {} }
 };
 const novaChave = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-const novo = marca => ({ chave: novaChave(), marca: marca || '', local: '', itens: [] });
+const novo = local => ({ v: 2, chave: novaChave(), local: local || '', itens: [] });
 let sessao = guarda.get('sessao', null), teste = guarda.get('teste', false);
-let lote = guarda.get('lote', null) || novo();
+let lote = guarda.get('lote', null); if (lote?.v !== 2) lote = novo();
+let enderecos = guarda.get('enderecos', []);   // referências a guardar no Armazém, no endereço em que foram contadas
 let fila = guarda.get('fila', []);       // contagens salvas que ainda não chegaram no servidor
 let feitas = guarda.get('feitas', []), recontar = guarda.get('recontar', { CAUNT: [], BLEND: [] }), refeito = guarda.get('refeito', {});
 let cat = null, porId = new Map(), porCod = new Map(), semZero = new Map(), comp = null, ultima = 0;
-const salvarLote = () => { if (!guarda.set('lote', lote)) msg('mContar', 'Este celular está sem espaço para guardar a contagem. Salve este lugar agora.'); };
-// Lugares: as placas penduradas nas colmeias, lidas no vídeo de 28/12/2026 (E e D de quem entra na rua).
-// Onde a placa e o Mapa do Estoque de papel não batem (ruas 4, 6 e 7), vale a placa. [lugar, tipo, OFs da placa]
-const PLACAS = [
-  ['Rua 0 E', 'Black Forever', [291]], ['Rua 0 D', '', []],
-  ['Rua 1 E', 'Alfaiataria', [221, 169, 146, 255]], ['Rua 1 D', 'Alfaiataria', [288, 272, 258]],
-  ['Rua 2 E', 'Destroyed', []], ['Rua 2 D', 'Destroyed', []],
-  ['Rua 3 E', 'Destroyed', [223, 196, 171, 190, 260, 189]], ['Rua 3 D', 'Destroyed', [210, 226, 201, 202, 156, 259, 191, 294, 220]],
-  ['Rua 4 E', 'Destroyed', [190, 201, 223, 228, 213, 236, 283]], ['Rua 4 D', 'Destroyed', [230, 219, 224, 223, 236, 289, 171, 132]],
-  ['Rua 5 E', 'Básica', [252, 202, 209, 213, 259]], ['Rua 5 D', 'Básica', [172, 155, 156, 219, 220, 236, 176, 260]],
-  ['Rua 6 E', 'Básica', [185, 229, 224, 285, 230]], ['Rua 6 D', 'Básica', [209, 179, 335, 350, 351]],
-  ['Rua 7 E', 'Bermuda', [244, 245]], ['Rua 7 D', 'Blend', []],
-  ['Rua 8 E', '', []], ['Rua 8 D', 'Bermuda', [247, 244, 245, 211]]
-];
-const RUAS = PLACAS.map(([l, t]) => [l, t || 'sem placa']);
-// lugares certos de um produto, pelo nome e pela OF; vazio quando as placas não dizem
-function lugaresDe(nome) {
-  const n = nome.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), ofs = ((/OF:?\s*([\d\/ ]+)/.exec(n) || [])[1] || '').split('/').map(Number).filter(Boolean);
-  const tipo = /\bBLEND\b/.test(n) ? 'Blend' : /BERMUDA/.test(n) ? 'Bermuda' : !/CALCA/.test(n) ? '' : /ALFA/.test(n) ? 'Alfaiataria' : /BLACK FOREVER/.test(n) ? 'Black Forever' : /DESTRO/.test(n) ? 'Destroyed' : /BASICA/.test(n) ? 'Básica' : 'calça';
-  if (!tipo) return { l: [], tipo };
-  const jeans = ['Destroyed', 'Básica'], comOf = ts => PLACAS.filter(p => ts.includes(p[1]) && p[2].some(o => ofs.includes(o)));
-  let l = comOf([tipo]); if (!l.length && [...jeans, 'calça'].includes(tipo)) l = comOf(jeans);
-  if (l.length) return { l: l.map(p => p[0]), tipo: l[0][1], of: true };
-  return { l: PLACAS.filter(p => p[1] === tipo).map(p => p[0]), tipo };
-}
-// '' = está certo ou as placas não dizem; senão o texto do lugar certo
-function certoAuto(nome, lugar) {
-  const c = lugaresDe(nome); if (!lugar || !c.l.length || c.l.includes(lugar) || lugar === 'Separados para envio') return '';
-  const p = PLACAS.find(x => x[0] === lugar); if (c.of && p && p[1] === c.tipo && !p[2].length) return '';   // colmeia do mesmo tipo sem OF na placa: não dá para dizer que está errado
-  if (c.l.length <= 2) return c.l.join(' ou ');
-  const n = [...new Set(c.l.map(x => x[4]))]; return `Rua ${n.slice(0, -1).join(', ')}${n.length > 1 ? ' ou ' : ''}${n.at(-1)} (${c.tipo})`;
-}
-const FORA = ['Estante branca da parede', 'Estante verde da parede', 'Pilhas no chão', 'Sacos', 'Caixas plásticas', 'Separados para envio', 'Outro lugar'];
-const naRua = l => /^Rua \d [ED]$/.test(l || '');
-const juntaLocal = () => { lote.local = [lote.lugar, naRua(lote.lugar) && lote.det ? 'Coluna ' + lote.det : lote.det].filter(Boolean).join(' · '); };
-const abreLocal = t => { const [a, ...b] = t.split(' · '); return { lugar: a, det: b.join(' · ').replace(/^Coluna /, '') }; };
+const salvarLote = () => { if (!guarda.set('lote', lote)) msg('mContar', 'Este celular está sem espaço para guardar a contagem. Salve este endereço agora.'); };
+// Endereços: as 64 etiquetas novas do armazém, na mesma conta do armazem.js (rua 0 só esquerdo, 1 a 7 os dois, 8 só direito)
+const ehPique = c => /^\d{3}$/.test(c) && Number(c) >= 1 && Number(c) <= 64, antiga = c => /^\d{4}$/.test(c) && Number(c) >= 1 && Number(c) <= 36;
+const PIQUES = Array.from({ length: 64 }, (_, i) => String(i + 1).padStart(3, '0'));
+const ruaDe = c => Math.floor((Number(c) + 3) / 8), apDe = c => (c - 1) % 4 + 1, ladoDe = c => c > 60 || (c > 4 && (c - 5) % 8 > 3) ? 'direito' : 'esquerdo';
+const nomePique = c => `Rua ${ruaDe(c)} ${ladoDe(c)}, apartamento ${apDe(c)}`, localDe = c => `${c} · ${nomePique(c)}`, piqueDe = l => (/^(\d{3}) · /.exec(l || '') || [])[1] || '';
+const FORA = ['Estante branca da parede', 'Estante verde da parede', 'Pilhas no chão', 'Sacos', 'Caixas plásticas', 'Outro lugar'];
+const marcaDe = nome => /\bBLEND\b/i.test(nome) ? 'BLEND' : 'CAUNT';
 const MARCAS = { CAUNT: 'Caunt', BLEND: 'Blend' };
 
 // ---------- som e vibração ----------
@@ -338,7 +313,7 @@ $('btSair').addEventListener('click', async () => {
   if ((lote.itens.length || fila.length) && await pergunta('Sair?', 'O que você contou fica guardado neste celular.', ['Sair', 'Continuar contando']) !== 0) return;
   guarda.del('sessao'); sessao = null; tela('tEntrar');
 });
-function abrir() { tela('tContar'); usarCatalogo(guarda.get('catalogo', null)); puxarCatalogo(); puxarLotes(); mandar(); }
+function abrir() { usarCatalogo(guarda.get('catalogo', null)); tela('tContar'); puxarCatalogo(); puxarLotes(); mandar(); }
 
 // ---------- produtos (ficam no celular: bipar não depende da internet) ----------
 function usarCatalogo(c) {
@@ -359,137 +334,159 @@ const nomeItem = i => i.id ? porId.get(i.id)?.nome || i.n || 'Produto ' + i.id :
 // "CALÇA X Cor:Preto;Tamanho:38" vira nome e tamanho
 function partes(nome) { const t = /Tamanho:\s*([^;]+)/i.exec(nome), c = /Cor:\s*([^;]+)/i.exec(nome); return { tam: t ? t[1].trim() : '', nome: (nome.replace(/\s*(Cor|Tamanho):.*$/i, '') + (c ? ' · ' + c[1].trim() : '')).trim() }; }
 
-// ---------- contar ----------
-function seloLugar(i) {
-  const c = certoDe(i); if (c) return `<div class="lugar errado"><div><b>Está no lugar errado</b>Lugar certo: <strong>${esc(c)}</strong></div><button data-a="lugar">Mudar</button></div>`;
-  const sabe = i.m === '' || lugaresDe(nomeItem(i)).l.length; return `<div class="lugar${sabe ? ' certo' : ''}"><div>${!lote.lugar ? '' : sabe ? 'Está no lugar certo' : 'As placas não dizem onde esta peça fica'}</div><button data-a="lugar">${sabe ? 'Mudar' : 'Informar'}</button></div>`;
+// ---------- contar: etiqueta do endereço, uma peça de cada modelo, quantidade de cada tamanho ----------
+const semAcento = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const inteiro = t => { const n = parseInt(String(t).replace(/\D/g, ''), 10); return Number.isFinite(n) ? n : 0; };
+const somaQ = l => l.reduce((a, i) => a + i.q, 0), pecas = n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'peça' : 'peças'}`;
+const chaveModelo = p => (p.pai || p.id) + '|' + partes(p.nome).nome;
+let modelos = null, modelosDe = null;   // modelo e cor -> todos os tamanhos
+function mapaModelos() {
+  if (modelosDe === cat) return modelos;
+  const g = new Map(); for (const p of porId.values()) { const x = partes(p.nome), k = chaveModelo(p); if (!g.has(k)) g.set(k, { k, nome: x.nome, b: '', t: [] }); const m = g.get(k); m.b += ' ' + semAcento(p.nome + ' ' + p.codigo); m.t.push({ id: p.id, c: p.codigo, n: p.nome, tam: x.tam || 'Único' }); }
+  for (const m of g.values()) m.t.sort((a, b) => a.tam.localeCompare(b.tam, 'pt-BR', { numeric: true }));
+  modelosDe = cat; return modelos = g;
 }
+const semCadastro = c => ({ k: '0|' + c, nome: 'Peça sem cadastro no Bling', t: [{ id: 0, c, n: '', tam: 'Quantidade' }] });
+const modeloDoItem = i => { const p = porId.get(i.id); return p ? mapaModelos().get(chaveModelo(p)) : i.id ? { k: 'id' + i.id, nome: nomeItem(i), t: [{ id: i.id, c: i.c, n: i.n, tam: 'Quantidade' }] } : semCadastro(i.c); };
+const mesmo = (i, t) => t.id ? i.id === t.id : !i.id && i.c === t.c;
 function desenhar() {
-  for (const b of $('marca').children) { b.classList.toggle('on', b.dataset.m === lote.marca); b.setAttribute('aria-pressed', b.dataset.m === lote.marca); }
-  $('iLugar').value = lote.lugar || ''; if (document.activeElement !== $('iLocal')) $('iLocal').value = lote.det || '';
-  document.querySelector('.onde').classList.toggle('larga', !!lote.lugar && !naRua(lote.lugar)); $('lLocal').textContent = naRua(lote.lugar) ? 'Coluna' : 'Qual?'; $('iLocal').inputMode = naRua(lote.lugar) ? 'numeric' : 'text'; $('iLocal').placeholder = naRua(lote.lugar) ? 'Nº' : 'Nº ou nome';
-  $('itens').innerHTML = lote.itens.length ? lote.itens.map((i, n) => { const p = partes(nomeItem(i)); return `<div class="peca${ultima && ultima === (i.id || i.c) ? ' ult' : ''}${i.id ? '' : ' sem'}" data-n="${n}">
-    <div class="d">${p.tam ? `<span class="tam">${esc(p.tam)}</span>` : ''}${esc(p.nome)}</div><div class="c">${esc(i.id ? porId.get(i.id)?.codigo || i.c : i.c)}</div>
-    <div class="l"><button class="qb" data-a="menos" aria-label="Tirar uma">−</button><input class="qi" inputmode="numeric" value="${i.q}" aria-label="Quantidade"><button class="qb" data-a="mais" aria-label="Mais uma">+</button><button class="tira" data-a="tira">Tirar</button></div>${seloLugar(i)}</div>`; }).join('')
-    : '<div class="vazio"><b>Bipe a primeira peça ou toque em Na mão.</b><br>Cada bipe soma 1. Em Na mão, você escolhe o modelo e digita a quantidade de cada tamanho.</div>';
-  rodape();
+  const p = piqueDe(lote.local), tem = !!lote.local;
+  $('lugar').innerHTML = !tem ? `<div class="quem"><span>Quem está contando: <b>${esc(sessao?.quem || '')}</b></span><button data-l="quem">Trocar</button></div><div class="passo"><b>Bipe a etiqueta do endereço</b><p>É a etiqueta de 3 números colada no armazém. Não conte os pedidos que já foram separados.</p></div><div class="duasb"><button class="sec" data-l="numero">Digitar o número</button><button class="sec" data-l="fora">Lugar sem etiqueta</button></div>`
+    : `<div class="aqui"><div><small>${p ? 'Endereço ' + p : 'Contando em'}</small><b>${esc(p ? nomePique(p) : lote.local)}</b></div><button data-l="trocar">Trocar</button></div>`;
+  const g = new Map(); for (const i of lote.itens) { const m = modeloDoItem(i); if (!g.has(m.k)) g.set(m.k, { m, l: [] }); g.get(m.k).l.push(i); }
+  $('itens').innerHTML = !tem ? '' : g.size ? [...g.values()].map(({ m, l }) => `<div class="peca${ultima === m.k ? ' ult' : ''}${l[0].id ? '' : ' sem'}" data-k="${esc(m.k)}"><div class="d">${esc(m.nome)}</div>${l[0].id ? '' : `<div class="c">${esc(l[0].c)}</div>`}
+    <div class="tams">${m.t.filter(t => l.some(i => mesmo(i, t))).map(t => `<span>${t.tam === 'Quantidade' ? '' : `<b>${esc(t.tam)}</b>`}${l.find(i => mesmo(i, t)).q}</span>`).join('')}</div>
+    <div class="l"><strong>${pecas(somaQ(l))}</strong><button class="tira" data-a="corrigir">Corrigir</button><button class="tira" data-a="tira">Tirar</button></div></div>`).join('')
+    : '<div class="vazio"><b>Agora bipe uma peça de cada modelo.</b><br>A grade de tamanhos abre para você digitar quantas tem de cada um.</div>';
+  const q = somaQ(lote.itens); $('bQtd').textContent = q ? pecas(q) + ' neste endereço' : ''; $('btSalvar').disabled = !lote.itens.length;
+  $('btSalvar').hidden = $('btBuscar').hidden = !tem; $('fScan').classList.toggle('so', !tem); $('iScan').placeholder = tem ? 'Bipe a peça' : 'Bipe o endereço';
 }
-function rodape() { const q = lote.itens.reduce((a, i) => a + i.q, 0); $('bQtd').textContent = q ? `${q} peça${q > 1 ? 's' : ''} neste lugar` : 'Nenhuma peça neste lugar'; $('btSalvar').disabled = !lote.itens.length; }
-$('marca').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; lote.marca = b.dataset.m; msg('mContar', ''); salvarLote(); desenhar(); focaScan(); });
-$('iLugar').innerHTML = '<option value="">Escolha…</option><optgroup label="Ruas">' + RUAS.map(([a, b]) => `<option value="${a}">${a} · ${b}</option>`).join('') + '</optgroup><optgroup label="Fora das ruas">' + FORA.map(a => `<option>${a}</option>`).join('') + '</optgroup>';
-$('iLugar').addEventListener('change', () => { lote.lugar = $('iLugar').value; lote.det = ''; juntaLocal(); msg('mContar', ''); salvarLote(); desenhar(); $('iLocal').focus(); });
-$('iLocal').addEventListener('input', () => { lote.det = $('iLocal').value.trim(); juntaLocal(); salvarLote(); });
-$('iLocal').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('iLocal').blur(); focaScan(); } });
-const inteiro = t => { const n = parseInt(String(t).replace(/\D/g, ''), 10); return Number.isFinite(n) ? Math.min(n, 20000) : 0; };
-$('itens').addEventListener('input', e => { if (!e.target.classList.contains('qi')) return; lote.itens[Number(e.target.closest('.peca').dataset.n)].q = inteiro(e.target.value); salvarLote(); rodape(); });
-$('itens').addEventListener('focusin', e => { if (e.target.classList.contains('qi')) setTimeout(() => e.target.select(), 0); });
-$('itens').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('qi')) {
-  // leitor de mão bipando com o campo de quantidade aberto: o "número" é um código, não a quantidade
-  const t = e.target.value; e.preventDefault(); const i = lote.itens[Number(e.target.closest('.peca').dataset.n)];
-  if (t.length > 5) { i.q = i.antes || 1; e.target.blur(); salvarLote(); desenhar(); som('erro'); alerta('Bipe de novo', 'O bipe caiu no campo de quantidade. Confira a quantidade desta peça e bipe a próxima de novo.'); } else e.target.blur(), focaScan(); } });
-$('itens').addEventListener('focusin', e => { if (e.target.classList.contains('qi')) lote.itens[Number(e.target.closest('.peca').dataset.n)].antes = inteiro(e.target.value); });
-$('itens').addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b) return; const n = Number(b.closest('.peca').dataset.n), i = lote.itens[n]; ultima = 0;
-  if (b.dataset.a === 'lugar') {
-    $('dTit').textContent = 'Qual é o lugar certo?'; $('dCorpo').innerHTML = `<p>${esc(partes(nomeItem(i)).nome)}. Vale para todos os tamanhos deste modelo aqui. Não mude a peça de lugar agora: ela é contada onde está e guardada depois.</p><select id="iCerto" aria-label="Lugar certo">${opcoesCerto(certoDe(i))}</select>`;
-    if (await pergunta(null, '', ['Salvar', 'Voltar'], true) !== 0) return;
-    const l = $('iCerto').value, k = modeloDe(i); for (const x of lote.itens) if (modeloDe(x) === k) x.m = l;
-    salvarLote(); return desenhar();
+$('lugar').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return; msg('mContar', '');
+  if (b.dataset.l === 'trocar') {
+    if (lote.itens.length) { const r = await pergunta('Trocar de endereço?', `Há ${pecas(somaQ(lote.itens))} contadas aqui.`, ['Salvar e trocar', 'Voltar']); if (r !== 0) return; salvarLugar(); }
+    lote = novo(); ultima = 0; salvarLote(); return desenhar(), focaScan();
   }
-  if (b.dataset.a === 'mais') i.q++; else if (b.dataset.a === 'menos' && i.q > 1) i.q--;
-  else { if (await pergunta('Tirar da contagem?', `${nomeItem(i)}, ${i.q} peça(s).`, ['Tirar', 'Deixar']) !== 0) return; lote.itens.splice(lote.itens.indexOf(i), 1); }
-  salvarLote(); desenhar();
+  if (b.dataset.l === 'quem') {
+    $('dTit').textContent = 'Quem está contando?'; $('dCorpo').innerHTML = '<input id="iPessoa" autocomplete="off" autocapitalize="words" maxlength="60" placeholder="Seu nome, ou os dois da dupla" aria-label="Quem está contando">';
+    $('iPessoa').onkeydown = k => { if (k.key === 'Enter') { k.preventDefault(); $('dBts').firstChild.click(); } };
+    const r = pergunta(null, '', ['Salvar', 'Voltar'], true); $('iPessoa').focus(); if (await r !== 0) return;
+    const n = $('iPessoa').value.trim(); if (n) { sessao.quem = n; guarda.set('sessao', sessao); $('subt').textContent = n; } return desenhar();
+  }
+  if (b.dataset.l === 'numero') {
+    $('dTit').textContent = 'Número da etiqueta'; $('dCorpo').innerHTML = '<input id="iNum" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="001 a 064" aria-label="Número da etiqueta">';
+    $('iNum').onkeydown = k => { if (k.key === 'Enter') { k.preventDefault(); $('dBts').firstChild.click(); } };
+    const r = pergunta(null, '', ['Abrir', 'Voltar'], true); $('iNum').focus(); if (await r !== 0) return;
+    const n = $('iNum').value.trim(), c = /^\d{1,2}$/.test(n) ? n.padStart(3, '0') : n;
+    return ehPique(c) ? abrirLugar(localDe(c)) : msg('mContar', 'O endereço vai de 001 a 064.');
+  }
+  $('dTit').textContent = 'Lugar sem etiqueta'; $('dCorpo').innerHTML = `<label for="iFora">Onde é?</label><select id="iFora">${FORA.map(f => `<option>${f}</option>`).join('')}</select><label for="iQual">Qual? (número ou nome)</label><input id="iQual" autocomplete="off" maxlength="30">`;
+  for (;;) { if (await pergunta(null, '', ['Abrir', 'Voltar'], true) !== 0) return; if ($('iQual').value.trim()) break; $('iQual').placeholder = 'Preencha para não misturar'; }
+  abrirLugar($('iFora').value + ' · ' + $('iQual').value.trim());
 });
-function falta() { return !lote.marca ? 'Escolha Caunt ou Blend.' : !lote.lugar ? 'Escolha onde você está contando.' : !lote.det ? (naRua(lote.lugar) ? 'Digite o número da coluna, contando da entrada da rua.' : 'Diga qual é, com um número ou nome.') : ''; }
+// contagens salvas, juntando a parte Caunt e a parte Blend do mesmo endereço; o que está na fila do celular vale antes
+function contagens() {
+  const naFila = new Set(fila.map(l => l.chave)), g = new Map();
+  for (const l of [...feitas.filter(l => !naFila.has(l.chave)), ...fila.filter(l => !l.excluir)]) { if (l.tipo !== 'contagem') continue;
+    const k = l.chave.replace(/-b$/, ''), x = g.get(k) || { chave: k, local: l.local, quem: l.quem, hora: 0, itens: [], partes: [] };
+    x.hora = Math.max(x.hora, l.hora || l.quando || 0); x.itens = x.itens.concat(l.itens); x.partes.push(l); g.set(k, x); }
+  return [...g.values()].sort((a, b) => b.hora - a.hora);
+}
+function reabrir(x) { lote = { ...novo(x.local), chave: x.chave, tinha: x.partes, itens: x.itens.map(i => ({ ...i, c: i.c || porId.get(i.id)?.codigo || '' })) }; ultima = 0; salvarLote(); tela('tContar'); msg('mContar', 'Corrija e salve de novo. Esta contagem entra no lugar da antiga.', 'info'); }
+async function abrirLugar(local) {
+  if (local === lote.local) return som('ok');
+  if (lote.itens.length) {
+    som('erro'); if (await pergunta('Mudar de endereço?', `Você ainda não salvou ${lote.local}, com ${pecas(somaQ(lote.itens))}.`, ['Salvar e ir para o outro', 'Continuar aqui']) !== 0) return;
+    salvarLugar();
+  }
+  const ja = contagens().filter(x => norm(x.local) === norm(local)), u = ja[0];
+  if (u) {
+    const pode = doDono(u), op = [...(pode ? ['Corrigir esta contagem'] : []), 'Somar outras peças', 'Voltar'];
+    const r = op[await pergunta('Este endereço já foi contado', `${u.quem} contou ${pecas(somaQ(u.itens))} em ${local}.`, op)];
+    if (r === 'Corrigir esta contagem') return reabrir(u); if (r !== 'Somar outras peças') return;
+  }
+  lote = novo(local); ultima = 0; som('ok'); msg('mContar', ''); salvarLote(); desenhar(); scrollTo(0, 0); focaScan();
+}
 let camUlt = '', camQuando = 0;
 const camRepetida = t => norm(t) === camUlt && Date.now() - camQuando < 2500;
 async function bipar(cod, daCamera) {
   const c = norm(cod); if (!c || !sessao || $('alerta').classList.contains('on') || $('dlg').open) return;
   if (daCamera) { camUlt = c; camQuando = Date.now(); }
-  const f = falta(); if (f) { som('erro'); return alerta('Falta uma coisa', f + ' Depois bipe de novo.'); }
-  if (!cat) { som('erro'); return alerta('Espere um pouco', 'A lista de produtos ainda está baixando. Bipe de novo em alguns segundos.'); }
-  let p = porCod.get(c);
-  if (!p) {   // etiqueta com zeros a mais ou a menos: só vale se apontar para um produto só
-    const ops = semZero.get(c.replace(/^0+/, '')) || [];
-    if (ops.length === 1) p = ops[0];
-    else if (ops.length > 1) { som('erro'); const n = await pergunta('Qual destes é?', 'Este código aparece em mais de um produto do Bling.', [...ops.map(o => o.nome), 'Nenhum']); if (n < 0 || n >= ops.length) return; p = ops[n]; }
-  }
-  if (p) { som('ok'); return juntar({ id: p.id, c: p.codigo, n: p.nome }); }
-  som('erro');
-  if (await pergunta('Código não achado no Bling', `Etiqueta ${c}. Se bipou certo, a peça pode estar sem cadastro ou inativa.`, ['Contar mesmo assim', 'Não contar']) === 0) juntar({ id: 0, c });
-}
-function juntar(x) {
-  const n = lote.itens.findIndex(i => x.id ? i.id === x.id : !i.id && i.c === x.c);
-  const i = n < 0 ? { ...x, q: 0 } : lote.itens.splice(n, 1)[0]; i.q++; lote.itens.unshift(i);
-  ultima = x.id || x.c; msg('mContar', ''); salvarLote(); desenhar(); focaScan();
-}
-$('btSalvar').addEventListener('click', async () => {
-  const f = falta(); if (f) { msg('mContar', f); return scrollTo(0, 0); }
-  const zero = lote.itens.find(i => !i.q); if (zero) return msg('mContar', 'Falta a quantidade de ' + nomeItem(zero) + '.'), scrollTo(0, 0);
-  const igual = [...fila.filter(l => !l.excluir && l.tipo === 'contagem'), ...feitas].find(l => l.chave !== lote.chave && l.marca === lote.marca && norm(l.local) === norm(lote.local));
-  if (igual && await pergunta('Este lugar já foi contado', `${igual.quem} já salvou "${igual.local}" com ${igual.pecas ?? igual.itens.reduce((a, i) => a + i.q, 0)} peças. Salvar soma com aquela contagem.`, ['São outras peças, somar', 'Voltar']) !== 0) return;
-  // peça da Blend no meio de uma contagem da Caunt: pergunta antes de misturar os estoques
-  const daBlend = i => i.id && /^BLEND\b/i.test(nomeItem(i)), blend = lote.marca === 'CAUNT' ? lote.itens.filter(daBlend) : [];
-  if (blend.length) {
-    const r = await pergunta('Tem peça da Blend aqui', `${blend.reduce((a, i) => a + i.q, 0)} peças são de produtos da Blend, e a contagem está na Caunt.`, ['Salvar essas na Blend', 'Deixar tudo na Caunt', 'Voltar']);
-    if (r !== 0 && r !== 1) return;
-    if (r === 0) {
-      por({ chave: novaChave(), tipo: 'contagem', marca: 'BLEND', local: lote.local, quem: sessao.quem, itens: blend.map(i => ({ id: i.id, q: i.q, c: i.c, l: certoDe(i) })) });
-      lote.itens = lote.itens.filter(i => !daBlend(i));
-      if (!lote.itens.length) return depoisDeSalvar(blend.reduce((a, i) => a + i.q, 0), feitas.find(l => l.chave === lote.chave));
-      salvarLote();
+  try {
+    if (ehPique(c)) return await abrirLugar(localDe(c));
+    if (antiga(c) && !porCod.has(c)) { som('erro'); return alerta('Etiqueta antiga', 'Bipe a etiqueta nova deste endereço, de 3 números.'); }
+    if (!lote.local) { som('erro'); return alerta('Falta o endereço', 'Bipe primeiro a etiqueta do endereço. Depois bipe a peça.'); }
+    if (!cat) { som('erro'); return alerta('Espere um pouco', 'A lista de produtos ainda está baixando. Bipe de novo em alguns segundos.'); }
+    let p = porCod.get(c);
+    if (!p) {   // etiqueta com zeros a mais ou a menos: só vale se apontar para um produto só
+      const ops = semZero.get(c.replace(/^0+/, '')) || [];
+      if (ops.length === 1) p = ops[0];
+      else if (ops.length > 1) { som('erro'); const n = await pergunta('Qual destes é?', 'Este código aparece em mais de um produto do Bling.', [...ops.map(o => o.nome), 'Nenhum']); if (n < 0 || n >= ops.length) return; p = ops[n]; }
     }
+    if (p) { som('ok'); return await grade(mapaModelos().get(chaveModelo(p)), p.id); }
+    som('erro');
+    if (await pergunta('Código não achado no Bling', `Etiqueta ${c}. Se bipou certo, a peça pode estar sem cadastro, inativa, ou ser um kit.`, ['Contar mesmo assim', 'Não contar']) === 0) await grade(semCadastro(c), 0);
+  } finally { if (daCamera) camQuando = Date.now(); }
+}
+// a grade de tamanhos: em branco é zero. Um bipe que cai no campo não pode virar quantidade
+const vale = v => /^\d{0,4}$/.test(v) && !/^0\d/.test(v);
+async function grade(m, bipado) {
+  const tem = t => lote.itens.find(i => mesmo(i, t))?.q, ja = m.t.some(t => tem(t) != null), abriu = lote.local;
+  const antes = lote.tinha ? null : contagens().find(x => norm(x.local) === norm(lote.local) && x.itens.some(i => m.t.some(t => mesmo(i, t))));
+  $('dTit').textContent = m.nome;
+  $('dCorpo').innerHTML = `<p style="margin:0 0 10px;color:var(--sub)">Quantas de cada tamanho neste endereço? Deixe em branco o que não tem.</p>${antes ? `<div class="msg erro">${esc(antes.quem)} já contou este modelo aqui (${pecas(somaQ(antes.itens.filter(i => m.t.some(t => mesmo(i, t)))))}). O que você digitar soma com aquilo.</div>` : ''}<div class="grade">${m.t.map((t, n) => `<label class="${t.id && t.id === bipado ? 'este' : ''}">${esc(t.tam)}<input class="qi" inputmode="numeric" autocomplete="off" maxlength="30" data-n="${n}" value="${tem(t) ?? ''}"></label>`).join('')}</div><div id="gMsg"></div><p id="gTot" style="margin:12px 0 0;font:800 20px 'Inter Tight',sans-serif"></p>`;
+  const campos = [...$('dCorpo').querySelectorAll('.qi')], tot = () => { $('gTot').textContent = pecas(campos.reduce((a, c) => a + (vale(c.value) ? inteiro(c.value) : 0), 0)); }; tot();
+  for (const [n, c] of campos.entries()) {
+    c.oninput = () => { tot(); if (vale(c.value)) msg('gMsg', ''); }; c.onfocus = () => { c.antes = c.value; setTimeout(() => document.activeElement === c && c.select(), 0); };
+    c.onkeydown = e => { if (e.key !== 'Enter' && e.key !== 'Tab') return;
+      if (!vale(c.value)) { e.preventDefault(); c.value = c.antes ?? ''; c.select(); tot(); som('erro'); return msg('gMsg', `O bipe caiu no campo do ${m.t[n].tam}. Confira a quantidade dele e termine este modelo antes de bipar outro.`); }
+      if (e.key === 'Enter') { e.preventDefault(); campos[n + 1] ? campos[n + 1].focus() : c.blur(); } };
   }
-  const q = lote.itens.reduce((a, i) => a + i.q, 0), onde = lote.local, marca = lote.marca;
-  por({ chave: lote.chave, tipo: 'contagem', marca, local: onde, quem: sessao.quem, itens: lote.itens.map(i => ({ id: i.id, q: i.q, c: i.c, l: certoDe(i) })) });
-  depoisDeSalvar(q);
+  for (;;) {
+    const r = pergunta(null, '', [ja ? 'Guardar a correção' : 'Colocar na contagem', 'Cancelar'], true); (campos.find(c => !vale(c.value)) || campos[Math.max(0, m.t.findIndex(t => t.id && t.id === bipado))]).focus();
+    if (await r !== 0) return;
+    if (campos.some(c => !vale(c.value))) { som('erro'); msg('gMsg', 'Há um número que não parece quantidade. Confira.'); continue; }
+    if (!ja && !campos.some(c => inteiro(c.value))) { som('erro'); msg('gMsg', 'Digite a quantidade de pelo menos um tamanho.'); continue; }
+    break;
+  }
+  if (lote.local !== abriu) return;
+  const novos = m.t.map((t, n) => ({ id: t.id, c: t.c, n: t.n, q: inteiro(campos[n].value) })).filter(i => i.q);
+  lote.itens = [...novos, ...lote.itens.filter(i => !m.t.some(t => mesmo(i, t)))]; ultima = m.k; msg('mContar', ''); salvarLote(); desenhar(); som('ok'); scrollTo(0, 0); focaScan();
+}
+$('itens').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return; const k = b.closest('.peca').dataset.k, l = lote.itens.filter(i => modeloDoItem(i).k === k), m = modeloDoItem(l[0]); ultima = 0;
+  if (b.dataset.a === 'corrigir') return grade(m, 0);
+  if (await pergunta('Tirar da contagem?', `${m.nome}, ${pecas(somaQ(l))}.`, ['Tirar', 'Deixar']) !== 0) return;
+  lote.itens = lote.itens.filter(i => !l.includes(i)); salvarLote(); desenhar();
 });
-// já deixa pronta a próxima coluna da mesma rua; "antiga" é uma contagem reaberta que foi toda para a Blend
-function depoisDeSalvar(q, antiga) {
-  if (antiga) por({ ...antiga, quem: sessao.quem, excluir: true });
-  const { lugar, det, local, marca } = lote; lote = novo(marca);
-  if (naRua(lugar) && Number(det) > 0) { lote.lugar = lugar; lote.det = String(Number(det) + 1); juntaLocal(); }
-  ultima = 0; $('iLocal').blur(); salvarLote(); desenhar(); som('ok'); msg('mContar', `${local} salvo com ${q} peças. ` + (lote.local ? `Agora: ${lote.local}.` : 'Escolha o próximo lugar.'), 'info'); scrollTo(0, 0); focaScan();
-}
-// lugar certo: a tela diz sozinha pelas placas; i.m é o que a pessoa escolheu no lugar disso ('' = está certo aqui)
-const certoDe = i => i.m !== undefined ? i.m : certoAuto(nomeItem(i), lote.lugar);
-const opcoesCerto = l => { const o = [...RUAS.map(([a, b]) => [a, a + ' · ' + b]), ...FORA.slice(0, 2).map(a => [a, a])].filter(o => o[0] !== lote.lugar); if (l && !o.some(x => x[0] === l)) o.unshift([l, l]);
-  return '<option value="">Aqui mesmo, está certo</option>' + o.map(([a, t]) => `<option value="${a}"${a === l ? ' selected' : ''}>${t}</option>`).join(''); };
-const modeloDe = i => { const p = porId.get(i.id); return p ? (p.pai || p.id) + '|' + partes(p.nome).nome : i.id + '|' + i.c; };
-// contar na mão: acha o modelo pelo nome ou OF e digita a quantidade de cada tamanho
-const semAcento = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-let modelos = null, modelosDe = null;
-function listaModelos() {
-  if (modelosDe === cat) return modelos;
-  const g = new Map(); for (const p of porId.values()) { const x = partes(p.nome), k = (p.pai || p.id) + '|' + x.nome; if (!g.has(k)) g.set(k, { nome: x.nome, b: '', t: [] }); const m = g.get(k); m.b += ' ' + semAcento(p.nome + ' ' + p.codigo); m.t.push({ id: p.id, c: p.codigo, n: p.nome, tam: x.tam || 'Único' }); }
-  modelosDe = cat; modelos = [...g.values()]; for (const m of modelos) m.t.sort((a, b) => a.tam.localeCompare(b.tam, 'pt-BR', { numeric: true }));
-  return modelos;
-}
+// peça sem etiqueta: acha o modelo pelo nome, cor ou OF
 $('btBuscar').addEventListener('click', async () => {
-  const f = falta(); if (f) { msg('mContar', f); return scrollTo(0, 0); }
   if (!cat) return msg('mContar', 'A lista de produtos ainda está baixando. Tente em alguns segundos.', 'info');
-  $('dTit').textContent = 'Contar na mão'; let achou = [], m = null;
+  $('dTit').textContent = 'Procurar o modelo'; let achou = [], m = null;
   $('dCorpo').innerHTML = '<input id="iProc" type="search" autocomplete="off" placeholder="OF, nome ou cor"><div id="achados"></div>';
   const ve = () => { const w = semAcento($('iProc').value).split(/\s+/).filter(Boolean); if (w.join('').length < 2) return $('achados').innerHTML = '';
     // número sozinho é OF: 28 não pode trazer a OF 288
-    achou = listaModelos().filter(x => w.every(k => /^\d{1,3}$/.test(k) ? new RegExp('(^|\\D)' + k + '(\\D|$)').test(x.b) : x.b.includes(k))).slice(0, 40);
+    achou = [...mapaModelos().values()].filter(x => w.every(k => /^\d{1,3}$/.test(k) ? new RegExp('(^|\\D)' + k + '(\\D|$)').test(x.b) : x.b.includes(k))).slice(0, 40);
     $('achados').innerHTML = achou.map((x, n) => `<button class="card" data-n="${n}"><b>${esc(x.nome)}</b><div class="l2">${esc(x.t.map(t => t.tam).join(' · '))}</div></button>`).join('') || '<p>Nenhum modelo achado. Tente só o número da OF ou só a cor.</p>'; };
   $('iProc').addEventListener('input', ve);
   $('achados').onclick = e => { const b = e.target.closest('.card'); if (!b) return; m = achou[Number(b.dataset.n)]; $('dlg').close(); };
   const volta = new Promise(r => $('dlg').addEventListener('close', () => r(), { once: true }));
-  pergunta(null, '', ['Fechar'], true); $('iProc').focus(); await volta; if (!m) return focaScan();
-  const tem = id => lote.itens.find(i => i.id === id)?.q;
-  const ja = m.t.map(t => lote.itens.find(i => i.id === t.id)).find(Boolean), era = certoDe(ja || { id: m.t[0].id });
-  $('dTit').textContent = m.nome;
-  $('dCorpo').innerHTML = `<p style="margin:0 0 10px;color:var(--sub)">Quantas de cada tamanho em ${esc(lote.local)}?</p><div class="grade">${m.t.map((t, n) => `<label>${esc(t.tam)}<input class="qi" inputmode="numeric" autocomplete="off" data-n="${n}" value="${tem(t.id) ?? ''}"></label>`).join('')}</div>${era ? `<div class="lugar errado" style="margin-top:14px"><div><b>Está no lugar errado</b>Lugar certo: <strong>${esc(era)}</strong></div></div>` : ''}<label for="iCerto">Lugar certo desta peça</label><select id="iCerto">${opcoesCerto(era)}</select><p id="gTot" style="margin:12px 0 0;font-weight:600"></p>`;
-  const campos = [...$('dCorpo').querySelectorAll('.qi')], tot = () => { $('gTot').textContent = campos.reduce((a, c) => a + inteiro(c.value), 0) + ' peças'; }; tot();
-  for (const [n, c] of campos.entries()) { c.oninput = tot; c.onfocus = () => setTimeout(() => c.select(), 0); c.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); campos[n + 1] ? campos[n + 1].focus() : c.blur(); } }; }
-  const r = pergunta(null, '', ['Colocar na contagem', 'Cancelar'], true); campos[0].focus();
-  if (await r !== 0) return;
-  const certo = $('iCerto').value !== era ? $('iCerto').value : ja?.m;
-  for (const [n, t] of m.t.entries()) { const q = inteiro(campos[n].value), k = lote.itens.findIndex(i => i.id === t.id); if (k >= 0) lote.itens.splice(k, 1); if (q) lote.itens.unshift({ id: t.id, c: t.c, n: t.n, q, ...(certo !== undefined && { m: certo }) }); }
-  ultima = 0; msg('mContar', ''); salvarLote(); desenhar(); som('ok'); focaScan();
+  pergunta(null, '', ['Fechar'], true); $('iProc').focus(); await volta; m ? grade(m, 0) : focaScan();
 });
+$('btSalvar').addEventListener('click', () => { const l = lote.local, q = somaQ(lote.itens); salvarLugar(); lote = novo(); ultima = 0; salvarLote(); desenhar(); som('ok'); msg('mContar', `${l} salvo com ${pecas(q)}. Bipe o próximo endereço.`, 'info'); scrollTo(0, 0); focaScan(); });
+function salvarLugar() {
+  const p = piqueDe(lote.local), base = { tipo: 'contagem', local: lote.local, quem: sessao.quem, quando: Date.now() };
+  for (const [marca, fim] of [['CAUNT', ''], ['BLEND', '-b']]) {
+    const l = lote.itens.filter(i => (i.id ? marcaDe(nomeItem(i)) : 'CAUNT') === marca), chave = lote.chave + fim, velho = (lote.tinha || []).find(x => x.chave === chave);
+    if (l.length) por({ ...base, chave, marca, itens: l.map(i => ({ id: i.id, q: i.q, c: i.c })) });
+    else if (velho) por({ ...base, chave, marca, itens: velho.itens, excluir: true });
+  }
+  if (p && !teste) {   // o Armazém passa a saber que esta referência fica aqui
+    const refs = new Map(); for (const i of lote.itens) { const x = porId.get(i.id); if (x?.pai) refs.set(x.pai, x); }
+    for (const [pai, x] of refs) enderecos.push({ chave: `inv-${lote.chave}-${pai}`, alvo: 'pai:' + pai, nomePeca: x.nome.replace(/\s*(Cor|Tamanho)\s*:.*$/i, '').replace(/\s+/g, ' ').trim(), codigo: String(x.codigo), pique: p });
+    guarda.set('enderecos', enderecos);
+  }
+}
 
 // ---------- envio: guarda no celular e manda; se a internet cair, tenta sozinho ----------
 let mandando = false;
@@ -504,9 +501,17 @@ async function mandar() {
       fila = fila.filter(x => x !== l); guarda.set('fila', fila); foi = true; mostraFila();
     }
   } catch (e) { mostraFila(`Sem internet: ${fila.length} contagem(ns) guardada(s) neste celular. Envio sozinho quando voltar.`); }
-  mandando = false; if (foi) puxarLotes();
+  mandando = false; if (foi) puxarLotes(); if (!fila.length) mandarEnderecos();
 }
-setInterval(() => { if (fila.length) mandar(); }, 15000); addEventListener('online', mandar);
+let guardando = false;
+async function mandarEnderecos() {
+  if (guardando || !sessao) return; guardando = true;
+  try { while (enderecos.length && sessao) { const x = enderecos[0];
+    const r = await fetch(API.replace('wms-inventario-api', 'wms-armazem-enderecos'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ acao: 'guardar', nome: sessao.nome, pin: sessao.pin, ...x }) });
+    const j = await r.json(); if (!j || !('ok' in j)) break; enderecos = enderecos.filter(e => e !== x); guarda.set('enderecos', enderecos); } } catch (e) {}
+  guardando = false;
+}
+setInterval(() => { if (fila.length || enderecos.length) mandar(); }, 15000); addEventListener('online', mandar);
 
 // ---------- já contados ----------
 async function puxarLotes() {
@@ -517,32 +522,27 @@ async function puxarLotes() {
 }
 const hora = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 const doDono = l => sessao?.chefe || l.quem === sessao?.quem;
-// mapa do que já foi contado: mostra as colunas de cada lado, para ver se alguma ficou para trás
+// o que já foi contado e quais endereços ainda faltam
+const semContagem = l => { const t = new Set(l.map(x => piqueDe(x.local))); return PIQUES.filter(p => !t.has(p)); };
 function mapa(l) {
-  const c = {}; for (const x of l) { const a = abreLocal(x.local); (c[a.lugar] = c[a.lugar] || { n: 0, d: new Set() }).n += x.pecas; c[a.lugar].d.add(a.det); }
-  const linha = (a, b) => { const x = c[a], d = x ? [...x.d].sort((p, q) => p.localeCompare(q, 'pt-BR', { numeric: true })) : [], ns = d.map(Number), pulou = []; if (naRua(a) && x) for (let i = 1; i < Math.max(...ns.filter(n => n > 0 && n < 100), 0); i++) if (!ns.includes(i)) pulou.push(i);
-    return `<div class="soma${x ? '' : ' falta'}"><span><b>${esc(a)}</b>${b ? ' · ' + esc(b) : ''}<small>${x ? (naRua(a) ? (d.length > 1 ? 'Colunas ' : 'Coluna ') : '') + esc(d.join(', ')) + (pulou.length ? ` <em>Falta ${pulou.join(', ')}</em>` : '') : 'Nada contado'}</small></span><span>${x ? x.n + ' pç' : ''}</span></div>`; };
-  return `<details class="peca mapa"><summary>Mapa: ${RUAS.filter(r => c[r[0]]).length} de ${RUAS.length} lados com contagem</summary>${RUAS.map(r => linha(...r)).join('')}${FORA.map(f => linha(f)).join('')}</details>`;
-}
-// o que guardar depois da contagem, por lugar de destino
-function guardar(l) {
-  const d = {}; let q = 0; for (const x of l) for (const i of x.itens) if (i.l && i.q) { q += i.q; (d[i.l] = d[i.l] || []).push({ ...i, de: x.local }); } if (!q) return '';
-  return `<details class="peca mapa"><summary>Fora do lugar: ${q} ${q > 1 ? 'peças' : 'peça'} para guardar</summary><p style="margin:8px 0;color:var(--sub);font-size:14px">Guardem só depois que a contagem terminar.</p>${Object.keys(d).sort().map(k => `<h3>Levar para ${esc(k)}</h3>` + d[k].map(i => { const p = partes(nomeItem(i)); return `<div class="soma"><span>${esc(i.id ? p.nome : 'Sem cadastro ' + i.c)}${p.tam ? ' <b>' + esc(p.tam) + '</b>' : ''}<small>Está em ${esc(i.de)}</small></span><span>${i.q} pç</span></div>`; }).join('')).join('')}</details>`;
+  const q = {}; for (const x of l) { const p = piqueDe(x.local); if (p) q[p] = (q[p] || 0) + somaQ(x.itens); } const n = Object.keys(q).length;
+  const lados = {}; for (const p of PIQUES) { const k = `Rua ${ruaDe(p)} ${ladoDe(p)}`; (lados[k] = lados[k] || []).push(p); }
+  return `<details class="peca mapa"><summary>${n} de 64 endereços contados</summary>${Object.entries(lados).map(([k, ps]) => `<h3>${k}</h3><div class="aps">${ps.map(p => `<span class="${q[p] != null ? 'ok' : ''}"><b>${p}</b>${q[p] != null ? q[p].toLocaleString('pt-BR') + ' pç' : 'falta'}</span>`).join('')}</div>`).join('')}</details>`;
 }
 function desenharFeitas() {
-  const nFila = new Set(fila.map(l => l.chave)), l = feitas.filter(x => x.tipo === 'contagem' && !nFila.has(x.chave)).sort((a, b) => b.hora - a.hora);
-  const tot = m => l.filter(x => x.marca === m).reduce((a, x) => a + x.pecas, 0).toLocaleString('pt-BR');
-  $('feitas').innerHTML = l.length ? `<div class="somas"><div><b>${tot('CAUNT')}</b>Caunt</div><div><b>${tot('BLEND')}</b>Blend</div></div>` + mapa(l) + guardar(l) + l.map(x => `<div class="peca" data-k="${esc(x.chave)}"><div class="d">${esc(x.local)}</div><div class="c">${MARCAS[x.marca]} · ${x.pecas} peças · ${esc(x.quem)} · ${hora(x.hora)}</div>${doDono(x) ? '<div class="l"><button class="tira" data-a="abrir">Abrir e corrigir</button><button class="tira" data-a="excluir">Excluir</button></div>' : ''}</div>`).join('')
-    : '<div class="vazio">Nenhum lugar contado ainda.</div>';
+  const l = contagens(), tot = m => l.flatMap(x => x.partes).filter(p => p.marca === m).reduce((a, p) => a + somaQ(p.itens), 0).toLocaleString('pt-BR');
+  $('feitas').innerHTML = l.length ? `<div class="somas"><div><b>${tot('CAUNT')}</b>Caunt</div><div><b>${tot('BLEND')}</b>Blend</div></div><button class="sec" style="width:100%;margin-bottom:12px" data-a="registro">Baixar o registro completo</button>` + mapa(l) + l.map(x => `<div class="peca" data-k="${esc(x.chave)}"><div class="d">${esc(x.local)}</div><div class="c">${pecas(somaQ(x.itens))} · ${esc(x.quem)}${x.hora ? ' · ' + hora(x.hora) : ''}</div><details><summary>Ver as peças</summary>${x.itens.map(i => { const p = partes(nomeItem(i)); return `<div class="soma"><span>${esc(i.id ? p.nome : 'Sem cadastro ' + i.c)}${p.tam ? ' · tamanho <b>' + esc(p.tam) + '</b>' : ''}</span><span>${i.q}</span></div>`; }).join('')}</details>${doDono(x) ? '<div class="l"><button class="tira" data-a="abrir">Abrir e corrigir</button><button class="tira" data-a="excluir">Excluir</button></div>' : ''}</div>`).join('')
+    : '<div class="vazio">Nenhum endereço contado ainda.</div>';
 }
 $('feitas').addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b) return; const x = feitas.find(l => l.chave === b.closest('.peca').dataset.k); if (!x) return;
+  const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'registro') return registro(); const x = contagens().find(l => l.chave === b.closest('.peca').dataset.k); if (!x) return;
   if (b.dataset.a === 'abrir') {
-    if (lote.itens.length) return msg('mFeitas', `Antes, salve o lugar que está aberto em Contar${lote.local ? ' (' + lote.local + ')' : ''}.`), scrollTo(0, 0);
-    msg('mFeitas', ''); lote = { chave: x.chave, marca: x.marca, local: x.local, ...abreLocal(x.local), itens: x.itens.map(({ l, ...i }) => l && l !== certoAuto(nomeItem(i), abreLocal(x.local).lugar) ? { ...i, m: l } : i) }; salvarLote(); tela('tContar'); return msg('mContar', 'Corrija e salve de novo. A contagem antiga deste lugar é trocada por esta.', 'info');
+    if (lote.itens.length) return msg('mFeitas', `Antes, salve o endereço que está aberto em Contar (${lote.local}).`), scrollTo(0, 0);
+    msg('mFeitas', ''); return reabrir(x);
   }
-  if (await pergunta('Excluir esta contagem?', `${x.local}, ${x.pecas} peças contadas por ${x.quem}. Este lugar vai precisar ser contado de novo.`, ['Excluir', 'Deixar']) !== 0) return;
-  por({ chave: x.chave, tipo: x.tipo, marca: x.marca, local: x.local, quem: x.quem, itens: x.itens, excluir: true }); feitas = feitas.filter(l => l !== x); desenharFeitas();
+  if (await pergunta('Excluir esta contagem?', `${x.local}, ${pecas(somaQ(x.itens))} contadas por ${x.quem}. Este endereço vai precisar ser contado de novo.`, ['Excluir', 'Deixar']) !== 0) return;
+  for (const p of x.partes) por({ chave: p.chave, tipo: p.tipo, marca: p.marca, local: p.local, quem: p.quem, itens: p.itens, excluir: true });
+  feitas = feitas.filter(l => !x.partes.some(p => p.chave === l.chave)); desenharFeitas();
 });
 
 // ---------- recontar ----------
@@ -563,43 +563,72 @@ async function puxarComparar() {
   if (!comp) msg('mComparar', 'Comparando com o Bling…', 'info');
   try { const j = await api('comparar'); msg('mComparar', j.ok ? '' : j.erro); if (j.ok) { comp = j; desenharComparar(); } } catch (e) { msg('mComparar', falhou(e)); }
 }
-const sinal = n => (n > 0 ? '+' : '') + n.toLocaleString('pt-BR'), num = n => n.toLocaleString('pt-BR');
+const num = n => n.toLocaleString('pt-BR');
 function desenharComparar() {
-  $('cFoto').textContent = `Saldo do Bling de ${hora(comp.foto)}. Toque em Atualizar antes de decidir.`; let h = '';
+  $('cFoto').textContent = `Saldo do Bling de ${hora(comp.foto)}.${comp.temPedidos ? '' : ' Faltam os pedidos em Separar.'} Toque em Atualizar antes de decidir.`;
+  let h = comp.envia ? '' : '<div class="msg info">O envio para o Bling está desligado. Aqui você vê como cada saldo vai ficar.</div>';
   for (const m of ['CAUNT', 'BLEND']) {
-    const s = comp.resumo[m], dif = comp.linhas.filter(l => l.marca === m && l.situacao === 'diferente'), nao = comp.linhas.filter(l => l.marca === m && l.situacao !== 'diferente');
+    const s = comp.resumo[m], dif = comp.linhas.filter(l => l.marca === m && l.situacao === 'diferente'), nao = comp.linhas.filter(l => l.marca === m && l.situacao !== 'diferente'), grupos = gruposDe(m);
     if (!s.contadas && !s.bling) continue;
-    h += `<h2 style="margin:22px 0 8px">${MARCAS[m]}</h2><div class="somas"><div><b>${num(s.contadas)}</b>contadas</div><div><b>${num(s.bling)}</b>no Bling</div><div><b>${num(s.iguais)}</b>tamanhos certos</div><div><b>${num(s.diferentes)}</b>com diferença</div></div>`;
-    const grupos = {}; for (const l of dif) (grupos[l.pai] = grupos[l.pai] || []).push(l);
-    h += Object.values(grupos).sort((a, b) => b.reduce((x, l) => x + Math.abs(l.dif), 0) - a.reduce((x, l) => x + Math.abs(l.dif), 0)).map(g => `<div class="peca"><div class="d">${esc(partes(g[0].nome).nome)}</div><table><tr><th>Tam.</th><th>Contado</th><th>Bling</th><th>Dif.</th></tr>${g.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true })).map(l => `<tr><td>${esc(partes(l.nome).tam || '-')}</td><td>${num(l.contado)}${l.recontado ? ' ✓' : ''}</td><td>${num(l.bling)}</td><td class="${l.dif < 0 ? 'neg' : 'pos'}">${sinal(l.dif)}</td></tr>${l.mexeu ? `<tr><td colspan="4" class="mx">O Bling mudou ${sinal(l.mexeu)} durante o inventário</td></tr>` : ''}`).join('')}</table></div>`).join('');
-    if (dif.length) h += `<button class="prim" data-r="${m}">Mandar recontar ${dif.filter(l => !l.recontado).length} tamanhos</button>`;
-    if (nao.length) { const g = {}; for (const l of nao) (g[l.pai] = g[l.pai] || { n: partes(l.nome).nome, q: 0 }).q += l.bling; const v = Object.values(g).sort((a, b) => b.q - a.q); h += `<details class="peca"><summary>${v.length} modelos não contados (${num(s.pecasNaoContadas)} peças no Bling)</summary>${v.map(x => `<div class="soma"><span>${esc(x.n)}</span><span>${num(x.q)}</span></div>`).join('')}</details>`; }
+    h += `<h2 style="margin:22px 0 8px">${MARCAS[m]}</h2><div class="somas"><div><b>${num(s.contadas)}</b>contadas</div><div><b>${num(s.vendidas)}</b>já vendidas, na prateleira</div><div><b>${num(s.iguais)}</b>tamanhos certos</div><div><b>${num(s.diferentes)}</b>com diferença</div></div>`;
+    if (m === 'BLEND' && s.contadas) h += '<div class="msg info">A Blend fica só na comparação até definir se quem baixa o estoque é o pedido ou a nota.</div>';
+    h += grupos.map(g => { const trava = g.find(l => l.trava), feito = g.every(l => l.gravado); return `<div class="peca"><div class="d">${esc(partes(g[0].nome).nome)}</div><table><tr><th>Tam.</th><th>Contado</th><th>Vendido</th><th>No Bling</th><th>Vai ficar</th></tr>${g.map(l => `<tr><td>${esc(partes(l.nome).tam || '-')}</td><td>${num(l.contado)}${l.recontado ? ' ✓' : ''}</td><td>${l.vendidas || ''}</td><td>${num(l.bling)}</td><td class="${l.dif < 0 ? 'neg' : l.dif ? 'pos' : ''}">${num(l.novo)}</td></tr>${l.trava ? `<tr><td colspan="5" class="mx">${esc(l.trava[0].toUpperCase() + l.trava.slice(1))}</td></tr>` : ''}`).join('')}</table>${feito ? '<p class="certo">Já está no Bling</p>' : comp.envia && m === 'CAUNT' && !trava ? `<button class="sec" style="width:100%;margin-top:10px" data-e="${esc(g[0].modelo)}">Enviar este modelo para o Bling</button>` : ''}</div>`; }).join('');
+    const prontos = grupos.filter(g => !g.some(l => l.trava) && !g.every(l => l.gravado)), rec = dif.filter(l => !l.recontado && !l.gravado).length;
+    h += '<div style="display:grid;gap:8px">' + (rec ? `<button class="sec" data-r="${m}">Mandar recontar ${rec} tamanhos</button>` : '') + (comp.envia && m === 'CAUNT' && prontos.length ? `<button class="prim" data-e="todos">Enviar ${prontos.length} modelos para o Bling</button>` : '') + '</div>';
+    if (nao.length) { const g = {}; for (const l of nao) (g[l.modelo] = g[l.modelo] || { n: partes(l.nome).nome, q: 0 }).q += l.bling; const v = Object.values(g).sort((a, b) => b.q - a.q); h += `<details class="peca" style="margin-top:12px"><summary>${v.length} modelos não contados (${num(s.pecasNaoContadas)} peças no Bling)</summary><p style="color:var(--sub);font-size:14px">O saldo deles não muda.</p>${v.map(x => `<div class="soma"><span>${esc(x.n)}</span><span>${num(x.q)}</span></div>`).join('')}</details>`; }
   }
   if (comp.semCadastro.length) h += `<h2 style="margin:22px 0 8px">Sem cadastro no Bling</h2>` + comp.semCadastro.map(x => `<div class="soma"><span>${esc(x.codigo)} · ${esc(x.local)} · ${esc(x.quem)}</span><span>${x.q}</span></div>`).join('');
   $('comparar').innerHTML = h || '<div class="vazio">Nada contado ainda.</div>';
 }
+function gruposDe(m) {
+  const g = {}; for (const l of comp.linhas) if (l.marca === m && l.situacao === 'diferente') (g[l.modelo] = g[l.modelo] || []).push(l);
+  const peso = x => x.reduce((a, l) => a + Math.abs(l.dif), 0); for (const x of Object.values(g)) x.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
+  return Object.values(g).sort((a, b) => peso(b) - peso(a));
+}
+// põe a contagem como saldo do Bling, um modelo por vez; repetir não soma de novo
+let enviando = false;
+async function enviar(qual) {
+  if (enviando) return; const c = comp, l = gruposDe('CAUNT').filter(g => (qual === 'todos' || g[0].modelo === qual) && !g.some(x => x.trava) && !g.every(x => x.gravado)); if (!l.length) return;
+  const falta = semContagem(contagens()), t = l.flat();
+  if (await pergunta(l.length > 1 ? `Enviar ${l.length} modelos?` : 'Enviar este modelo?', `O saldo de ${t.length} tamanhos no Bling passa a ser o contado: de ${num(t.reduce((a, x) => a + x.bling, 0))} para ${num(t.reduce((a, x) => a + x.novo, 0))} peças.${falta.length ? ` Ainda há ${falta.length} endereços sem contagem: se houver peça destes modelos lá, o saldo fica menor que o real.` : ''}`, ['Enviar para o Bling', 'Voltar']) !== 0) return;
+  enviando = true; let n = 0; const erros = [];
+  for (const g of l) { msg('mComparar', `Enviando ${n + erros.length + 1} de ${l.length}. Não feche esta tela.`, 'info');
+    try { const j = await api('gravar', { foto: c.foto, ids: g.map(x => x.id) }); if (j.ok) { n++; for (const x of g) x.gravado = true; } else { erros.push(partes(g[0].nome).nome + ': ' + j.erro); if (j.desligado || j.login) break; } }
+    catch (e) { erros.push(partes(g[0].nome).nome + ': ' + falhou(e)); } if (!sessao) break; }
+  enviando = false; if (comp === c) desenharComparar(); msg('mComparar', `${n} de ${l.length} modelos no Bling.${erros.length ? ' Faltou: ' + erros.slice(0, 5).join(' ') + (erros.length > 5 ? ` E mais ${erros.length - 5}.` : '') : ''}`, erros.length ? 'erro' : 'info'); scrollTo(0, 0);
+}
 $('comparar').addEventListener('click', async e => {
-  const b = e.target.closest('button[data-r]'); if (!b) return; const m = b.dataset.r, l = comp.linhas.filter(x => x.marca === m && x.situacao === 'diferente' && !x.recontado); if (!l.length) return msg('mComparar', 'Tudo o que tem diferença já foi recontado.', 'info');
+  const v = e.target.closest('button[data-e]'); if (v) return enviar(v.dataset.e);
+  const b = e.target.closest('button[data-r]'); if (!b) return; const m = b.dataset.r, l = comp.linhas.filter(x => x.marca === m && x.situacao === 'diferente' && !x.recontado && !x.gravado); if (!l.length) return msg('mComparar', 'Tudo o que tem diferença já foi recontado.', 'info');
   if (await pergunta('Mandar recontar?', `${l.length} tamanhos da ${MARCAS[m]} vão aparecer na aba Recontar de todos.`, ['Mandar', 'Voltar']) !== 0) return;
   por({ chave: novaChave(), tipo: 'pedido', marca: m, local: 'Pedido', quem: sessao.quem, itens: l.map(x => ({ id: x.id, q: 0 })) }); msg('mComparar', 'Pedido enviado. A equipe vê na aba Recontar.', 'info'); scrollTo(0, 0);
 });
 $('btFoto').addEventListener('click', async () => {
-  $('btFoto').disabled = true; $('btFoto').textContent = 'Lendo o Bling…'; msg('mComparar', 'Lendo o saldo de todos os produtos. Leva uns 3 minutos.', 'info');
+  $('btFoto').disabled = true; $('btFoto').textContent = 'Lendo o Bling…'; msg('mComparar', 'Lendo o saldo de todos os produtos. Leva uns 5 minutos.', 'info');
   try { const j = await api('foto'); if (!j.ok) throw { texto: j.erro }; let ok = false;
-    for (let t = 0; t < 40 && !ok; t++) { await new Promise(r => setTimeout(r, 10000)); if (!sessao) return; const c = await api('comparar').catch(() => null); if (c?.ok && c.foto >= j.foto) { ok = true; comp = c; desenharComparar(); msg('mComparar', 'Saldo do Bling atualizado.', 'info'); } }
+    for (let t = 0; t < 60 && !ok; t++) { await new Promise(r => setTimeout(r, 10000)); if (!sessao) return; const c = await api('comparar').catch(() => null); if (c?.ok && c.foto >= j.foto && c.temPedidos) { ok = true; comp = c; desenharComparar(); msg('mComparar', 'Saldo do Bling atualizado.', 'info'); } }
     if (!ok) throw { texto: 'O Bling não respondeu a tempo. O saldo mostrado é o antigo. Tente de novo.' };
   } catch (e) { msg('mComparar', e.texto || falhou(e)); } finally { $('btFoto').disabled = false; $('btFoto').textContent = 'Atualizar com o Bling'; }
 });
-$('btCsv').addEventListener('click', () => {
-  if (!comp) return; const c = v => { let s = String(v ?? ''); if (/^[=+@-]/.test(s) && !/^-?\d+$/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-  const t = [['Marca', 'Código', 'Produto', 'Situação', 'Contado', 'Bling', 'Diferença', 'Recontado', 'Mudou no Bling durante', 'Onde'], ...comp.linhas.map(l => [MARCAS[l.marca], '\t' + l.codigo, l.nome, l.situacao === 'diferente' ? 'Diferença' : 'Não contado', l.contado, l.bling, l.contado == null ? '' : l.dif, l.recontado ? 'Sim' : '', l.mexeu || '', l.onde.join(' | ')])].map(l => l.map(c).join(';')).join('\r\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + t], { type: 'text/csv' })); a.download = 'inventario-diferencas.csv'; a.click();
-});
+function planilha(nome, linhas) {
+  const c = v => { let s = String(v ?? ''); if (/^[=+@-]/.test(s) && !/^-?\d+$/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + linhas.map(l => l.map(c).join(';')).join('\r\n')], { type: 'text/csv' })); a.download = nome; a.click();
+}
+// quem contou, quando, onde, e cada tamanho com a OF
+function registro() {
+  planilha('inventario-registro.csv', [['Data e hora', 'Quem contou', 'Endereço', 'Lugar', 'Marca', 'Modelo', 'OF', 'Cor', 'Tamanho', 'Código', 'Quantidade'], ...contagens().reverse().flatMap(x => x.itens.map(i => { const n = nomeItem(i), pq = piqueDe(x.local);
+    return [new Date(x.hora).toLocaleString('pt-BR').replace(',', ''), x.quem, pq ? '\t' + pq : '', pq ? nomePique(pq) : x.local, i.id ? MARCAS[marcaDe(n)] : '', n.replace(/\s*(Cor|Tamanho)\s*:.*$/i, ''), (/OF:?\s*([\d\/]+)/i.exec(n) || [])[1] ? '\t' + /OF:?\s*([\d\/]+)/i.exec(n)[1] : '', (/Cor:\s*([^;]+)/i.exec(n) || [])[1] || '', partes(n).tam, '\t' + (i.id ? porId.get(i.id)?.codigo || i.c || '' : i.c), i.q]; }))]);
+}
+$('btCsv').addEventListener('click', () => { if (comp) planilha('inventario-diferencas.csv', [['Marca', 'Código', 'Produto', 'Situação', 'Contado', 'Já vendido', 'No Bling', 'Vai ficar', 'Diferença', 'Recontado', 'Mudou no Bling durante', 'Atenção', 'Onde'], ...comp.linhas.map(l => [MARCAS[l.marca], '\t' + l.codigo, l.nome, l.situacao === 'diferente' ? 'Diferença' : 'Não contado', l.contado, l.vendidas, l.bling, l.novo, l.contado == null ? '' : l.dif, l.recontado ? 'Sim' : '', l.mexeu || '', l.trava || '', l.onde.join(' | ')])]); });
 
 // ---------- bipe, alerta e diálogo ----------
 // no celular o campo do bipe nunca puxa o foco sozinho: isso fechava a lista de lugares no iPhone
 const comDedo = matchMedia('(pointer: coarse)').matches;
-function focaScan() { if (comDedo) return; setTimeout(() => { if (naTela('tContar') && !$('alerta').classList.contains('on') && !$('dlg').open && !['INPUT', 'SELECT'].includes(document.activeElement?.tagName)) $('iScan').focus({ preventScroll: true }); }, 60); }
+// ao fechar a grade, o Chrome devolve o foco ao campo sem o cursor e o bipe se perde: sai e entra de novo
+const acordaScan = () => { if (document.activeElement === $('iScan')) { $('iScan').blur(); $('iScan').focus({ preventScroll: true }); } };
+// leitor de mão com o foco em outro lugar: a primeira tecla já leva o bipe para o campo
+document.addEventListener('keydown', e => { if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && naTela('tContar') && !$('alerta').classList.contains('on') && !$('dlg').open && !['INPUT', 'SELECT'].includes(document.activeElement?.tagName)) $('iScan').focus({ preventScroll: true }); });
+function focaScan() { setTimeout(acordaScan, 0); if (comDedo) return; setTimeout(() => { if (naTela('tContar') && !$('alerta').classList.contains('on') && !$('dlg').open && !['INPUT', 'SELECT'].includes(document.activeElement?.tagName)) $('iScan').focus({ preventScroll: true }); }, 60); }
 const leScan = () => { const t = $('iScan').value; $('iScan').value = ''; bipar(t); };
 $('fScan').addEventListener('submit', e => { e.preventDefault(); leScan(); });
 $('iScan').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); leScan(); } });
@@ -724,8 +753,11 @@ $('iFoto').addEventListener('change', async e => {
 
 
 // ---------- início ----------
-window.manterAtualizada?.(() => !lote.itens.length && !fila.length && !Object.keys(refeito).length && !naTela('tEntrar') && !rodando && !$('dlg').open && document.activeElement?.id !== 'iLocal');
-if (sessao) abrir(); else tela('tEntrar');
+window.manterAtualizada?.(() => !lote.itens.length && !fila.length && !Object.keys(refeito).length && !naTela('tEntrar') && !rodando && !$('dlg').open && !enviando);
+if (sessao) abrir(); else {
+  try { const s = JSON.parse(localStorage.getItem('wms_sessao')); if (s?.nome) { $('iNome').value = s.nome; $('iPin').value = s.pin || ''; } } catch (e) {}   // já entrou na separação: só falta dizer quem conta
+  tela('tEntrar');
+}
 }
 </script>
 </body>
