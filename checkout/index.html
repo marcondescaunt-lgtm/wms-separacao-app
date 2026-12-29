@@ -106,6 +106,19 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
 .chk{display:flex;gap:10px;align-items:center;font-weight:500;margin:12px 0}
 .chk input{width:22px;min-height:22px;height:22px;flex:none}
 .dica{color:var(--sub);font-size:14px;margin:4px 0 0}
+.btLer{width:100%;min-height:56px;margin-top:8px;font-size:18px}
+.mira{position:absolute;left:8%;right:8%;top:30%;height:40%;border:3px solid var(--lima);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.25);pointer-events:none}
+/* celular: a página rola inteira, sem espremer a lista de peças */
+@media (max-width:700px){
+  html,body{height:auto}
+  header{flex-wrap:wrap;padding:8px 12px;gap:6px}
+  header .esp{display:none}
+  header>div:first-child{flex:1 0 100%}
+  #tCaixa{padding:10px;gap:10px}
+  .itens,.lista{overflow:visible;flex:none}
+  .ped h2{font-size:28px}
+  .acoes{position:sticky;bottom:0;background:#fff;padding:8px 0}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -144,6 +157,7 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
         <div id="semCamTxt">Ligando a webcam…</div>
         <button class="sec" id="btLigarCam" hidden>Ligar a webcam</button>
       </div>
+      <div class="mira" id="mira" hidden></div>
       <div class="rec" id="rec" hidden><i></i><span id="recT">GRAVANDO</span></div>
     </div>
     <div id="mCam"></div>
@@ -155,6 +169,7 @@ dialog .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-w
       <input id="iScan" class="scan" autocomplete="off" spellcheck="false" placeholder="Bipe ou digite o nº do pedido">
       <button class="prim" style="min-height:60px">OK</button>
     </form>
+    <button type="button" class="prim btLer" id="btLer" hidden>Ler código com a câmera</button>
     <div id="mScan"></div>
 
     <!-- sem pedido aberto -->
@@ -268,7 +283,9 @@ const loja = { get(k, d) { try { const v = localStorage.getItem('ck_' + k); retu
 let sessao = loja.get('sessao', null);
 let embalados = [], aba = 'embalar';
 let pedidos = [], atual = null, bip = {}, erros = 0, inicio = 0, eventos = [], ocupado = false, timerLista = null;
-let cfg = Object.assign({ nome: 'Balcão 1', cam: '', mic: true, nfe: true, longe: false, destino: '' }, loja.get('cfg', {}));
+// celular ou tablet: câmera de trás, lê o código de barras com ela e manda a etiqueta para a Zebra do Checkout 1
+const CELULAR = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+let cfg = Object.assign(CELULAR ? { nome: 'Celular', cam: '', mic: true, nfe: true, longe: true, destino: 'Checkout 1' } : { nome: 'Balcão 1', cam: '', mic: true, nfe: true, longe: false, destino: '' }, loja.get('cfg', {}));
 let fase = 'bipando'; // bipando | etiqueta
 
 // ---------- som ----------
@@ -321,7 +338,13 @@ function confirma(tit, txt, sim = 'Sim') {
     $('dcNao').onclick = () => { $('dConfirma').close(); res(false); };
   });
 }
-const foco = () => { if (!$('alerta').classList.contains('on') && !document.querySelector('dialog[open]')) $('iScan').focus(); };
+let teclaFisica = false; // no celular: vira true quando um leitor bluetooth (ou teclado) digita algo
+const foco = () => { if (CELULAR && !teclaFisica) return; if (!$('alerta').classList.contains('on') && !document.querySelector('dialog[open]')) $('iScan').focus(); };
+document.addEventListener('keydown', e => {
+  if (!CELULAR || teclaFisica || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '') || !sessao) return;
+  teclaFisica = true; e.preventDefault(); $('iScan').focus(); $('iScan').value += e.key;
+});
 
 // ---------- webcam e gravação ----------
 // A imagem da webcam é desenhada num canvas com o número do pedido, data, hora e operador por cima.
@@ -336,6 +359,7 @@ async function ligarCamera() {
   try {
     const video = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 20 } };
     if (cfg.cam) video.deviceId = { exact: cfg.cam };
+    else if (CELULAR) video.facingMode = { ideal: 'environment' };
     try { stream = await navigator.mediaDevices.getUserMedia({ video, audio: !!cfg.mic }); }
     catch (e) { if (cfg.cam && e.name === 'OverconstrainedError') { cfg.cam = ''; delete video.deviceId; stream = await navigator.mediaDevices.getUserMedia({ video, audio: !!cfg.mic }); } else throw e; }
     vid.srcObject = stream; await vid.play();
@@ -347,6 +371,50 @@ async function ligarCamera() {
   }
 }
 function pararCamera() { if (stream) for (const t of stream.getTracks()) t.stop(); stream = null; }
+
+// ---------- ler o código de barras com a câmera (celular) ----------
+// A mesma câmera que filma lê o código: toca no botão, mostra a peça (ou o nº do pedido) dentro do quadro e o código
+// entra como se tivesse sido bipado. Uma leitura por toque, como no app de separação. O leitor bluetooth continua valendo.
+// Leitor: o nativo do navegador (Android/Chrome) ou o ZXing-C++ em WebAssembly (iPhone), da pasta vendor do site.
+const VENDOR = '../vendor/';
+const FORMATOS = ['code_128', 'code_39', 'code_93', 'codabar', 'itf', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code'];
+let detector = null, lendo = false, fimLeitura = 0;
+async function preparaDetector() {
+  if (detector) return detector;
+  try {
+    if ('BarcodeDetector' in window) {
+      const f = await BarcodeDetector.getSupportedFormats();
+      if (f.includes('code_128')) return detector = new BarcodeDetector({ formats: FORMATOS.filter(x => f.includes(x)) });
+    }
+  } catch (e) {}
+  if (!window.BarcodeDetectionAPI) await new Promise((ok, falha) => { const sc = document.createElement('script'); sc.src = VENDOR + 'barcode-detector.js'; sc.onload = ok; sc.onerror = falha; document.head.appendChild(sc); });
+  const A = window.BarcodeDetectionAPI;
+  await A.prepareZXingModule({ overrides: { locateFile: (arq, pre) => arq.endsWith('.wasm') ? VENDOR + 'zxing_reader.wasm' : pre + arq }, fireImmediately: true });
+  return detector = new A.BarcodeDetector({ formats: FORMATOS });
+}
+function pararLeitura(txt) {
+  lendo = false; $('mira').hidden = true; $('btLer').textContent = 'Ler código com a câmera';
+  if (txt !== undefined) msg('mScan', txt, 'info');
+}
+async function lerComCamera() {
+  if (lendo) return pararLeitura('');
+  if (!stream) await ligarCamera();
+  if (!stream) return msg('mScan', 'Sem câmera: libere a câmera para ler o código, ou digite o código.');
+  try { await preparaDetector(); } catch (e) { return msg('mScan', 'Não consegui carregar o leitor de código. Confira a internet e tente de novo.'); }
+  lendo = true; fimLeitura = Date.now() + 20000;
+  $('mira').hidden = false; $('btLer').textContent = 'Parar de ler';
+  msg('mScan', 'Mostre o código de barras dentro do quadro, a uns 20 cm da câmera.', 'info');
+  const passo = async () => {
+    if (!lendo) return;
+    if (Date.now() > fimLeitura) return pararLeitura('Não li nenhum código. Toque em "Ler código" para tentar de novo.');
+    let t = '';
+    if (vid.readyState >= 2) { try { const r = await detector.detect(vid); t = (r[0] && r[0].rawValue) || ''; } catch (e) {} }
+    if (!lendo) return;
+    if (t) { pararLeitura(''); $('iScan').value = t.trim(); $('fScan').requestSubmit(); return; }
+    setTimeout(passo, 150);
+  };
+  passo();
+}
 
 function fmtData(d = new Date()) { return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR'); }
 function desenhar() {
@@ -429,6 +497,7 @@ async function pastaPronta(pedir) {
 async function atualizarPasta() {
   const ok = await pastaPronta(false);
   estado('stPasta', ok, !pasta ? 'Escolher pasta' : ok ? 'Pasta: ' + pasta.name : 'Liberar pasta');
+  if (CELULAR) $('stPasta').hidden = true; // o celular não escolhe pasta: o vídeo vai para Downloads
   $('cPasta').textContent = pasta ? pasta.name : 'Nenhuma pasta escolhida';
 }
 async function escolherPasta() {
@@ -1111,7 +1180,7 @@ $('btTesteImp').onclick = async () => {
 $('btPasta').onclick = escolherPasta;
 $('btConfigOk').onclick = async () => {
   const mudouCam = cfg.cam !== $('cCam').value || cfg.mic !== $('cMic').checked;
-  cfg = { nome: $('cNome').value.trim() || 'Balcão 1', cam: $('cCam').value, mic: $('cMic').checked, nfe: $('cNfe').checked,
+  cfg = { nome: $('cNome').value.trim() || (CELULAR ? 'Celular' : 'Balcão 1'), cam: $('cCam').value, mic: $('cMic').checked, nfe: $('cNfe').checked,
     longe: $('cLonge').checked, destino: $('cDestino').value.trim() || 'Checkout 1' };
   loja.set('cfg', cfg); $('dConfig').close(); mostrar(true);
   if (!$('cPcBox').hidden && window.caixaDesktop && window.caixaDesktop.salvarConfigPc)
@@ -1120,6 +1189,8 @@ $('btConfigOk').onclick = async () => {
   foco();
 };
 $('stCam').onclick = () => atual ? null : ligarCamera();
+$('btLer').hidden = !CELULAR;
+$('btLer').onclick = lerComCamera;
 $('btLigarCam').onclick = ligarCamera;
 $('stPasta').onclick = async () => { if (!pasta) await escolherPasta(); else { await pastaPronta(true); await atualizarPasta(); } foco(); };
 $('aOk').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('aOk').click(); } };
