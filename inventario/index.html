@@ -577,6 +577,7 @@ function desenharComparar() {
     h += '<div style="display:grid;gap:8px">' + (rec ? `<button class="sec" data-r="${m}">Mandar recontar ${rec} tamanhos</button>` : '') + (comp.envia && m === 'CAUNT' && prontos.length ? `<button class="prim" data-e="todos">Enviar ${prontos.length} modelos para o Bling</button>` : '') + '</div>';
     if (nao.length) { const g = {}; for (const l of nao) (g[l.modelo] = g[l.modelo] || { n: partes(l.nome).nome, q: 0 }).q += l.bling; const v = Object.values(g).sort((a, b) => b.q - a.q); h += `<details class="peca" style="margin-top:12px"><summary>${v.length} modelos não contados (${num(s.pecasNaoContadas)} peças no Bling)</summary><p style="color:var(--sub);font-size:14px">O saldo deles não muda.</p>${v.map(x => `<div class="soma"><span>${esc(x.n)}</span><span>${num(x.q)}</span></div>`).join('')}</details>`; }
   }
+  if (comp.pedidos?.length) h += `<details class="peca" style="margin-top:12px"><summary>${comp.pedidos.length} pedidos descontados</summary><p style="color:var(--sub);font-size:14px">Estão em Separar há até 10 dias e a peça ainda está na prateleira. Se algum já saiu, mude a situação dele no Bling e atualize.</p>${esc(comp.pedidos.join(', '))}</details>`;
   if (comp.semCadastro.length) h += `<h2 style="margin:22px 0 8px">Sem cadastro no Bling</h2>` + comp.semCadastro.map(x => `<div class="soma"><span>${esc(x.codigo)} · ${esc(x.local)} · ${esc(x.quem)}</span><span>${x.q}</span></div>`).join('');
   $('comparar').innerHTML = h || '<div class="vazio">Nada contado ainda.</div>';
 }
