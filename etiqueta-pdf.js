@@ -6,11 +6,12 @@ window.EtiquetaPdf = (() => {
   const LARG = 800, ALT = 1200, MARGEM = 12;
   // 2,96 pontos por pt deixa cada barra do rastreio J&T com 3 pontos cheios da Zebra (leitura melhor)
   const ESCALA = 2.96;
+  const BASE = new URL('vendor/pdfjs/', document.currentScript.src).href; // a mesma tela serve o coletor e o checkout
   let lib = null;
   function carregar() {
     return lib = lib || new Promise((ok, falha) => {
       const s = document.createElement('script');
-      s.src = 'vendor/pdfjs/pdf.min.js'; s.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js'; ok(pdfjsLib); };
+      s.src = BASE + 'pdf.min.js'; s.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = BASE + 'pdf.worker.min.js'; ok(pdfjsLib); };
       s.onerror = () => { lib = null; s.remove(); falha(new Error('sem conexão para abrir a etiqueta.')); };
       document.head.append(s);
     });
