@@ -1289,10 +1289,12 @@ async function abrirMeu(id) {
       <div class="card"><b>Pagamento</b>${p.pagamentos.map(x => linha(forma(x.forma), reaisDe(x.valor))).join('') || '<div class="l2">Não informado</div>'}</div>
       <div class="card"><b>Entrega</b><div class="l2">${esc(p.servico || p.obs || 'Não informada')}</div>${p.rastreio ? `<div style="margin:8px 0;font-weight:700;overflow-wrap:anywhere">${esc(p.rastreio)}</div><button class="sec" data-a="copiar" data-t="${esc(p.rastreio)}" style="width:100%">Copiar rastreio</button>` : p.servico ? '<div class="l2">Ainda sem código de rastreio.</div>' : ''}</div>
       ${p.obs && p.servico ? `<div class="card"><b>Observação</b><div class="l2">${esc(p.obs)}</div></div>` : ''}
-      <button class="sec" data-a="corrigir" style="width:100%">Corrigir pedido</button>`;
+      ${CORRIGE ? '<button class="sec" data-a="corrigir" style="width:100%">Corrigir pedido</button>' : ''}`;
     aberto = p;
   } catch (e) { if (vez === vezMeus) avisoMeus(falhou(e)); }
 }
+// desligado em 30/12: ao gravar um pedido já baixado, o Bling tenta lançar o estoque de novo
+const CORRIGE = false;
 // a API confere tudo de novo; aqui a tela só mostra o que dá para corrigir
 async function abrirCorrecao() {
   const vez = ++vezMeus, p = aberto; avisoMeus('Vendo o que dá para corrigir…', 'info'); $('mTit').textContent = 'Corrigir ' + p.numero;
