@@ -81,13 +81,15 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog h3{margin:0 0 8px;font-size:22px}
 dialog .bts{display:grid;gap:8px;margin-top:16px}
 /* onde está a peça: por cima da venda, sem mexer nela */
-#onde{max-width:620px;height:calc(100dvh - 24px);max-height:none;padding:0;flex-direction:column}
-#onde[open]{display:flex}
-#onde .cab{padding:16px 16px 12px;border-bottom:1px solid var(--linha)}
-#onde .cab h3{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0}
-#onde .cab h3 button{font-size:16px}
-#onde .cab label{margin-top:8px}
-#oAchou{flex:1;overflow-y:auto;padding:14px 16px calc(16px + env(safe-area-inset-bottom))}
+.folha{max-width:620px;height:calc(100dvh - 24px);max-height:none;padding:0;flex-direction:column}
+.folha[open]{display:flex}
+.folha .cab{padding:16px 16px 12px;border-bottom:1px solid var(--linha)}
+.folha .cab h3{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0}
+.folha .cab h3 button{font-size:16px}
+.folha .cab label{margin-top:8px}
+.folha .rol{flex:1;overflow-y:auto;padding:14px 16px calc(16px + env(safe-area-inset-bottom))}
+.folha .sit{display:inline-block;border-radius:8px;padding:2px 10px;font-size:14px;font-weight:600;background:#eceae4;color:var(--ink)}
+.folha .sit.ok{background:var(--lima);color:var(--verde)}.folha .sit.nao{background:#fde8e4;color:#8c1d12}
 .lugar{border:2px solid var(--linha);border-radius:16px;padding:14px;margin-bottom:12px}
 .lugar .d{font-weight:600;line-height:1.25}
 .lugar .pq{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:2px 20px;background:var(--lima);color:var(--verde);border-radius:12px;padding:10px 14px;margin-top:10px}
@@ -176,6 +178,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
     <div id="pecas"></div>
     <button type="button" class="sec" id="btLimpar" style="width:100%;margin-top:14px" hidden>Limpar e começar outra venda</button>
     <button type="button" class="sec" id="btTroca" style="width:100%;margin-top:14px">Troca ou devolução</button>
+    <button type="button" class="sec" id="btPeds" style="width:100%;margin-top:10px">Meus pedidos</button>
   </section>
 
   <section class="tela" id="tBusca">
@@ -269,6 +272,8 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
     <div style="display:grid;gap:8px;margin-top:16px">
       <button class="prim" id="btGerar" hidden>Gerar outra cobrança</button>
       <button class="prim" id="btCriar" hidden>Criar pedido no Bling</button>
+      <button class="sec" id="btFrete" hidden>Mudar o valor do frete</button>
+      <button class="sec" id="btFora" hidden>O cliente mandou o Pix direto na chave</button>
       <button class="sec" id="btOutro">Atender outro cliente</button>
       <button class="perigo" id="btCancelar">Cancelar a cobrança</button>
     </div>
@@ -325,16 +330,27 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
   <div class="bts" id="dBts"></div>
 </dialog>
 
-<dialog id="onde" aria-labelledby="oTit">
+<dialog id="onde" class="folha" aria-labelledby="oTit">
   <div class="cab">
     <h3><span id="oTit">Onde está a peça?</span><button type="button" class="sec" id="btFechaOnde">Fechar</button></h3>
     <form id="fOnde"><label for="iOnde">Número da OF ou nome da peça</label>
       <input id="iOnde" type="search" enterkeyhint="search" autocomplete="off" placeholder="Ex.: 259 ou skinny básica"></form>
   </div>
-  <div id="oAchou" aria-live="polite"></div>
+  <div id="oAchou" class="rol" aria-live="polite"></div>
+</dialog>
+
+<dialog id="meus" class="folha" aria-labelledby="mTit">
+  <div class="cab">
+    <h3><span id="mTit">Meus pedidos</span><button type="button" class="sec" id="btFechaMeus">Fechar</button></h3>
+    <form id="fMeus"><label for="iMeus">Nome do cliente ou número do pedido</label>
+      <input id="iMeus" type="search" enterkeyhint="search" autocomplete="off" placeholder="Ex.: Maria ou 58865"></form>
+    <button type="button" class="sec" id="btVoltaMeus" style="width:100%" hidden>Voltar para a lista</button>
+  </div>
+  <div id="meusRol" class="rol" aria-live="polite"></div>
 </dialog>
 
 
+<script src="../atualizar.js?v=1"></script>
 <script>
 {
 // Coletor de vendas da Eduarda: bipa as peças, escolhe o cliente e cria o pedido no Bling (API no n8n).
@@ -433,7 +449,8 @@ function rodape() {
   if (naTroca()) return rodapeTroca();
   const q = v.itens.reduce((a, i) => a + i.q, 0), on = PASSOS.find(t => $(t).classList.contains('on'));
   $('bQtd').textContent = q ? `${q} peça${q > 1 ? 's' : ''}` : 'Nenhuma peça';
-  $('bTot').textContent = reais(on === 'tFechar' ? aCobrar() : somaVenda());
+  $('bTot').textContent = reais(on === 'tFechar' || on === 'tCliente' ? aCobrar() : somaVenda());
+  $('bQtd').textContent += on === 'tPecas' || !q || !frete() ? '' : ` + frete ${reais(frete())}`;
   $('btSeguir').textContent = on === 'tPecas' ? 'Seguir para o cliente' : on === 'tCliente' ? 'Seguir para o pagamento' : teste ? 'Testar a venda' : v.pagamentos.some(p => cobraMp(p.forma)) ? 'Gerar cobrança' : 'Criar pedido no Bling';
   $('btSeguir').disabled = !v.itens.length || enviando;
 }
@@ -572,7 +589,7 @@ let vezFrete = 0, esperaFrete;
 function mostrarFrete() {
   const c = cotado(), preco = k => c[k] == null ? 'não disponível' : c[k] ? reais(Math.round(c[k] * 100)) : 'grátis';
   $('dFrete').hidden = !digitaFrete();
-  $('lFrete').textContent = v.entrega === 'uber' ? 'Valor do Uber (soma na cobrança)' : 'Não consegui puxar o frete. Digite o valor:';
+  $('lFrete').textContent = v.entrega === 'uber' ? 'Valor do Uber que o cliente paga (soma na cobrança; 0 se não for cobrar)' : 'Não consegui puxar o frete. Digite o valor:';
   $('fTxt').innerHTML = !daPlataforma() ? '' : `<div class="msg info">${esc(c ? `Frete pela plataforma: SEDEX ${preco('sedex')}, J&T ${preco('jet')}.` : dig(v.cliente.cep).length === 8 ? 'Buscando o valor do frete…' : 'Preencha o CEP para puxar o frete.')}</div>`;
 }
 // espera ela parar de digitar; a resposta de um CEP ou total antigo é descartada
@@ -590,11 +607,12 @@ function cotar() {
   }, 500);
 }
 for (const [id, k] of Object.entries(CAMPOS)) $(id).addEventListener('input', () => { v.cliente[k] = $(id).value; salvar(); if (id === 'eCep' || id === 'eUf') { mostrarFrete(); cotar(); } });
-$('cFrete').addEventListener('input', () => { v.freteCobrado = $('cFrete').value; salvar(); });
+$('cFrete').addEventListener('input', () => { v.freteCobrado = $('cFrete').value; mudouFrete(); });
+function mudouFrete() { if (v.pagamentos.every(p => p.valor != null)) v.pagamentos.at(-1).valor = null; salvar(); rodape(); }
 // "já levou" e "está esperando" não valem juntos: marcar um desmarca o outro
 $('cLevou').addEventListener('change', () => { v.levou = $('cLevou').checked; if (v.levou) v.naLoja = $('cNaLoja').checked = false; salvar(); });
 $('cNaLoja').addEventListener('change', () => { v.naLoja = $('cNaLoja').checked; if (v.naLoja) v.levou = $('cLevou').checked = false; salvar(); });
-$('entrega').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; v.entrega = b.dataset.e; v.freteCobrado = ''; if (v.entrega !== 'retirada') v.levou = v.naLoja = false; salvar(); preencherCliente(); msg('mCliente', ''); });
+$('entrega').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; v.entrega = b.dataset.e; v.freteCobrado = ''; mudouFrete(); if (v.entrega !== 'retirada') v.levou = v.naLoja = false; salvar(); preencherCliente(); msg('mCliente', ''); });
 // a base da Eduarda vem do n8n e responde rápido; o Bling todo só entra quando a base não tem o cliente
 let vezBusca = 0, esperaBusca;
 const cartao = c => `<button class="card" data-id="${esc(c.id)}"><b>${esc(c.nome)}</b><div class="l2">${esc([c.doc, c.celular].filter(Boolean).join(' · ') || 'sem CPF')}</div>${c.compras ? `<div class="l2">${esc(`${c.compras} compra${c.compras > 1 ? 's' : ''} · última em ${c.ultima.split('-').reverse().join('/')}`)}</div>` : ''}</button>`;
@@ -709,6 +727,7 @@ function faltaFechar() {
   if (total() > somaCheia()) return 'O valor está maior que a soma das peças. Volte em Peças e corrija o preço.';
   if (!v.cobrando && semFrete()) { cotar(); return 'Buscando o valor do frete. Espere um instante.'; }
   if (!v.cobrando && daPlataforma() && digitaFrete() && !String(v.freteCobrado || '').trim()) return 'Não consegui puxar o frete. Volte em Cliente e digite o valor, ou 0 se não for cobrar.';
+  if (!v.cobrando && v.entrega === 'uber' && !String(v.freteCobrado || '').trim()) return 'Falta o valor do Uber. Volte em Cliente e digite quanto o cliente vai pagar, ou 0 se não for cobrar.';
   if (v.pagamentos.some(p => !p.forma)) return 'Escolha a forma de pagamento.';
   const s = v.pagamentos.reduce((a, _, n) => a + valorPg(n), 0);
   if (v.pagamentos.some((_, n) => !(valorPg(n) > 0)) || s !== aCobrar()) return `Os pagamentos somam ${reais(s)} e a venda é ${reais(aCobrar())}.`;
@@ -784,6 +803,8 @@ function receber(j) {
   const mudou = partes.some(p => { const a = antes.find(x => x.parte === p.parte); return a && a.status !== p.status; });
   if (mudou && partes.some(p => ['recusado', 'vencida', 'devolvida'].includes(p.status))) som('erro'); else if (mudou && !pago) som('ok');
   for (const p of partes) if (p.status === 'aprovado' && v.pagamentos[p.parte]) v.pagamentos[p.parte].forma = p.forma;   // parcelas que o cliente escolheu de verdade
+  // aceitou um Pix com centavos a menos: o que faltou vira desconto nas peças
+  for (const p of partes) { const pg = v.pagamentos[p.parte], a = pg ? valorPg(p.parte) - Math.round(p.valor * 100) : 0; if (p.status === 'aprovado' && a > 0) { v.total = total() - a; pg.valor = Math.round(p.valor * 100); } }
   salvar(); clearTimeout(relogio);
   const feita = partes.find(p => p.status === 'usada');   // o pedido já existe: só encerra a venda na tela
   if (feita) return pronto({ numero: (String(feita.detalhe).match(/\d+/) || [''])[0] });
@@ -820,8 +841,10 @@ function desenharPagar() {
 function botoesPagar() {
   $('btGerar').hidden = pago || !partes.some(p => ['vencida', 'cancelada', 'devolvida'].includes(p.status));
   $('btCriar').hidden = !pago;
+  $('btFrete').hidden = pago || !partes.length || !(v.entrega === 'uber' || digitaFrete()) || partes.some(p => p.status === 'aprovado');
+  $('btFora').hidden = pago || !partes.some(p => p.tipo === 'pix' && ['pendente', 'vencida'].includes(p.status));
   $('btCancelar').hidden = $('btOutro').hidden = false;
-  for (const b of ['btGerar', 'btCriar', 'btCancelar', 'btOutro']) $(b).disabled = enviando;
+  for (const b of ['btGerar', 'btCriar', 'btFrete', 'btFora', 'btCancelar', 'btOutro']) $(b).disabled = enviando;
 }
 $('cobs').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -837,9 +860,45 @@ $('cobs').addEventListener('click', async e => {
 });
 $('btGerar').addEventListener('click', cobrar);
 $('btCriar').addEventListener('click', () => vender());
+const quando = d => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+// Pix mandado direto na chave: acha no Mercado Pago, mostra quanto faltou e a vendedora aceita
+$('btFora').addEventListener('click', async () => {
+  if (enviando) return;
+  const chave = v.chave, pedir = async (acao, dados) => { try { return await api(acao, { chave, ...dados }); } catch (e) { return { ok: false, erro: falhou(e) }; } };
+  const solta = () => { enviando = false; botoesPagar(); clearTimeout(relogio); relogio = setTimeout(conferir, 5000); };
+  clearTimeout(relogio); enviando = true; botoesPagar(); msg('mPagar', 'Procurando o Pix no Mercado Pago…', 'info');
+  const j = await pedir('pixfora', { doc: dig(v.cliente.doc) });
+  const c = x => reais(Math.round(x * 100));
+  const parou = async (t, x) => { msg('mPagar', ''); await pergunta(t, x, ['Entendi']); solta(); };   // no diálogo, porque a conferência seguinte apaga o recado da tela
+  if (!j.ok) return parou('Não deu para procurar', j.erro);
+  if (!j.pix.length) {
+    const f = j.fora[0];
+    return parou(f ? 'Fora do limite' : 'Pix não encontrado', f ? `Achei um Pix deste cliente de ${c(f.valor)}, mas ${f.falta > 0 ? 'faltam ' + c(f.falta) : 'veio ' + c(-f.falta) + ' a mais'}. Você pode aceitar até ${c(j.limite)} a menos. Fale com o Marcondes.`
+      : `Não achei no Mercado Pago um Pix deste valor, nem faltando até ${c(j.limite)}. Se o cliente acabou de pagar, espere um minuto e toque de novo.`);
+  }
+  msg('mPagar', '');
+  const n = await pergunta('Qual é o Pix deste cliente?', '', j.pix.map(p => `${c(p.valor)}, ${p.falta > 0 ? 'faltam ' + c(p.falta) : 'valor certo'}. ${quando(p.quando)}. ${p.doCliente ? 'Do CPF do cliente' : p.final ? 'CPF ou CNPJ final ' + p.final : 'Sem CPF'}`).concat('Nenhum destes'));
+  const p = j.pix[n];
+  if (!p) return solta();
+  if (await pergunta(p.falta > 0 ? `Aceitar com ${c(p.falta)} a menos?` : 'Usar este Pix?', `Entraram ${c(p.valor)}. ${p.falta > 0 ? 'A diferença vira desconto no pedido. ' : ''}${p.doCliente ? '' : 'Este Pix não é do CPF do cliente: confira o comprovante. '}Fica registrado que foi você que aceitou.`, ['Aceitar e criar o pedido', 'Voltar']) !== 0) return solta();
+  msg('mPagar', 'Registrando o Pix…', 'info');
+  const a = await pedir('aceitarpix', { parte: p.parte, pagamento: p.id });
+  if (!a.ok) { som('erro'); return parou('O Pix não foi aceito', a.erro); }
+  solta(); msg('mPagar', ''); receber(a);
+});
 $('btOutro').addEventListener('click', () => { if (!abertas.some(c => c.chave === v.chave)) abertas.unshift({ chave: v.chave, pago, status: partes[0]?.status || 'pendente', valor: aCobrar() / 100, venda: JSON.stringify(v) }); v = soltaPausada(); salvar(); tela(PASSOS.includes(v.tela) && v.itens.length ? v.tela : 'tPecas'); vigiar(); });
 $('btCancelar').addEventListener('click', async () => {
   if (enviando || await pergunta('Cancelar a cobrança?', 'O Pix ou o link deixa de funcionar e a venda volta para o pagamento.', ['Cancelar a cobrança', 'Continuar esperando']) !== 0) return;
+  cancelar();
+});
+// frete novo é cobrança nova: a antiga deixa de funcionar, para o cliente não pagar o valor velho
+$('btFrete').addEventListener('click', async () => {
+  if (enviando || await pergunta('Mudar o frete?', 'O Pix ou o link que você já mandou deixa de funcionar. Depois de mudar o frete, gere outro e mande de novo ao cliente.', ['Mudar o frete', 'Deixar como está']) !== 0) return;
+  if (await cancelar() !== true) return;
+  v.pagamentos.at(-1).valor = null; tela('tCliente'); $('cFrete').focus(); $('cFrete').select();
+  msg('mCliente', 'A cobrança antiga foi cancelada. Digite o frete e gere outra.', 'info');
+});
+async function cancelar() {
   clearTimeout(relogio); enviando = true; botoesPagar(); msg('mPagar', 'Cancelando…', 'info');
   let j = null;
   try {
@@ -852,7 +911,8 @@ $('btCancelar').addEventListener('click', async () => {
   abertas = abertas.filter(c => c.chave !== v.chave);
   v.cobrando = false; v.chave = novaChave(); salvar(); tela('tFechar');
   msg('mFechar', j.devolver ? `Cobrança cancelada. Avise o Marcondes para devolver ${reais(Math.round(j.devolver * 100))} ao cliente pelo Mercado Pago.` : 'Cobrança cancelada.', j.devolver ? 'erro' : 'info');
-});
+  return !j.devolver;
+}
 
 // cobranças de outros clientes: o coletor continua olhando e avisa em qualquer tela
 let abertas = [], relogioAbertas = null;
@@ -1187,6 +1247,67 @@ $('btFechaOnde').addEventListener('click', () => $('onde').close());
 $('onde').addEventListener('close', () => { vezOnde++; lugares = null; focaScan(); });   // abre de novo sempre com os endereços de agora
 $('iOnde').addEventListener('input', desenharOnde);
 $('fOnde').addEventListener('submit', e => { e.preventDefault(); buscarOnde(); });
+
+// ---------- meus pedidos: só consulta no Bling ----------
+let meus = [], pagMeus = 0, maisMeus = false, vezMeus = 0;
+const selo = p => `<span class="sit ${p.sit === 12 ? 'nao' : p.sit === 9 ? 'ok' : ''}">${esc(p.situacao)}</span>`;
+const reaisDe = x => reais(Math.round(x * 100));
+const avisoMeus = (t, tipo = 'erro') => { $('meusRol').innerHTML = `<div class="${tipo === 'erro' ? 'msg erro' : 'vazio'}">${esc(t)}</div>`; };
+const modoMeus = lista => { $('fMeus').hidden = !lista; $('btVoltaMeus').hidden = lista; $('mTit').textContent = 'Meus pedidos'; $('meusRol').scrollTop = 0; };
+function desenharMeus() {
+  const q = simples($('iMeus').value), l = q ? meus.filter(p => simples(p.cliente).includes(q) || p.numero.startsWith(q)) : meus;
+  $('meusRol').innerHTML = l.map(p => `<button class="card" data-id="${Number(p.id)}"><span class="l1"><b>${esc(p.cliente)}</b><span class="pc">${reaisDe(p.total)}</span></span><div class="l2">Pedido ${esc(p.numero)}, ${dia(p.data)}</div><div style="margin-top:8px">${selo(p)}</div></button>`).join('')
+    || `<div class="vazio">${q ? 'Nenhum pedido com este nome ou número nos que já carreguei.' : 'Nenhum pedido nos últimos 60 dias.'}</div>`;
+  if (/^\d{3,}$/.test(q) && !l.length) $('meusRol').innerHTML += '<button class="sec" data-a="numero" style="width:100%">Procurar este número no Bling</button>';
+  else if (maisMeus) $('meusRol').innerHTML += '<button class="sec" data-a="mais" style="width:100%">Carregar mais antigos</button>';
+}
+async function carregarMeus(dados) {
+  const vez = ++vezMeus;
+  if (!meus.length || dados.numero) avisoMeus('Buscando no Bling…', 'info');
+  try {
+    const j = await api('pedidos', dados);
+    if (vez !== vezMeus) return;
+    if (!j.ok) return avisoMeus(j.erro);
+    const tem = new Set(meus.map(p => p.id)); meus.push(...j.pedidos.filter(p => !tem.has(p.id)));
+    if (!dados.numero) { pagMeus = dados.pagina; maisMeus = j.mais; }
+    desenharMeus();
+  } catch (e) { if (vez === vezMeus) avisoMeus(falhou(e)); }
+}
+async function abrirMeu(id) {
+  const vez = ++vezMeus; modoMeus(false); avisoMeus('Abrindo o pedido…', 'info');
+  try {
+    const j = await api('pedido', { id });
+    if (vez !== vezMeus) return;
+    if (!j.ok) return avisoMeus(j.erro);
+    const p = j.pedido, forma = f => (FORMAS.flatMap(g => g[1].map(([n, t]) => [n, n === PIX ? 'Pix' : g[0].startsWith('Maquineta') ? 'Maquineta, ' + t : t])).find(x => x[0] === f) || [0, 'Outra forma'])[1];
+    const linha = (a, b) => `<div class="soma"><span>${esc(a)}</span><span>${esc(b)}</span></div>`;
+    $('mTit').textContent = 'Pedido ' + p.numero;
+    $('meusRol').innerHTML = `<div class="card"><b>${esc(p.cliente)}</b><div class="l2">${dia(p.data)}${p.nota ? ', com nota fiscal' : ', sem nota fiscal'}</div><div style="margin-top:8px">${selo(p)}</div></div>
+      <div class="card">${p.pecas.map(i => linha(`${i.q}x ${i.descricao}`, i.valor ? reaisDe(i.valor * i.q) : 'Brinde')).join('')}${p.desconto ? linha('Desconto', '- ' + reaisDe(p.desconto)) : ''}${p.frete ? linha('Frete', reaisDe(p.frete)) : ''}<div class="soma" style="font-weight:800;color:var(--ink)"><span>Total</span><span>${reaisDe(p.total)}</span></div></div>
+      <div class="card"><b>Pagamento</b>${p.pagamentos.map(x => linha(forma(x.forma), reaisDe(x.valor))).join('') || '<div class="l2">Não informado</div>'}</div>
+      <div class="card"><b>Entrega</b><div class="l2">${esc(p.servico || p.obs || 'Não informada')}</div>${p.rastreio ? `<div style="margin:8px 0;font-weight:700;overflow-wrap:anywhere">${esc(p.rastreio)}</div><button class="sec" data-a="copiar" data-t="${esc(p.rastreio)}" style="width:100%">Copiar rastreio</button>` : p.servico ? '<div class="l2">Ainda sem código de rastreio.</div>' : ''}</div>
+      ${p.obs && p.servico ? `<div class="card"><b>Observação</b><div class="l2">${esc(p.obs)}</div></div>` : ''}`;
+  } catch (e) { if (vez === vezMeus) avisoMeus(falhou(e)); }
+}
+$('btPeds').addEventListener('click', () => { meus = []; maisMeus = false; $('iMeus').value = ''; modoMeus(true); $('meus').showModal(); $('btFechaMeus').focus(); carregarMeus({ pagina: 1 }); });
+$('btFechaMeus').addEventListener('click', () => $('meus').close());
+$('meus').addEventListener('close', () => { vezMeus++; focaScan(); });
+$('btVoltaMeus').addEventListener('click', () => { vezMeus++; modoMeus(true); desenharMeus(); });
+$('iMeus').addEventListener('input', () => { if (meus.length) desenharMeus(); });
+$('fMeus').addEventListener('submit', e => { e.preventDefault(); $('iMeus').blur(); const q = $('iMeus').value.trim(); if (/^\d{3,}$/.test(q) && !meus.some(p => p.numero === q)) carregarMeus({ numero: q }); });
+$('meusRol').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.id) return abrirMeu(Number(b.dataset.id));
+  if (b.dataset.a === 'mais') { b.disabled = true; b.textContent = 'Buscando…'; return carregarMeus({ pagina: pagMeus + 1 }); }
+  if (b.dataset.a === 'numero') return carregarMeus({ numero: $('iMeus').value.trim() });
+  try { await navigator.clipboard.writeText(b.dataset.t); b.textContent = 'Copiado'; } catch (er) { b.textContent = 'Segure o dedo no código para copiar'; }
+});
+
+// ---------- versão nova ----------
+// a venda fica guardada no celular, então recarregar não perde nada; só espera ela parar de mexer
+let mexeu = 0;
+for (const e of ['pointerdown', 'keydown', 'input']) document.addEventListener(e, () => { mexeu = Date.now(); }, true);
+window.manterAtualizada?.(() => !enviando && !lendo && !document.querySelector('dialog[open]') && !$('cam').classList.contains('on') && !$('alerta').classList.contains('on') && !$('iPin').value && Date.now() - mexeu > 15e3);
 
 // ---------- início ----------
 if (sessao) abrir(); else tela('tEntrar');
