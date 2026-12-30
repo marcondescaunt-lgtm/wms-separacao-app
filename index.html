@@ -87,6 +87,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 .etq{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;margin:0 0 10px;font-size:15px;font-weight:500;background:var(--card);border:2px solid var(--linha)}
 .etq span{flex:1 1 100%}.etq b{font-weight:700}
 .etq.ok{background:#eaf7ef;border-color:var(--ok)}
+.etq.espera{background:#fff4e0;border-color:#e8b45a;color:#6b3a00}.fz{display:block;margin-top:4px;font-weight:600}
 .etq.erro{background:#fde8e4;border-color:#f3c2bb;color:#8c1d12}
 .etq button{min-height:40px;padding:0 12px;font-size:14px;flex:none}
 .hist{padding:10px 14px;border-radius:12px;margin:0 0 10px;font-size:15px;background:var(--card);border:2px solid var(--linha)}
@@ -188,6 +189,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 <script src="etiqueta-pdf.js?v=4"></script>
 <script src="atualizar.js?v=1"></script>
 <script src="historico.js?v=2"></script>
+<script src="motivo.js?v=1"></script>
 <script src="armazem.js?v=8"></script>
 <script>
 {
@@ -347,7 +349,9 @@ function desenharHist() {
   if (!l.length || !H) return 0;
   $('reimp').innerHTML = `<h3 style="margin:22px 0 8px">${q ? 'Já passaram pela separação' : 'Já separados nas últimas 24 horas'}</h3>` + l.map(h => {
     const e = H.etiqueta(h), t = h.novo ? [`Separado em ${H.quando(h.separadoEm)}`] : H.linhas(h);
-    return `<div class="hist"><b>#${esc(h.numero)}</b> ${esc([h.cliente, h.loja].filter(Boolean).join(' · '))}${t.map(x => `<div${x === e.txt ? ` class="${e.tipo}"` : ''}>${esc(x)}</div>`).join('')}${
+    const g = motivos[h.id], saiu = Math.max(0, ...(h.impressas || []).map(i => new Date(i.em).getTime()));
+    const m = !window.Motivo ? null : g && g.t > saiu ? g : Motivo.doHistorico(h, ehBlend());
+    return `<div class="hist"><b>#${esc(h.numero)}</b> ${esc([h.cliente, h.loja].filter(Boolean).join(' · '))}${t.map(x => `<div${x === e.txt ? ` class="${e.tipo}"` : ''}>${esc(x)}</div>`).join('')}${m ? (m.txt ? `<div class="nao">Motivo: ${esc(m.txt)}</div>` : '') + `<div><b style="font-size:inherit">O que fazer:</b> ${esc(m.fazer)}</div>` : ''}${
       separados.some(p => String(p.id) === String(h.id)) ? `${botaoReimp(h.id)}` : ''}</div>`;
   }).join('');
   return l.length;
@@ -664,8 +668,16 @@ const dorme = ms => new Promise(r => setTimeout(r, ms));
 // fila guardada no celular: se a tela fechar no meio, continua quando abrir de novo
 let etqs = guarda.get('etiquetas', []).filter(e => Date.now() - e.t < 12 * 3600e3);
 // parada há mais de 2 h: não imprime sozinha horas depois, espera alguém pedir
-for (const e of etqs) if (e.estado === 'nota' && Date.now() - e.t > 2 * 3600e3) Object.assign(e, { estado: 'erro', txt: 'a etiqueta não chegou a sair.' });
+for (const e of etqs) if (e.estado === 'nota' && Date.now() - e.t > 2 * 3600e3) Object.assign(e, { estado: 'erro', txt: 'O celular parou antes de a etiqueta ir para a impressora.', fazer: 'Toque em Tentar de novo.' });
 let etqRodando = false;
+// por que a etiqueta não saiu, por pedido: fica no cartão em "Já separados" mesmo depois de tirar o aviso do alto (30/12, Marcondes)
+let motivos = guarda.get('motivos', {});
+for (const k in motivos) if (Date.now() - motivos[k].t > 2 * 86400e3) delete motivos[k];
+function porque(e, recado, estado, codigo) {
+  const m = window.Motivo ? Motivo.de(recado, codigo) : { txt: 'a etiqueta não saiu: ' + recado, fazer: '' };
+  motivos[e.id] = { ...m, t: Date.now() }; guarda.set('motivos', motivos);
+  etqMuda(e, { estado, fim: Date.now(), txt: m.txt, fazer: m.fazer });
+}
 async function chamar(url, acao, dados) {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60000),
     body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, estacao: 'Separação', ...dados }) });
@@ -673,14 +685,14 @@ async function chamar(url, acao, dados) {
   if (!j) throw new Error('O servidor não respondeu direito (HTTP ' + r.status + ').');
   return j;
 }
-function etqMuda(e, o) { Object.assign(e, o); guarda.set('etiquetas', etqs); desenharEtqs(); }
+function etqMuda(e, o) { Object.assign(e, { fazer: '' }, o); if (o.estado === 'ok' && motivos[e.id]) { delete motivos[e.id]; guarda.set('motivos', motivos); } guarda.set('etiquetas', etqs); desenharEtqs(); }
 function desenharEtqs() {
-  etqs = etqs.filter(e => e.estado !== 'ok' || Date.now() - e.fim < 5 * 60e3);
-  $('etqs').innerHTML = etqs.map(e => `<div class="etq ${e.estado === 'ok' ? 'ok' : e.estado === 'erro' ? 'erro' : ''}"><span><b>#${esc(e.numero)}</b> ${esc(e.txt)}</span>${
+  etqs = etqs.filter(e => !['ok', 'espera'].includes(e.estado) || Date.now() - e.fim < 5 * 60e3);
+  $('etqs').innerHTML = etqs.map(e => `<div class="etq ${e.estado === 'ok' ? 'ok' : e.estado === 'erro' ? 'erro' : e.estado === 'espera' ? 'espera' : ''}"><span><b>#${esc(e.numero)}</b> ${esc(e.txt)}${e.fazer ? `<span class="fz">O que fazer: ${esc(e.fazer)}</span>` : ''}</span>${
     e.estado === 'erro' ? `<button class="prim" style="width:auto" data-etq="${esc(e.id)}" data-f="de-novo">Tentar de novo</button><button class="sec" data-etq="${esc(e.id)}" data-f="tirar" aria-label="Tirar o aviso do pedido ${esc(e.numero)}">Tirar</button>` : ''}</div>`).join('');
 }
 function pedirEtiqueta(p, repete) {
-  if (SEM_ETIQUETA.includes(p.loja) || etqs.some(e => String(e.id) === String(p.id) && e.estado !== 'ok')) return;
+  if (SEM_ETIQUETA.includes(p.loja) || etqs.some(e => String(e.id) === String(p.id) && !['ok', 'espera'].includes(e.estado))) return;
   etqs = etqs.filter(e => String(e.id) !== String(p.id));
   etqs.unshift({ id: p.id, numero: p.numero, loja: p.loja, repete: !!repete, manual: !!repete, t: Date.now(), estado: 'nota', txt: p.loja === LOJA_BLEND ? 'buscando a etiqueta…' : 'emitindo a nota…' });
   etqMuda(etqs[0], {}); rodarEtqs();
@@ -701,7 +713,7 @@ async function rodarEtqs() {
     let e;
     while (sessao && (e = etqs.slice().reverse().find(x => x.estado === 'nota'))) {
       try { await (e.loja === LOJA_BLEND ? fazerEtiquetaBlend(e) : fazerEtiqueta(e)); }
-      catch (err) { som('erro'); etqMuda(e, { estado: 'erro', txt: 'a etiqueta não saiu: ' + (/fetch|network|abort|timed/i.test(err.message) ? 'sem conexão.' : err.message) }); }
+      catch (err) { som('erro'); porque(e, err.message, 'erro', err.motivo); }
     }
   } finally { etqRodando = false; if (acesa) acesa.release().catch(() => {}); }
 }
@@ -754,8 +766,9 @@ async function fazerEtiquetaBlend(e) {
     nfeId = et.nfeId || nfeId;
     if (Date.now() > fim) {
       // 30/12: separado antes de ter nota. O computador da Zebra continua olhando e a etiqueta sai sozinha; não é erro do separador.
-      if (e.repete) throw new Error(et.aviso || 'a etiqueta ainda não está no Bling.');
-      return etqMuda(e, { estado: 'ok', fim: Date.now(), txt: `separado, mas ainda sem etiqueta no Bling (falta a nota). Quando ficar pronta, ela sai sozinha no ${ZEBRA}.` });
+      const codigo = /ocupado/.test(et.aviso || '') ? '' : et.motivo || 'bling';
+      if (e.repete) throw Object.assign(new Error(et.aviso || 'a etiqueta ainda não está no Bling.'), { motivo: codigo });
+      return porque(e, et.aviso, codigo ? 'espera' : 'erro', codigo);
     }
     etqMuda(e, { txt: et.pronta ? 'esperando os dados da nota…' : 'esperando a etiqueta no Bling…' });
     await dorme(et.nfeId ? 1200 : 5000);
@@ -775,13 +788,13 @@ async function olharFila() {
       const s = await chamar(API_ZEBRA, 'estado', { id: e.filaId }).catch(() => null);
       const passou = Date.now() - e.filaT;
       if (s && s.ok && s.status === 'impressa') etqMuda(e, { estado: 'ok', fim: Date.now(), txt: 'etiqueta enviada para a Zebra. Deixe junto com as peças.' + (e.loja === LOJA_BLEND ? ' Não saiu? Use Já separados, no fim da lista.' : '') });
-      else if (s && s.ok && s.status === 'erro') { som('erro'); etqMuda(e, { estado: 'erro', txt: 'a Zebra não imprimiu: ' + (s.erro || 'sem detalhe') }); }
-      else if (passou > 31 * 60e3) { som('erro'); etqMuda(e, { estado: 'erro', txt: `a etiqueta não saiu: o ${ZEBRA} ficou fechado.` }); }
-      else if (passou > 30e3) etqMuda(e, { txt: `na fila: abra o Checkout Caunt no ${ZEBRA} para a etiqueta sair.` });
+      else if (s && s.ok && s.status === 'erro') { som('erro'); porque(e, /^expirou/.test(s.erro || '') ? s.erro : 'zebra: ' + (s.erro || ''), 'erro'); }
+      else if (passou > 31 * 60e3) { som('erro'); porque(e, 'expirou', 'erro'); }
+      else if (passou > 30e3) etqMuda(e, { txt: `está na fila há mais de 30 segundos: o ${ZEBRA} está fechado ou sem ninguém logado.`, fazer: `Abra o Checkout Caunt no ${ZEBRA} e entre com seu nome. A etiqueta sai em seguida.` });
     }
   } finally { olhando = false; }
 }
-setInterval(() => { olharFila(); rodarEtqs(); if (etqs.some(e => e.estado === 'ok')) desenharEtqs(); }, 3000);
+setInterval(() => { olharFila(); rodarEtqs(); if (etqs.some(e => ['ok', 'espera'].includes(e.estado))) desenharEtqs(); }, 3000);
 
 // ---------- tela nova publicada: recarrega sozinha ----------
 // Só com a pessoa parada: na lista ou no Entrar, sem pedido aberto, sem aviso na tela e sem nota sendo emitida.
