@@ -89,6 +89,10 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 .etq.ok{background:#eaf7ef;border-color:var(--ok)}
 .etq.erro{background:#fde8e4;border-color:#f3c2bb;color:#8c1d12}
 .etq button{min-height:40px;padding:0 12px;font-size:14px;flex:none}
+.hist{padding:10px 14px;border-radius:12px;margin:0 0 10px;font-size:15px;background:var(--card);border:2px solid var(--linha)}
+.hist b{font-size:17px}.hist div{color:var(--sub)}.hist .ok{color:var(--ok);font-weight:600}.hist .aviso{color:#8a4b00;font-weight:600}.hist .nao{color:#8c1d12;font-weight:600}
+.hist button{min-height:40px;padding:0 12px;font-size:14px;margin-top:8px}
+.linkbt{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:14px;font-weight:600;text-decoration:none;margin-bottom:12px}
 .rod{color:var(--sub);font-size:13px;text-align:center;margin-top:24px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -124,6 +128,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
       <button class="sec" id="btAtualizar">Atualizar</button>
     </div>
     <input id="iBusca" type="search" inputmode="search" autocomplete="off" placeholder="Buscar nº do pedido ou nome do cliente" style="margin-bottom:12px">
+    <a class="sec linkbt" href="etiquetas/">Etiquetas: ver se já imprimiu</a>
     <div id="mLista"></div>
     <div id="lista"></div>
     <div id="reimp" hidden></div>
@@ -138,6 +143,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
     <div class="cli" id="sCli"></div>
     <div class="prog"><i id="sProg"></i></div>
     <div class="msg info" id="avisoEtq" hidden>Ao bipar a última peça, a etiqueta sai sozinha na Zebra. Deixe junto com as peças.</div>
+    <div id="sHist"></div>
     <div id="mSep"></div>
     <div id="itens"></div>
     <button class="perigo" id="btFalta" style="width:100%;margin-top:6px">Falta peça</button>
@@ -181,6 +187,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 <script src="checkout/etiqueta.js?v=3"></script>
 <script src="etiqueta-pdf.js?v=4"></script>
 <script src="atualizar.js?v=1"></script>
+<script src="historico.js?v=1"></script>
 <script src="armazem.js?v=8"></script>
 <script>
 {
@@ -275,9 +282,9 @@ function confirmaSaida() { return Object.keys(bip).length === 0; }
 function abrirLista(aba) {
   const outro = (aba === 'blend' || aba === 'geral') && aba !== canal;
   if (outro && pegando) return;
-  if (outro) { canal = aba; pedidos = []; atualizadoEm = null; $('iBusca').value = ''; msg('mLista', ''); $('lista').innerHTML = ''; }
+  if (outro) { canal = aba; pedidos = []; atualizadoEm = null; $('iBusca').value = ''; msg('mLista', ''); $('lista').innerHTML = ''; separados = []; $('reimp').hidden = true; }
   cabec(ehBlend() ? 'TikTok Blend' : 'Separar', sessao.nome + (ehBlend() ? ' · Blend Denim' : ' · Varejo, Shopify e ML')); tela('tLista');
-  $('rodGeral').hidden = ehBlend(); $('rodBlend').hidden = !ehBlend(); if (!ehBlend()) $('reimp').hidden = true; carregarLista(); if (window.Armazem) Armazem.naLista();
+  $('rodGeral').hidden = ehBlend(); $('rodBlend').hidden = !ehBlend(); carregarLista(); if (window.Armazem) Armazem.naLista();
 }
 $('btAtualizar').addEventListener('click', () => carregarLista());
 $('iBusca').addEventListener('input', () => desenharLista());
@@ -302,7 +309,7 @@ async function carregarLista(silencioso) {
     atualizadoEm = new Date();
     avisarPrioridade();
     guarda.set(chaveLista(), { t: Date.now(), pedidos });
-    desenharLista(); desenharReimp(ehBlend() ? j.separados : null);
+    separados = (ehBlend() && j.separados) || []; desenharLista(); carregarHist();
     // primeira vez do dia: os pedidos chegam em partes, para não estourar o limite do Bling
     if (j.carregando) { $('contLista').textContent = `${pedidos.length} de ${pedidos.length + j.carregando} pedidos · carregando…`; setTimeout(() => { if (deQual === canal && !ocupado && $('tLista').classList.contains('on')) carregarLista(true); }, 2500); }
   } catch (err) { if (deQual === canal) msg('mLista', 'Sem conexão com o servidor. ' + err.message); }
@@ -316,37 +323,63 @@ function avisarPrioridade() {
   if (novos.length) som('erro');
 }
 const faixaPrioridade = p => p && p.prioridade ? '<span class="pri-faixa">PRIORIDADE: CLIENTE EM LOJA ESPERANDO</span>' : '';
-// TikTok Blend: os separados nas últimas 24 h, para tirar a etiqueta de novo se ela não saiu ou rasgou
+// ---------- data e hora do que já andou (30/12, Marcondes) ----------
+// Vem do fluxo "WMS: histórico do pedido". Se ele falhar, a separação segue igual, só sem as horas.
+let hist = [], histEm = 0, histBuscando = false;
+const doHist = id => hist.find(h => String(h.id) === String(id));
+async function carregarHist() {
+  if (!window.Historico || !sessao || histBuscando || Date.now() - histEm < 55e3) return;
+  histBuscando = true;
+  try { hist = await Historico.buscar(sessao); histEm = Date.now(); if ($('tLista').classList.contains('on')) desenharLista(); } catch (e) {} finally { histBuscando = false; }
+}
+// no TikTok Blend, os separados nas últimas 24 h têm o botão para tirar a etiqueta de novo se ela não saiu ou rasgou
 let separados = [];
-function desenharReimp(l) {
-  separados = l || []; $('reimp').hidden = !separados.length;
-  $('reimp').innerHTML = separados.length ? '<h3 style="margin:22px 0 8px">Já separados</h3>' + separados.map(p => `<div class="etq"><span><b>#${esc(p.numero)}</b> ${esc(new Date(p.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))}</span><button class="sec" style="width:auto" data-reimp="${esc(p.id)}">Imprimir etiqueta</button></div>`).join('') : '';
+const reimpEm = {};
+const botaoReimp = id => { const f = Date.now() - (reimpEm[id] || 0) < 15e3; return `<button class="sec" data-reimp="${esc(id)}"${f ? ' disabled' : ''}>${f ? 'Mandando…' : 'Imprimir etiqueta'}</button>`; };
+function desenharHist() {
+  const q = busca(), H = window.Historico, tem = new Set(hist.map(h => String(h.id)));
+  const naLista = new Set(pedidos.map(p => String(p.id)));
+  const l = hist.filter(h => h.blend === ehBlend() && !naLista.has(String(h.id)))
+    .concat(ehBlend() ? separados.filter(p => !tem.has(String(p.id))).map(p => ({ id: p.id, numero: p.numero, separadoEm: p.t, novo: true })) : [])
+    .filter(h => q ? acha(h, q) : H && Date.now() - H.ultima(h) < 24 * 3600e3)
+    .sort((a, b) => H ? H.ultima(b) - H.ultima(a) : 0).slice(0, 60);
+  $('reimp').hidden = !l.length || !H;
+  if (!l.length || !H) return 0;
+  $('reimp').innerHTML = `<h3 style="margin:22px 0 8px">${q ? 'Já passaram pela separação' : 'Já separados nas últimas 24 horas'}</h3>` + l.map(h => {
+    const e = H.etiqueta(h), t = h.novo ? [`Separado em ${H.quando(h.separadoEm)}`] : H.linhas(h);
+    return `<div class="hist"><b>#${esc(h.numero)}</b> ${esc([h.cliente, h.loja].filter(Boolean).join(' · '))}${t.map(x => `<div${x === e.txt ? ` class="${e.tipo}"` : ''}>${esc(x)}</div>`).join('')}${
+      separados.some(p => String(p.id) === String(h.id)) ? `${botaoReimp(h.id)}` : ''}</div>`;
+  }).join('');
+  return l.length;
 }
 $('reimp').addEventListener('click', e => {
   const b = e.target.closest('[data-reimp]'); if (!b) return;
   const p = separados.find(x => String(x.id) === b.dataset.reimp); if (!p) return;
-  b.disabled = true; b.textContent = 'Mandando…'; setTimeout(() => { b.disabled = false; b.textContent = 'Imprimir etiqueta'; }, 15e3); // evita sair em dobro com dois toques
+  b.disabled = true; b.textContent = 'Mandando…'; reimpEm[p.id] = Date.now(); setTimeout(desenharHist, 15.1e3); // evita sair em dobro com dois toques
   pedirEtiqueta({ id: p.id, numero: p.numero, loja: LOJA_BLEND }, true); scrollTo({ top: 0, behavior: 'smooth' });
 });
+// busca: número do Bling, número da loja (ex.: 15155 ou 18228) ou nome do cliente
+const busca = () => $('iBusca').value.trim().toLowerCase().replace(/^#/, '');
+const semAcento = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const acha = (p, q) => String(p.numero).includes(q) || String(p.numeroLoja || '').includes(q) || semAcento(p.obs).includes('#' + q) || semAcento(p.cliente).includes(semAcento(q));
 function desenharLista() {
+  const achados = desenharHist();
   const pecas = pedidos.reduce((s, p) => s + p.itens.reduce((a, i) => a + i.quantidade, 0), 0);
   $('contLista').textContent = pedidos.length ? `${pedidos.length} pedido${pedidos.length > 1 ? 's' : ''} · ${pecas} peça${pecas > 1 ? 's' : ''}` : 'Nada para separar';
   if (atualizadoEm) $('contLista').textContent += ' · atualizada ' + atualizadoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   if (!pedidos.length) { $('lista').innerHTML = `<div class="vazio"><b>${ehBlend() ? 'Nenhum pedido do TikTok da Blend para separar.' : 'Nenhum pedido em Separar.'}</b><br>Quando entrar pedido novo, ele aparece aqui.</div>`; return; }
-  // busca: número do Bling, número da loja (ex.: 15155 ou 18228) ou nome do cliente
-  const q = $('iBusca').value.trim().toLowerCase().replace(/^#/, '');
-  const sem = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const lista = !q ? pedidos : pedidos.filter(p => String(p.numero).includes(q) || String(p.numeroLoja).includes(q) || sem(p.obs).includes('#' + q) || sem(p.cliente).includes(sem(q)));
-  if (!lista.length) { $('lista').innerHTML = `<div class="vazio"><b>${ehBlend() ? 'Nenhum pedido do TikTok da Blend' : 'Nenhum pedido em Separar'} com “${esc(q)}”.</b><br>Confira o número, ou o pedido já pode ter sido separado.</div>`; return; }
+  const q = busca(), lista = !q ? pedidos : pedidos.filter(p => acha(p, q));
+  if (!lista.length) { $('lista').innerHTML = `<div class="vazio"><b>${ehBlend() ? 'Nenhum pedido do TikTok da Blend' : 'Nenhum pedido em Separar'} com “${esc(q)}”.</b><br>${achados ? 'Ele já passou pela separação: veja a data e a hora abaixo.' : 'Confira o número, ou o pedido já pode ter sido separado.'}</div>`; return; }
   $('lista').innerHTML = lista.map(p => {
     const q = p.itens.reduce((a, i) => a + i.quantidade, 0);
     const res = p.reserva && p.reserva !== sessao.nome ? `<span class="tag res">Com ${esc(p.reserva)}</span>` : p.reserva ? '<span class="tag res">Com você</span>' : '';
     const fal = p.falta ? `<span class="tag falta">Falta: ${esc(p.falta.nome)}</span>` : '';
+    const h = doHist(p.id), jaFoi = !h ? '' : h.impressas ? `<span class="tag falta">${esc(Historico.etiqueta(h).txt)}</span>` : h.separadoEm ? `<span class="tag falta">Já separado em ${esc(Historico.quando(h.separadoEm))}</span>` : '';
     const andamento = guarda.get('bip_' + p.id, null) ? '<span class="tag">Em andamento</span>' : '';
     return `<button class="card${p.prioridade ? ' pri' : ''}" data-id="${esc(p.id)}">${faixaPrioridade(p)}
       <div class="l1"><span class="num">#${esc(p.numero)}</span><span class="pc">${q} peça${q > 1 ? 's' : ''}</span></div>
-      <div class="l2">${esc(p.cliente)}${p.servico ? ' · ' + esc(p.servico) : ''} · ${esc(dataBr(p.data))}</div>
-      ${p.loja ? `<span class="tag loja">${esc(p.loja)}${p.loja === LOJA_BLEND && p.numeroLoja ? ' ' + esc(p.numeroLoja) : ''}</span>` : ''}${p.aviso ? `<span class="tag aviso">Aguardando: ${esc(p.aviso)}</span>` : ''}${res}${fal}${andamento}</button>`;
+      <div class="l2">${esc(p.cliente)}${p.servico ? ' · ' + esc(p.servico) : ''} · pedido de ${esc(dataBr(p.data))}</div>
+      ${p.loja ? `<span class="tag loja">${esc(p.loja)}${p.loja === LOJA_BLEND && p.numeroLoja ? ' ' + esc(p.numeroLoja) : ''}</span>` : ''}${p.aviso ? `<span class="tag aviso">Aguardando: ${esc(p.aviso)}</span>` : ''}${res}${fal}${jaFoi}${andamento}</button>`;
   }).join('');
 }
 $('lista').addEventListener('click', e => { const b = e.target.closest('.card'); if (b) pegar(b.dataset.id); });
@@ -375,8 +408,10 @@ async function abrirPedido(id) {
 function abrirSep() {
   cabec('Pedido #' + atual.numero, sessao.nome);
   $('sNum').textContent = '#' + atual.numero + (atual.loja ? '  ·  ' + atual.loja : '') + (atual.numeroLoja ? ' ' + atual.numeroLoja : '');
-  $('sCli').textContent = [atual.cliente, atual.servico, atual.obs].filter(Boolean).join(' · ');
+  $('sCli').textContent = [atual.cliente, atual.servico, atual.data ? 'pedido de ' + dataBr(atual.data) : '', atual.obs].filter(Boolean).join(' · ');
   $('sPri').innerHTML = faixaPrioridade(atual);
+  const h = doHist(atual.id);
+  $('sHist').innerHTML = h && (h.impressas || h.separadoEm || h.conferidoEm) ? `<div class="msg erro"><b>Atenção: este pedido já andou.</b><br>${Historico.linhas(h).map(esc).join('<br>')}</div>` : '';
   msg('mSep', atual.aviso ? 'Atenção: ' + atual.aviso + '. Só separe se a peça já estiver na prateleira.' : '', 'info');
   $('avisoEtq').hidden = SEM_ETIQUETA.includes(atual.loja); $('btConcluir').textContent = ehBlend() ? 'Concluir' : 'Concluir: mandar para Separado'; tela('tSep'); desenharItens();
 }
@@ -464,7 +499,7 @@ async function concluir() {
     else alerta('ok', comRota ? 'Lista completa, levar para a conferência' : 'Separado!', j.jaEstava ? `Pedido #${atual.numero} já estava em Separado no Bling.` : `Pedido #${atual.numero} foi para Separado no Bling.`,
       SEM_ETIQUETA.includes(atual.loja) ? 'Leve as peças para o balcão. A etiqueta desta loja sai no checkout.' : 'A etiqueta deste pedido está saindo na Zebra. Deixe junto com as peças.');
     pedirEtiqueta(atual);
-    feitos[atual.id] = Date.now(); pedidos = pedidos.filter(p => p.id !== atual.id); guarda.set(chaveLista(), { t: Date.now(), pedidos });
+    histEm = 0; feitos[atual.id] = Date.now(); pedidos = pedidos.filter(p => p.id !== atual.id); guarda.set(chaveLista(), { t: Date.now(), pedidos });
     atual = null; bip = {}; abrirLista();
   } catch (err) { som('erro'); msg('mSep', 'Sem conexão: o pedido ainda NÃO foi concluído. Toque em Concluir para tentar de novo. ' + err.message); alerta('erro', 'SEM CONEXÃO', 'O pedido ainda não foi concluído.', 'Toque em Concluir para tentar de novo.'); }
   finally { concluindo = false; bt.disabled = false; bt.textContent = ehBlend() ? 'Concluir' : 'Concluir: mandar para Separado'; }

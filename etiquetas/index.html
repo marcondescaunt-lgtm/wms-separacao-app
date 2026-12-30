@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#00463c">
+<title>Etiquetas impressas · Caunt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--verde:#00463c;--lima:#e6f5c8;--coral:#ff6f59;--ok:#17753f;--ink:#0f1f1c;--sub:#5b6b67;--linha:#dfe7e4;--card:#f4f8f6}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--verde);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:5}
+header h1{font:700 22px/1.1 "Inter Tight",Inter,sans-serif;margin:0;flex:1}header small{display:block;font:500 13px Inter,sans-serif;color:var(--lima);margin-top:2px}
+header a{color:#fff;text-decoration:none;font-weight:600;background:rgba(255,255,255,.14);border-radius:14px;min-height:44px;padding:0 14px;display:flex;align-items:center}
+main{max-width:960px;margin:0 auto;padding:16px 16px 60px}
+input{font:inherit;font-size:18px;width:100%;min-height:52px;border:2px solid var(--linha);border-radius:14px;padding:0 14px;color:var(--ink);background:#fff}
+label{display:block;font-weight:600;margin:14px 0 6px}
+button{font:inherit;font-weight:600;cursor:pointer;border:2px solid var(--linha);background:var(--card);color:var(--ink);border-radius:14px;min-height:48px;padding:0 14px}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.prim{background:var(--verde);border-color:var(--verde);color:#fff;width:100%;margin-top:18px}
+#filtros{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#filtros button[aria-pressed=true]{background:var(--verde);border-color:var(--verde);color:#fff}
+#cont{color:var(--sub);font-size:15px;margin:0 0 12px}
+.ped{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:14px;border:2px solid var(--linha);border-radius:16px;margin-bottom:10px}
+.ped .n{font:800 22px/1.2 "Inter Tight",sans-serif}.ped .q{color:var(--sub);font-size:15px}
+.ped .e{grid-row:1/3;grid-column:2;align-self:start;font-weight:700;border-radius:999px;padding:6px 14px;white-space:nowrap}
+.e.ok{background:#eaf7ef;color:var(--ok)}.e.aviso{background:#fff0e0;color:#8a4b00}.e.nao{background:#fde8e4;color:#8c1d12}
+.ped ul{grid-column:1/-1;list-style:none;margin:6px 0 0;padding:0;font-size:15px}
+.msg{padding:12px 14px;border-radius:12px;margin:12px 0;font-weight:500;background:#fde8e4;color:#8c1d12}
+.vazio{text-align:center;color:var(--sub);padding:40px 10px}.rod{color:var(--sub);font-size:14px;margin-top:24px}
+</style>
+</head>
+<body>
+<header><h1>Etiquetas<small id="sub">Já imprimiu ou não</small></h1><a href="../">Separação</a></header>
+<main>
+  <form id="fEntrar" hidden>
+    <label for="iNome">Seu nome</label><input id="iNome" autocomplete="username" required>
+    <label for="iPin">PIN</label><input id="iPin" type="password" inputmode="numeric" autocomplete="current-password" required>
+    <button class="prim">Entrar</button>
+  </form>
+  <div id="msg" role="status"></div>
+  <section id="painel" hidden>
+    <input id="iBusca" type="search" autocomplete="off" aria-label="Buscar pedido" placeholder="Número do pedido ou nome do cliente">
+    <div id="filtros"></div>
+    <p id="cont">Carregando…</p>
+    <div id="lista"></div>
+    <p class="rod"><b>Impressa</b> quer dizer que o computador da Zebra aceitou a etiqueta. Se faltou papel, confira na mão.<br>
+      <b>Não impressa</b> quer dizer que ela não saiu pelo nosso sistema. O que sai pelo UpSeller, pelo Bling ou pelo Mercado Livre não aparece aqui.<br>
+      Mostra os últimos 15 dias, no horário do Brasil, e atualiza sozinho a cada minuto.</p>
+  </section>
+</main>
+<script src="../historico.js?v=1"></script>
+<script src="../atualizar.js?v=1"></script>
+<script>
+{
+// Painel de etiquetas (30/12, Marcondes): "para ver se já teve etiqueta impressa daquele pedido ou não". Só lê; não imprime nada.
+const LISTAS = ['https://n8n.54-207-61-229.sslip.io/webhook/wms-separacao-api', 'https://n8n.54-207-61-229.sslip.io/webhook/wms-separacao-tiktok-blend'];
+const $ = id => document.getElementById(id), H = window.Historico;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sem = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const FILTROS = { todos: 'Todos', nao: 'Não impressas', ok: 'Impressas 1 vez', dobro: 'Mais de uma vez', aviso: 'Não dá para saber' };
+let sessao = null, todos = [], filtro = 'todos', hora = '', buscando = false;
+try { sessao = JSON.parse(localStorage.getItem('wms_sessao')); } catch (e) {}
+const erro = t => { $('msg').innerHTML = t ? `<div class="msg">${esc(t)}</div>` : ''; };
+const classe = p => (p.impressas || []).length > 1 ? 'dobro' : H.etiqueta(p).tipo;
+async function aSeparar(url) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(25000), body: JSON.stringify({ acao: 'listar', nome: sessao.nome, pin: sessao.pin }) });
+  const j = await r.json(); if (!j.ok) throw new Error(j.erro); return j;
+}
+async function carregar() {
+  if (buscando || !sessao) return; buscando = true;
+  try {
+    const [h, ...l] = await Promise.allSettled([H.buscar(sessao), ...LISTAS.map(aSeparar)]);
+    if (h.status === 'rejected') { if (/PIN/.test(h.reason.message)) { sessao = null; telas(); } throw h.reason; }
+    const por = new Map(h.value.map(p => [String(p.numero), p]));
+    for (const x of l) for (const p of (x.value && x.value.pedidos) || []) {
+      const ja = por.get(String(p.numero));
+      por.set(String(p.numero), { ...ja, id: p.id, numero: p.numero, numeroLoja: p.numeroLoja, cliente: p.cliente, loja: p.loja, data: p.data, obs: p.obs, aSeparar: true, etiqueta: ja ? ja.etiqueta : 'nao' });
+    }
+    todos = [...por.values()].sort((a, b) => !!b.aSeparar - !!a.aSeparar || H.ultima(b) - H.ultima(a) || b.numero - a.numero);
+    hora = new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+    const falta = l.some(x => x.status === 'rejected' || x.value.carregando);
+    erro(falta ? 'A lista do que falta separar veio incompleta. Ela tenta de novo sozinha.' : ''); desenhar();
+  } catch (e) { erro(/fetch|network|timed|abort/i.test(e.message) ? 'Sem conexão com o servidor. Os dados podem estar atrasados.' : e.message); }
+  finally { buscando = false; }
+}
+function desenhar() {
+  const q = sem($('iBusca').value.trim().replace(/^#/, ''));
+  const achou = todos.filter(p => !q || String(p.numero).includes(q) || String(p.numeroLoja || '').includes(q) || sem(p.obs).includes('#' + q) || sem(p.cliente).includes(q));
+  const conta = k => k === 'todos' ? achou.length : achou.filter(p => classe(p) === k).length;
+  $('filtros').innerHTML = Object.entries(FILTROS).map(([k, t]) => `<button data-f="${k}" aria-pressed="${k === filtro}">${t} (${conta(k)})</button>`).join('');
+  const l = achou.filter(p => filtro === 'todos' || classe(p) === filtro);
+  $('cont').textContent = `${l.length} pedido${l.length === 1 ? '' : 's'}${l.length > 150 ? ', mostrando os 150 primeiros' : ''} · atualizado às ${hora}`;
+  $('lista').innerHTML = l.slice(0, 150).map(p => { const e = H.etiqueta(p), linhas = H.linhas(p);
+    if (p.aSeparar) linhas.unshift('Na lista para separar');
+    return `<article class="ped"><div class="n">#${esc(p.numero)}</div><span class="e ${e.tipo}">${esc(e.curto)}</span><div class="q">${esc([p.cliente, p.loja, p.data ? 'pedido de ' + p.data.slice(8, 10) + '/' + p.data.slice(5, 7) : ''].filter(Boolean).join(' · '))}</div>
+      <ul>${linhas.map(x => `<li>${esc(x)}</li>`).join('')}</ul></article>`; }).join('') || '<div class="vazio">Nenhum pedido aqui. Confira o número, ou ele tem mais de 15 dias.</div>';
+}
+function telas() { $('fEntrar').hidden = !!sessao; $('painel').hidden = !sessao; $('sub').textContent = sessao ? sessao.nome + ' · já imprimiu ou não' : 'Já imprimiu ou não'; }
+$('filtros').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { filtro = b.dataset.f; desenhar(); } });
+$('iBusca').addEventListener('input', desenhar);
+$('fEntrar').addEventListener('submit', async e => {
+  e.preventDefault(); sessao = { nome: $('iNome').value.trim(), pin: $('iPin').value.trim() }; erro('');
+  await carregar();
+  if (sessao && hora) { try { localStorage.setItem('wms_sessao', JSON.stringify(sessao)); } catch (x) {} telas(); } else sessao = null;
+});
+telas(); carregar();
+setInterval(() => { if (!document.hidden) carregar(); }, 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) carregar(); });
+if (window.manterAtualizada) manterAtualizada(() => !$('iBusca').value && !$('iPin').value);
+}
+</script>
+</body>
+</html>
