@@ -80,6 +80,21 @@ dialog{border:0;border-radius:18px;padding:20px;max-width:440px;width:calc(100% 
 dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog h3{margin:0 0 8px;font-size:22px}
 dialog .bts{display:grid;gap:8px;margin-top:16px}
+/* onde está a peça: por cima da venda, sem mexer nela */
+#onde{max-width:620px;height:calc(100dvh - 24px);max-height:none;padding:0;flex-direction:column}
+#onde[open]{display:flex}
+#onde .cab{padding:16px 16px 12px;border-bottom:1px solid var(--linha)}
+#onde .cab h3{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0}
+#onde .cab h3 button{font-size:16px}
+#onde .cab label{margin-top:8px}
+#oAchou{flex:1;overflow-y:auto;padding:14px 16px calc(16px + env(safe-area-inset-bottom))}
+.lugar{border:2px solid var(--linha);border-radius:16px;padding:14px;margin-bottom:12px}
+.lugar .d{font-weight:600;line-height:1.25}
+.lugar .pq{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:2px 20px;background:var(--lima);color:var(--verde);border-radius:12px;padding:10px 14px;margin-top:10px}
+.lugar .pq small{display:block;font-weight:500;font-size:13px}
+.lugar .pq b{font:800 26px/1.1 "Inter Tight",sans-serif}
+.lugar .pq p{grid-column:1/-1;margin:4px 0 0;font-size:15px}
+.lugar .duv{color:#8a4b00;font-size:15px;margin-top:8px}
 .chk{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--linha);font-weight:500;margin:0}
 .chk.loja{border:2px solid #b3261e;border-radius:14px;padding:12px;margin:8px 0;background:#fff}.chk.loja:has(input:checked){background:#fde8e4}
 .chk input{width:24px;min-height:24px;height:24px;flex:none}
@@ -133,6 +148,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 <body>
 <header>
   <h1 id="titulo">Vendas<small id="subt">Varejo WhatsApp · Caunt</small></h1>
+  <button class="hb" id="btOnde" hidden>Onde está?</button>
   <button class="hb" id="btSair" hidden>Sair</button>
 </header>
 <div class="teste" id="faixaTeste" hidden></div>
@@ -309,12 +325,22 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
   <div class="bts" id="dBts"></div>
 </dialog>
 
+<dialog id="onde" aria-labelledby="oTit">
+  <div class="cab">
+    <h3><span id="oTit">Onde está a peça?</span><button type="button" class="sec" id="btFechaOnde">Fechar</button></h3>
+    <form id="fOnde"><label for="iOnde">Número da OF ou nome da peça</label>
+      <input id="iOnde" type="search" enterkeyhint="search" autocomplete="off" placeholder="Ex.: 259 ou skinny básica"></form>
+  </div>
+  <div id="oAchou" aria-live="polite"></div>
+</dialog>
+
 
 <script>
 {
 // Coletor de vendas da Eduarda: bipa as peças, escolhe o cliente e cria o pedido no Bling (API no n8n).
 const API = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-vendas-api';
 const API_TROCAS = API.replace('vendas', 'trocas'), DAS_TROCAS = ['buscar', 'abrir', 'registrar', 'etiqueta'];
+const API_ARMAZEM = API.replace('vendas-api', 'armazem-enderecos'), DO_ARMAZEM = ['enderecos', 'produtos'];   // só as consultas do Armazém
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = c => String(c || '').trim().replace(/\s+/g, '').toUpperCase();
@@ -370,7 +396,7 @@ async function api(acao, dados = {}, esperas = [0, 1500, 3000, 5000]) {
   let j = null;
   for (const t of esperas) {
     if (t) await new Promise(r => setTimeout(r, t));
-    const r = await fetch(DAS_TROCAS.includes(acao) ? API_TROCAS : API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(acao === 'vender' ? 90000 : 40000),
+    const r = await fetch(DAS_TROCAS.includes(acao) ? API_TROCAS : DO_ARMAZEM.includes(acao) ? API_ARMAZEM : API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(acao === 'vender' ? 90000 : 40000),
       body: JSON.stringify({ acao, nome: sessao?.nome, pin: sessao?.pin, ...dados }) });
     try { j = await r.json(); } catch (e) { j = null; }
     if (!j) throw new Error('O servidor não respondeu direito (HTTP ' + r.status + ').');
@@ -386,7 +412,7 @@ const falhou = e => e.name === 'TimeoutError' ? 'O servidor demorou para respond
 function tela(id) {
   for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id);
   const passo = PASSOS.indexOf(id);
-  $('btSair').hidden = id === 'tEntrar';
+  $('btSair').hidden = $('btOnde').hidden = id === 'tEntrar';
   const troca = id === 'tBusca' || id === 'tTroca';
   $('faixaTeste').hidden = !(troca ? trTeste : teste) || id === 'tEntrar';
   $('faixaTeste').textContent = troca ? 'Troca e devolução em teste: o estoque e o Bling não mudam. Só a etiqueta dos Correios é de verdade.' : 'Modo teste: nenhum pedido é criado no Bling';
@@ -1109,6 +1135,58 @@ $('iFoto').addEventListener('change', async e => {
   URL.revokeObjectURL(img.src);
   if (t) bipar(t); else { som('erro'); msg(naTroca() ? 'mTroca' : 'mPecas', 'Não consegui ler o código na foto. Tente de novo mais perto, ou digite o código.'); }
 });
+
+// ---------- onde está a peça (só consulta os endereços do Armazém; não guarda, não muda e não remove) ----------
+const LADO = { E: 'esquerdo', D: 'direito' }, PONTO = ['', 'começo', 'antes do meio', 'meio', 'fim'];
+// a mesma conta do armazem.js: rua 0 só do lado esquerdo, ruas 1 a 7 com os dois, rua 8 só do direito
+const lugar = c => { const n = Number(c); return { rua: Math.floor((n + 3) / 8), ap: (n - 1) % 4 + 1, lado: n > 60 || (n > 4 && (n - 5) % 8 > 3) ? 'D' : 'E' }; };
+// sem acento, e "destroed" e "destroeyd" do cadastro valem como "destroyed"
+const simples = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/DESTROE\w*/g, 'DESTROYED').replace(/\s+/g, ' ').trim();
+const ofsDe = nome => ((String(nome).match(/OF\s*:?\s*([\d\/]+)/i) || [])[1] || '').split('/').filter(Boolean);
+let lugares = null, bipada = null, vezOnde = 0;   // lugares: endereços do Armazém; bipada: peça achada no Bling pelo código
+
+function acharLugares(q) {
+  const ts = simples(q).replace(/\bOF\b\s*:?\s*|\bOF(?=\d)/g, ' ').split(/[\s:]+/).filter(t => t && !['DE', 'DA', 'DO', 'COM', 'E'].includes(t));
+  const nums = ts.filter(t => /^\d+$/.test(t)), nomes = ts.filter(t => !/^\d+$/.test(t));
+  if (!ts.length) return [];
+  const com = bate => lugares.filter(x => { const n = simples(x.nome), ofs = ofsDe(x.nome); return nomes.every(t => n.includes(t)) && nums.every(t => ofs.some(o => bate(o, t))); });
+  const certo = com((o, t) => Number(o) === Number(t));
+  return certo.length || !nums.length ? certo : com((o, t) => o.startsWith(t));   // OF ainda pela metade
+}
+function desenharOnde() {
+  const q = $('iOnde').value.trim(), por = new Map();
+  if (!lugares) { $('oAchou').innerHTML = '<div class="vazio">Carregando os endereços…</div>'; return; }
+  if (!q) { $('oAchou').innerHTML = '<div class="vazio">Digite a OF ou o nome, ou bipe a peça.<br>O endereço vale para todos os tamanhos.</div>'; return; }
+  const codigo = /^\d{5,}$/.test(q);
+  if (codigo && bipada?.codigo !== q) { $('oAchou').innerHTML = '<div class="vazio">Toque em buscar para procurar este código.</div>'; return; }
+  const achou = codigo ? lugares.filter(x => bipada.pecas.some(p => p.alvo === x.alvo)) : acharLugares(q);
+  for (const x of achou) por.set(x.alvo, [...(por.get(x.alvo) || []), x]);
+  const semLugar = codigo ? bipada.pecas.filter(p => !por.has(p.alvo)) : [];
+  $('oAchou').innerHTML = [...por.values()].sort((a, b) => a[0].nome.localeCompare(b[0].nome)).slice(0, 40).map(xs => `<div class="lugar"><div class="d">${esc(xs[0].nome)}</div>${xs.sort((a, b) => a.pique.localeCompare(b.pique)).map(x => {
+    const l = lugar(x.pique);
+    return `<div class="pq"><div><small>Rua</small><b>${l.rua}</b></div><div><small>Apartamento</small><b>${l.ap}</b></div><div><small>Lado</small><b>${LADO[l.lado]}</b></div><p>Etiqueta ${esc(x.pique)}, ${PONTO[l.ap]} da rua</p></div>${x.duvida ? `<div class="duv">Pode não estar aí: ${esc(x.duvida)}.</div>` : ''}`; }).join('')}</div>`).join('')
+    + semLugar.map(p => `<div class="lugar"><div class="d">${esc(p.nome)}</div><div class="msg erro" style="margin-bottom:0">Esta peça ainda não tem endereço no Armazém.</div></div>`).join('')
+    + (por.size > 40 ? `<p class="vazio">Mostrando 40 de ${por.size}. Escreva mais um pedaço do nome.</p>` : '')
+    || `<div class="msg erro">Nenhuma peça com endereço para "${esc(q)}".</div><p style="color:var(--sub)">Confira o número ou o nome. Se estiver certo, a peça ainda não foi guardada no Armazém.</p>`;
+}
+const erroOnde = t => { $('oAchou').innerHTML = `<div class="msg erro">${esc(t)}</div>`; };
+async function buscarOnde() {
+  const q = $('iOnde').value.trim(), vez = ++vezOnde;
+  desenharOnde();
+  try {
+    const [j, p] = await Promise.all([api('enderecos'), /^\d{5,}$/.test(q) ? api('produtos', { codigos: [q] }) : null]);
+    if (vez !== vezOnde) return;
+    if (!j.ok) return erroOnde(j.erro);
+    lugares = j.enderecos;
+    if (p) { if (!p.ok) return $('iOnde').value.trim() === q ? erroOnde(p.erro) : desenharOnde(); bipada = { codigo: q, pecas: [...new Map([...p.produtos, ...(p.parecidos || [])].map(x => [x.alvo, x])).values()] }; }
+    desenharOnde();
+  } catch (e) { if (vez === vezOnde) erroOnde(falhou(e)); }
+}
+$('btOnde').addEventListener('click', () => { $('iOnde').value = ''; $('onde').showModal(); $('iOnde').focus(); buscarOnde(); });
+$('btFechaOnde').addEventListener('click', () => $('onde').close());
+$('onde').addEventListener('close', () => { vezOnde++; lugares = null; focaScan(); });   // abre de novo sempre com os endereços de agora
+$('iOnde').addEventListener('input', desenharOnde);
+$('fOnde').addEventListener('submit', e => { e.preventDefault(); buscarOnde(); });
 
 // ---------- início ----------
 if (sessao) abrir(); else tela('tEntrar');
