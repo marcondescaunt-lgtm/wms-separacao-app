@@ -526,7 +526,8 @@ $('btSair').addEventListener('click', async () => {
 const somaVenda = () => v.itens.reduce((a, i) => a + (i.brinde ? 0 : i.valor * i.q), 0);       // o que o cliente paga pelas peças
 const somaCheia = () => v.itens.reduce((a, i) => a + i.valor * i.q, 0);                          // com os brindes, para o desconto do pedido
 const total = () => v.total == null ? somaVenda() : v.total;   // só as peças
-// SEDEX e J&T: o preço vem da plataforma (o mesmo do site). Uber: a vendedora digita.
+// SEDEX: contrato dos Correios. J&T e frete grátis: o mesmo do site. Uber: a vendedora digita.
+const prazo = n => n + (n > 1 ? ' dias úteis' : ' dia útil');
 const daPlataforma = () => v.entrega === 'sedex' || v.entrega === 'jet';
 const sigFrete = () => [dig(v.cliente.cep), String(v.cliente.uf || '').trim().toUpperCase(), total(), v.itens.reduce((a, i) => a + i.q, 0)].join('|');
 const cotado = () => v.cot && v.cot.sig === sigFrete() ? v.cot : null;
@@ -608,7 +609,7 @@ $('fCotar').addEventListener('submit', async e => {
     msg('mCotar', '');
     const podeUsar = voltaCotar === 'tRapida' || (!v.itens.length && !v.rapida);
     $('cotas').innerHTML = `<div class="l2" style="margin-bottom:8px">${esc(l.localidade)} / ${esc(l.uf)}, ${pecas} ${pecas > 1 ? 'peças' : 'peça'}</div>` + [['sedex', 'SEDEX'], ['jet', 'J&T']].map(([k, t]) => {
-      const x = j[k]; return `<div class="card" style="margin:0 0 8px"><div class="soma" style="font-weight:800"><span>${esc(t)}</span><span>${x == null ? 'Não disponível' : x ? reais(Math.round(x * 100)) : 'Grátis'}</span></div>${x != null && podeUsar ? `<button type="button" class="sec" data-k="${k}" data-v="${Math.round(x * 100)}" style="width:100%;margin-top:8px">Usar na cobrança</button>` : ''}</div>`; }).join('');
+      const x = j[k]; return `<div class="card" style="margin:0 0 8px"><div class="soma" style="font-weight:800"><span>${esc(t)}</span><span>${x == null ? 'Não disponível' : x ? reais(Math.round(x * 100)) : 'Grátis'}</span></div>${k === 'sedex' && x != null && j.prazoSedex ? `<div class="l2">Chega em até ${prazo(j.prazoSedex)} depois de postado</div>` : ''}${x != null && podeUsar ? `<button type="button" class="sec" data-k="${k}" data-v="${Math.round(x * 100)}" style="width:100%;margin-top:8px">Usar na cobrança</button>` : ''}</div>`; }).join('');
   } catch (err) { msg('mCotar', falhou(err)); }
   finally { $('btFazCotar').disabled = false; }
 });
@@ -707,7 +708,7 @@ function mostrarFrete() {
   const c = cotado(), preco = k => c[k] == null ? 'não disponível' : c[k] ? reais(Math.round(c[k] * 100)) : 'grátis';
   $('dFrete').hidden = !digitaFrete();
   $('lFrete').textContent = v.entrega === 'uber' ? 'Valor do Uber que o cliente paga (soma na cobrança; 0 se não for cobrar)' : 'Não consegui puxar o frete. Digite o valor:';
-  $('fTxt').innerHTML = !daPlataforma() ? '' : `<div class="msg info">${esc(c ? `Frete pela plataforma: SEDEX ${preco('sedex')}, J&T ${preco('jet')}.` : dig(v.cliente.cep).length === 8 ? 'Buscando o valor do frete…' : 'Preencha o CEP para puxar o frete.')}</div>`;
+  $('fTxt').innerHTML = !daPlataforma() ? '' : `<div class="msg info">${esc(c ? `Frete: SEDEX ${preco('sedex')}${c.prazoSedex && c.sedex != null ? ` (${prazo(c.prazoSedex)})` : ''}, J&T ${preco('jet')}.` : dig(v.cliente.cep).length === 8 ? 'Buscando o valor do frete…' : 'Preencha o CEP para puxar o frete.')}</div>`;
 }
 // espera ela parar de digitar; a resposta de um CEP ou total antigo é descartada
 function cotar() {
@@ -719,7 +720,7 @@ function cotar() {
   esperaFrete = setTimeout(async () => {
     let j; try { j = await api('frete', { cep, uf, total: valor / 100, pecas: Number(pecas) }, [0, 1500]); } catch (e) { j = { ok: false }; }
     if (vez !== vezFrete || sig !== sigFrete() || v.cobrando || !sessao) return;
-    v.cot = { sig, sedex: j.ok ? j.sedex : null, jet: j.ok ? j.jet : null }; salvar();
+    v.cot = { sig, sedex: j.ok ? j.sedex : null, jet: j.ok ? j.jet : null, prazoSedex: j.ok ? j.prazoSedex : null }; salvar();
     mostrarFrete(); if ($('tFechar').classList.contains('on')) { desenharDesc(); valoresPg(); } rodape();
   }, 500);
 }
