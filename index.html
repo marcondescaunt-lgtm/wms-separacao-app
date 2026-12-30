@@ -682,14 +682,14 @@ function desenharEtqs() {
 function pedirEtiqueta(p, repete) {
   if (SEM_ETIQUETA.includes(p.loja) || etqs.some(e => String(e.id) === String(p.id) && e.estado !== 'ok')) return;
   etqs = etqs.filter(e => String(e.id) !== String(p.id));
-  etqs.unshift({ id: p.id, numero: p.numero, loja: p.loja, repete: !!repete, t: Date.now(), estado: 'nota', txt: p.loja === LOJA_BLEND ? 'buscando a etiqueta…' : 'emitindo a nota…' });
+  etqs.unshift({ id: p.id, numero: p.numero, loja: p.loja, repete: !!repete, manual: !!repete, t: Date.now(), estado: 'nota', txt: p.loja === LOJA_BLEND ? 'buscando a etiqueta…' : 'emitindo a nota…' });
   etqMuda(etqs[0], {}); rodarEtqs();
 }
 $('etqs').addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b) return;
   const e = etqs.find(x => String(x.id) === b.dataset.etq); if (!e) return;
   if (b.dataset.f === 'tirar') { etqs = etqs.filter(x => x !== e); guarda.set('etiquetas', etqs); desenharEtqs(); }
-  else { etqMuda(e, { estado: 'nota', t: Date.now(), filaId: null, repete: true, txt: 'tentando de novo…' }); rodarEtqs(); }
+  else { etqMuda(e, { estado: 'nota', t: Date.now(), filaId: null, repete: e.loja === LOJA_BLEND ? !!e.manual : true, txt: 'tentando de novo…' }); rodarEtqs(); }
   focaScan();
 });
 async function rodarEtqs() {
@@ -752,12 +752,15 @@ async function fazerEtiquetaBlend(e) {
     if (et.jaImpressa) return etqMuda(e, { estado: 'ok', fim: Date.now(), txt: 'a etiqueta já tinha saído.' });
     if (et.pronta && (et.danfe || et.semNota || Date.now() - ini > 20e3)) break; // sem os dados da nota (feita fora do Bling, ou 20 s sem resposta), sai só a de envio
     nfeId = et.nfeId || nfeId;
-    if (Date.now() > fim) throw new Error(et.aviso || 'a etiqueta ainda não está no Bling.');
+    if (Date.now() > fim) {
+      // 30/12: separado antes de ter nota. O computador da Zebra continua olhando e a etiqueta sai sozinha; não é erro do separador.
+      if (e.repete) throw new Error(et.aviso || 'a etiqueta ainda não está no Bling.');
+      return etqMuda(e, { estado: 'ok', fim: Date.now(), txt: `separado, mas ainda sem etiqueta no Bling (falta a nota). Quando ficar pronta, ela sai sozinha no ${ZEBRA}.` });
+    }
     etqMuda(e, { txt: et.pronta ? 'esperando os dados da nota…' : 'esperando a etiqueta no Bling…' });
     await dorme(et.nfeId ? 1200 : 5000);
   }
   const zpl = await EtiquetaPdf.paraZpl(et.pdf, et.rastreio, et.danfe);
-  etqMuda(e, { repete: true });
   const r = await chamar(API_ZEBRA, 'enviar', { destino: ZEBRA, zpl, pedido: String(e.numero) });
   if (!r.ok) throw new Error(r.erro || 'a fila da Zebra recusou.');
   etqMuda(e, { estado: 'fila', filaId: r.id, filaT: Date.now(), txt: 'mandando para a Zebra…' });

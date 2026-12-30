@@ -558,6 +558,51 @@ async function terminarParadas() {
 }
 relogio(terminarParadas, 20e3);
 
+// ---------- etiqueta da Blend que só fica pronta depois da separação (30/12) ----------
+// Pedido separado antes de ter nota não tem etiqueta no Bling, e o celular desiste depois de 1 min. O computador da Zebra continua
+// olhando (um pedido por volta, para não gastar o limite do Bling) e manda para a fila quando a etiqueta aparece. Nunca pede nota.
+// Sai uma vez só: o servidor avisa se já passou pela fila (vai sem "repete") e o que saiu daqui fica anotado neste computador.
+const BLEND_DESDE = Date.parse('2026-12-30T00:00:00-03:00'); // antes disso a etiqueta também saía por fora do sistema
+let blendEtq = loja.get('blendEtq', {}), blendOlhando = false;
+const blendSemEtiqueta = id => { const e = blendEtq[id]; return !!e && !e.fim && e.falta; };
+async function etiquetasBlend() {
+  if (blendOlhando || !sessao || cfg.longe || !ZEBRA_SEPARACAO.test(cfg.nome || '') || !(window.caixaDesktop && window.caixaDesktop.imprimirZpl)) return;
+  blendOlhando = true;
+  try {
+    const agora = Date.now();
+    for (const p of await listaBlend()) {
+      const t = Date.parse(p.separadoEm || '');
+      if (!blendEtq[p.id] && t >= BLEND_DESDE) blendEtq[p.id] = { numero: p.numero, t, prox: t + 3 * 60e3, n: 0 }; // 3 min: antes disso é a vez do celular
+    }
+    for (const k of Object.keys(blendEtq)) if (agora - blendEtq[k].t > 8 * 86400e3) delete blendEtq[k];
+    const vez = Object.entries(blendEtq).filter(([, e]) => !e.fim && e.prox <= agora && agora - e.t < 3 * 86400e3).sort((a, b) => a[1].prox - b[1].prox || b[1].t - a[1].t)[0];
+    if (vez) {
+      const [id, e] = vez;
+      e.prox = agora + 3 * 60e3;
+      let et, nfeId;
+      for (let t = 1; ; t++) {
+        et = await api('etiqueta', { pedidoId: Number(id), nfeId }, API_BLEND);
+        if (!et.ok || et.jaImpressa || !et.pronta || et.danfe || et.semNota || t > 3) break;
+        nfeId = et.nfeId || nfeId; await espera(2000);
+      }
+      if (!et.ok) { if (!/PIN/.test(et.erro || '')) e.fim = 'fora'; } // cancelado ou feito à mão
+      else if (et.jaImpressa) e.fim = 'ja';
+      else if (!et.pronta) { e.falta = true; if (/ocupado/.test(et.aviso || '')) e.prox = agora + 60e3; }
+      else if (et.danfe || et.semNota || ++e.n > 2) { // sem os dados da nota, tenta mais 2 voltas antes de mandar só a de envio
+        const zpl = await EtiquetaPdf.paraZpl(et.pdf, et.rastreio, et.danfe);
+        const v = await api('etiqueta', { pedidoId: Number(id), nfeId }, API_BLEND); // olha a fila de novo: o celular pode ter mandado enquanto desenhava
+        if (!v.ok || v.jaImpressa) { if (v.jaImpressa) e.fim = 'ja'; loja.set('blendEtq', blendEtq); return; }
+        e.fim = 'mandada'; loja.set('blendEtq', blendEtq); // anota antes de mandar: na dúvida, não sai em dobro
+        const r = await api('enviar', { destino: cfg.nome, zpl, pedido: String(e.numero) }, API_IMP);
+        if (!r.ok) delete e.fim;
+      }
+    }
+    loja.set('blendEtq', blendEtq);
+  } catch (e) {}
+  finally { blendOlhando = false; }
+}
+relogio(etiquetasBlend, 20e3);
+
 // ---------- lista de pedidos ----------
 // Atualiza sozinha a cada 5 s (só com nenhum pedido aberto e a janela à vista) e quando a janela volta a aparecer.
 // O servidor guarda a lista do Bling por 45 s e junta na hora o que o coletor acabou de separar: o pedido bipado no
@@ -602,7 +647,7 @@ function desenharLista() {
   $('lista').innerHTML = pedidos.length ? pedidos.map(p => `
       <button class="card" data-id="${p.id}">
         <div class="l1"><span class="num">${esc(p.numero)}</span>
-          <span>${p.separado ? '<span class="tag sep">Separado</span>' : '<span class="tag nsep">Ainda em Separar</span>'}${p.comNota ? '<span class="tag sep">Etiqueta já saiu</span>' : ''}<span class="tag loja">${esc(p.loja)}${p.numeroLoja ? ' ' + esc(p.numeroLoja) : ''}</span>${p.reserva ? `<span class="tag res">Com ${esc(p.reserva)}</span>` : ''}</span></div>
+          <span>${p.separado ? '<span class="tag sep">Separado</span>' : '<span class="tag nsep">Ainda em Separar</span>'}${blendSemEtiqueta(p.id) ? '<span class="tag nsep">Sem etiqueta: falta a nota</span>' : p.comNota ? '<span class="tag sep">Etiqueta já saiu</span>' : ''}<span class="tag loja">${esc(p.loja)}${p.numeroLoja ? ' ' + esc(p.numeroLoja) : ''}</span>${p.reserva ? `<span class="tag res">Com ${esc(p.reserva)}</span>` : ''}</span></div>
         <div class="l2">${esc(p.cliente)}${p.cliente ? ' · ' : ''}${esc(String(p.data || '').split('-').reverse().join('/'))}${p.separadoEm ? ' · separado às ' + horaCurta(p.separadoEm) : ''}</div>
       </button>`).join('') : '<div class="vazio">Nada para embalar agora.</div>';
 }
