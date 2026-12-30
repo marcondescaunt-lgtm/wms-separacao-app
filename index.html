@@ -497,7 +497,7 @@ async function concluir() {
     som('fim');
     if (ehBlend()) alerta('ok', 'Separado!', `Pedido #${atual.numero} separado${j.jaEstava ? ' (já estava marcado)' : ''}.`, 'A etiqueta está saindo na Zebra. Deixe junto com as peças.');
     else alerta('ok', comRota ? 'Lista completa, levar para a conferência' : 'Separado!', j.jaEstava ? `Pedido #${atual.numero} já estava em Separado no Bling.` : `Pedido #${atual.numero} foi para Separado no Bling.`,
-      SEM_ETIQUETA.includes(atual.loja) ? 'Leve as peças para o balcão. A etiqueta desta loja sai no checkout.' : 'A etiqueta deste pedido está saindo na Zebra. Deixe junto com as peças.');
+      atual.loja === 'Atacado' ? 'Leve as peças para o balcão do atacado. A nota sai como hoje, fora do WMS.' : SEM_ETIQUETA.includes(atual.loja) ? 'Leve as peças para o balcão. A etiqueta desta loja sai no checkout.' : 'A etiqueta deste pedido está saindo na Zebra. Deixe junto com as peças.');
     pedirEtiqueta(atual);
     histEm = 0; feitos[atual.id] = Date.now(); pedidos = pedidos.filter(p => p.id !== atual.id); guarda.set(chaveLista(), { t: Date.now(), pedidos });
     atual = null; bip = {}; abrirLista();
@@ -657,7 +657,7 @@ $('iFoto').addEventListener('change', async e => {
 const API_NOTA = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-checkout-api';
 const API_ZEBRA = 'https://n8n.54-207-61-229.sslip.io/webhook/wms-impressao';
 const ZEBRA = 'Checkout 1';
-const SEM_ETIQUETA = ['Mercado Livre']; // a etiqueta do Mercado Envios só sai pelo programa do balcão
+const SEM_ETIQUETA = ['Mercado Livre', 'Atacado']; // Mercado Envios só sai pelo programa do balcão; atacado (30/12): nota/cupom ainda não sai pelo WMS
 const dorme = ms => new Promise(r => setTimeout(r, ms));
 // fila guardada no celular: se a tela fechar no meio, continua quando abrir de novo
 let etqs = guarda.get('etiquetas', []).filter(e => Date.now() - e.t < 12 * 3600e3);
