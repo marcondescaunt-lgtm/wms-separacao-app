@@ -18,6 +18,7 @@ window.Historico = (() => {
     const v = (h && h.impressas) || [], n = v.length;
     if (n > 1) return { tipo: 'aviso', curto: `Impressa ${n} vezes`, txt: `Etiqueta impressa ${n} vezes: ${v.map(i => quando(i.em)).join(', ')}` };
     if (n) return { tipo: 'ok', curto: 'Impressa', txt: `Etiqueta impressa em ${quando(v[0].em)}` };
+    if (h && h.loja === 'Atacado') return { tipo: 'aviso', curto: 'Fora do sistema', txt: 'Atacado: a nota e a etiqueta ainda saem fora do sistema' };
     switch (h && h.etiqueta) {
       case 'porfora': return { tipo: 'aviso', curto: 'Feita por fora', txt: 'Feito por fora (UpSeller ou à mão): o sistema não viu a etiqueta sair' };
       case 'semregistro': return { tipo: 'aviso', curto: 'Sem registro', txt: 'Sem registro da etiqueta: pode ter saído direto no checkout' };
@@ -31,7 +32,7 @@ window.Historico = (() => {
     if (h.separadoEm) l.push(`Separado em ${quando(h.separadoEm)}${h.separadoPor ? ' por ' + h.separadoPor : ''}`);
     l.push(etiqueta(h).txt);
     if (h.conferidoEm) l.push(`Conferido em ${quando(h.conferidoEm)}${h.conferidoPor ? ' por ' + h.conferidoPor : ''}${h.estacao ? ' no ' + h.estacao : ''}`);
-    else if (h.separadoEm) l.push('Ainda não conferido');
+    else if (h.separadoEm && h.loja !== 'Atacado') l.push('Ainda não conferido');
     return l;
   }
   const ultima = h => Math.max(0, ...[h.separadoEm, h.conferidoEm, ...(h.impressas || []).map(i => i.em)].filter(Boolean).map(t => new Date(t).getTime()));
