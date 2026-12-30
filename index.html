@@ -43,7 +43,9 @@ main{padding:16px;max-width:720px;margin:0 auto;padding-bottom:calc(120px + env(
 .tag.loja{background:#eef2ff;border-color:#c7d0f5;color:#2a3a8c}
 .tag.aviso{background:#fff0e0;border-color:#f5c48a;color:#8a4b00}
 .card.pri{border:3px solid #b3261e;background:#fde8e4}
+.card.moto{border:3px solid #1a56b8;background:#e6effc}
 .pri-faixa{display:block;background:#b3261e;color:#fff;border-radius:10px;padding:8px 12px;margin-bottom:10px;font:800 17px/1.25 "Inter Tight",sans-serif}
+.pri-faixa.moto{background:#1a56b8}
 .tag.falta{background:#fde8e4;border-color:#f3c2bb;color:#8c1d12}
 .topo{display:flex;gap:10px;align-items:center;margin-bottom:12px}
 .topo .cont{flex:1;color:var(--sub);font-size:15px}
@@ -320,11 +322,13 @@ async function carregarLista(silencioso) {
 // pedido de cliente esperando na loja (marcado no coletor de vendas): toca e vibra uma vez quando entra na lista
 const avisados = new Set();
 function avisarPrioridade() {
-  const novos = pedidos.filter(p => p.prioridade && !p.reserva && !avisados.has(p.id));
+  const novos = pedidos.filter(p => (p.prioridade || p.moto) && !p.reserva && !avisados.has(p.id));
   novos.forEach(p => avisados.add(p.id));
   if (novos.length) som('erro');
 }
-const faixaPrioridade = p => p && p.prioridade ? '<span class="pri-faixa">PRIORIDADE: CLIENTE EM LOJA ESPERANDO</span>' : '';
+const faixaPrioridade = p => p && p.prioridade ? '<span class="pri-faixa">PRIORIDADE: CLIENTE EM LOJA ESPERANDO</span>'
+  // 30/12 (Marcondes): entrega por moto vendida pelo Lucas; o servidor manda o horário em p.moto
+  : p && p.moto ? `<span class="pri-faixa moto">🛵 ENTREGA POR MOTO: ${esc(p.moto)}</span>` : '';
 // ---------- data e hora do que já andou (30/12, Marcondes) ----------
 // Vem do fluxo "WMS: histórico do pedido". Se ele falhar, a separação segue igual, só sem as horas.
 let hist = [], histEm = 0, histBuscando = false;
@@ -380,7 +384,7 @@ function desenharLista() {
     const fal = p.falta ? `<span class="tag falta">Falta: ${esc(p.falta.nome)}</span>` : '';
     const h = doHist(p.id), jaFoi = !h ? '' : h.impressas ? `<span class="tag falta">${esc(Historico.etiqueta(h).txt)}</span>` : h.separadoEm ? `<span class="tag falta">Já separado em ${esc(Historico.quando(h.separadoEm))}</span>` : '';
     const andamento = guarda.get('bip_' + p.id, null) ? '<span class="tag">Em andamento</span>' : '';
-    return `<button class="card${p.prioridade ? ' pri' : ''}" data-id="${esc(p.id)}">${faixaPrioridade(p)}
+    return `<button class="card${p.prioridade ? ' pri' : p.moto ? ' moto' : ''}" data-id="${esc(p.id)}">${faixaPrioridade(p)}
       <div class="l1"><span class="num">#${esc(p.numero)}</span><span class="pc">${q} peça${q > 1 ? 's' : ''}</span></div>
       <div class="l2">${esc(p.cliente)}${p.servico ? ' · ' + esc(p.servico) : ''} · pedido de ${esc(dataBr(p.data))}</div>
       ${p.loja ? `<span class="tag loja">${esc(p.loja)}${p.loja === LOJA_BLEND && p.numeroLoja ? ' ' + esc(p.numeroLoja) : ''}</span>` : ''}${p.aviso ? `<span class="tag aviso">Aguardando: ${esc(p.aviso)}</span>` : ''}${res}${fal}${jaFoi}${andamento}</button>`;
