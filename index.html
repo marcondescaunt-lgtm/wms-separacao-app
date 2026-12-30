@@ -187,7 +187,7 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 <script src="checkout/etiqueta.js?v=3"></script>
 <script src="etiqueta-pdf.js?v=4"></script>
 <script src="atualizar.js?v=1"></script>
-<script src="historico.js?v=1"></script>
+<script src="historico.js?v=2"></script>
 <script src="armazem.js?v=8"></script>
 <script>
 {
@@ -488,7 +488,9 @@ async function concluir() {
     let j = null;
     for (const espera of [0, 1500, 3000, 5000, 8000]) {
       if (espera) { bt.textContent = 'Bling ocupado, tentando de novo…'; await new Promise(r => setTimeout(r, espera)); }
-      j = await api('concluir', { pedidoId: atual.id, numero: atual.numero, bipados: bip, erros, segundos: Math.round((Date.now() - inicio) / 1000) });
+      // 'Atacado.' fica no detalhe da linha gravada: é como o histórico sabe a loja depois que o pedido sai da lista
+      j = await api('concluir', { pedidoId: atual.id, numero: atual.numero, bipados: bip, erros, segundos: Math.round((Date.now() - inicio) / 1000),
+        ...(atual.loja === 'Atacado' ? { itens: ['Atacado.'] } : {}) });
       if (j.ok || !/429|limite de requisi/i.test(j.erro || '')) break;
     }
     if (!j.ok) { som('erro'); msg('mSep', (j.erro || 'Não deu para concluir.') + ' Toque em Concluir para tentar de novo.'); alerta('erro', ehBlend() ? 'NÃO FOI CONCLUÍDO' : 'NÃO FOI PARA SEPARADO', j.erro || 'O Bling não aceitou a mudança.', 'Toque em Concluir para tentar de novo.'); return; }
