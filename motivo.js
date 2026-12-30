@@ -8,6 +8,7 @@ window.Motivo = (() => {
   const BLEND = {
     sem_nota: { txt: 'O pedido ainda não tem nota fiscal no Bling.', fazer: 'Avise quem emite as notas da Blend. ' + SOZINHA },
     tiktok: { txt: 'A nota já existe, mas o TikTok ainda não liberou a etiqueta.', fazer: SOZINHA + ' Se passar de 15 minutos, a nota pode não ter chegado ao TikTok: avise o Marcondes.' },
+    upseller: { txt: 'A nota deste pedido é da Rei das Calças, feita no UpSeller, e ainda não apareceu aqui.', fazer: 'Veja no UpSeller, em Para Emitir. ' + SOZINHA },
     bling: { txt: 'O TikTok já liberou, mas o Bling ainda não entregou a etiqueta.', fazer: SOZINHA },
   };
   const OCUPADO = { txt: 'O Bling está ocupado agora.', fazer: 'Espere 1 minuto e toque em Tentar de novo.' };
