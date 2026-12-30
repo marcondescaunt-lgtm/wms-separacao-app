@@ -338,19 +338,41 @@ let stream = null, gravador = null, pedacos = [], gravInicio = 0, ultimoEvento =
 async function ligarCamera() {
   pararCamera();
   $('semCam').hidden = false; $('semCamTxt').textContent = 'Ligando a webcam…'; $('btLigarCam').hidden = true;
+  const base = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 20 } };
+  // tenta do jeito configurado e, se falhar, vai soltando: outra webcam, sem microfone, qualquer câmera.
+  // A webcam trocada de porta USB muda de id, e um microfone que falta derrubava a câmera junto.
+  const tentativas = [];
+  if (cfg.cam) tentativas.push({ video: { ...base, deviceId: { exact: cfg.cam } }, audio: !!cfg.mic, cam: true });
+  tentativas.push({ video: base, audio: !!cfg.mic });
+  if (cfg.mic) { if (cfg.cam) tentativas.push({ video: { ...base, deviceId: { exact: cfg.cam } }, audio: false, cam: true }); tentativas.push({ video: base, audio: false }); }
+  tentativas.push({ video: true, audio: false });
+  let erro = null, usada = null;
+  for (const t of tentativas) {
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: t.video, audio: t.audio }); usada = t; break; }
+    catch (e) { erro = erro && erro.name === 'NotAllowedError' ? erro : e; if (e.name === 'NotAllowedError') break; }
+  }
   try {
-    const video = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 20 } };
-    if (cfg.cam) video.deviceId = { exact: cfg.cam };
-    try { stream = await navigator.mediaDevices.getUserMedia({ video, audio: !!cfg.mic }); }
-    catch (e) { if (cfg.cam && e.name === 'OverconstrainedError') { cfg.cam = ''; delete video.deviceId; stream = await navigator.mediaDevices.getUserMedia({ video, audio: !!cfg.mic }); } else throw e; }
+    if (!stream) throw erro || new Error('sem câmera');
     vid.srcObject = stream; await vid.play();
-    $('semCam').hidden = true; estado('stCam', true, 'Câmera'); msg('mCam', '');
+    $('semCam').hidden = true; estado('stCam', true, 'Câmera');
+    const avisos = [];
+    if (cfg.cam && !usada.cam) avisos.push('A webcam escolhida em Configurar não respondeu; estou usando a que o computador achou.');
+    if (cfg.mic && !usada.audio) avisos.push('Sem microfone: o vídeo está sendo gravado sem som.');
+    msg('mCam', avisos.join(' '), 'info');
   } catch (e) {
-    stream = null; estado('stCam', false, 'Sem câmera');
-    $('semCamTxt').textContent = e.name === 'NotAllowedError' ? 'O Chrome está bloqueando a webcam. Clique no cadeado ao lado do endereço e permita Câmera e Microfone.' : 'Não consegui abrir a webcam: ' + (e.message || e.name);
+    pararCamera(); estado('stCam', false, 'Sem câmera');
+    const n = e && e.name;
+    $('semCamTxt').textContent = n === 'NotAllowedError' ? 'A webcam está bloqueada para esta tela. No Chrome, clique no cadeado ao lado do endereço e permita Câmera e Microfone. No Windows, veja em Configurações > Privacidade > Câmera se o acesso está ligado.'
+      : n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError' ? 'A webcam está ocupada por outro programa (Câmera do Windows, Zoom, WhatsApp, outra janela do checkout). Feche esse programa e toque em Ligar a webcam.'
+      : n === 'NotFoundError' || n === 'DevicesNotFoundError' ? 'O computador não está vendo nenhuma webcam. Tire e ponha de novo o cabo USB (ou troque de porta) e toque em Ligar a webcam.'
+      : 'Não consegui abrir a webcam: ' + ((e && (e.message || e.name)) || 'erro desconhecido');
     $('btLigarCam').hidden = false;
   }
 }
+// webcam ligada depois que a tela abriu: tenta sozinho, se não houver pedido aberto
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => {
+  if (sessao && !stream && !atual) setTimeout(() => { if (!stream && !atual) ligarCamera(); }, 1500);
+});
 function pararCamera() { if (stream) for (const t of stream.getTracks()) t.stop(); stream = null; }
 
 function fmtData(d = new Date()) { return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR'); }
