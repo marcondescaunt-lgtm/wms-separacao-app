@@ -96,6 +96,11 @@ dialog .bts{display:grid;gap:8px;margin-top:16px}
 .lugar .pq small{display:block;font-weight:500;font-size:13px}
 .lugar .pq b{font:800 26px/1.1 "Inter Tight",sans-serif}
 .lugar .pq p{grid-column:1/-1;margin:4px 0 0;font-size:15px}
+.tams{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin-top:10px}
+.tams button{position:relative;min-height:60px;border:2px solid var(--linha);border-radius:12px;background:#fff;color:inherit;font:800 20px/1.1 "Inter Tight",sans-serif;padding:6px 2px}
+.tams button small{display:block;font:500 13px/1.3 Inter,sans-serif;margin-top:3px}
+.tams button:disabled{opacity:.5}
+.tams button.on{background:var(--lima);color:var(--verde);border-color:var(--verde)}
 .lugar .duv{color:#8a4b00;font-size:15px;margin-top:8px}
 .chk{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--linha);font-weight:500;margin:0}
 .chk.loja{border:2px solid #b3261e;border-radius:14px;padding:12px;margin:8px 0;background:#fff}.chk.loja:has(input:checked){background:#fde8e4}
@@ -179,6 +184,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
     <div id="pecas"></div>
     <button type="button" class="sec" id="btLimpar" style="width:100%;margin-top:14px" hidden>Limpar e começar outra venda</button>
     <button type="button" class="prim" id="btRapida" style="margin-top:14px">Cobrar antes de bipar</button>
+    <button type="button" class="sec" id="btSem" style="width:100%;margin-top:10px">Vender sem bipar</button>
     <button type="button" class="sec" id="btVerPago" style="width:100%;margin-top:10px" hidden>Ver ou cancelar o pagamento</button>
     <button type="button" class="sec" id="btDepois" style="width:100%;margin-top:10px" hidden>Bipar depois e atender outro cliente</button>
     <button type="button" class="sec" id="btCotar" style="width:100%;margin-top:10px">Cotar frete</button>
@@ -386,6 +392,16 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
   <div id="oAchou" class="rol" aria-live="polite"></div>
 </dialog>
 
+<dialog id="sem" class="folha" aria-labelledby="sTit">
+  <div class="cab">
+    <h3><span id="sTit">Escolher a peça</span><button type="button" class="sec" id="btFechaSem">Pronto</button></h3>
+    <form id="fSem"><label for="iSem">Nome ou OF, e o tamanho se quiser</label>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px"><input id="iSem" type="search" enterkeyhint="search" autocomplete="off" placeholder="Ex.: skinny 335 42"><button class="prim" style="width:auto;min-height:52px">Buscar</button></div></form>
+    <div id="sConta" class="l2" style="margin-top:8px" aria-live="polite"></div>
+  </div>
+  <div id="sAchou" class="rol" aria-live="polite"></div>
+</dialog>
+
 <dialog id="meus" class="folha" aria-labelledby="mTit">
   <div class="cab">
     <h3><span id="mTit">Meus pedidos</span><button type="button" class="sec" id="btFechaMeus">Fechar</button></h3>
@@ -483,7 +499,7 @@ function tela(id) {
   $('passos').hidden = passo < 0;
   $('barra').hidden = passo < 0 && id !== 'tTroca';
   $('fScan').hidden = !TEM_BIPE.includes(id);
-  for (const b of $('passos').children) { b.classList.toggle('on', b.dataset.t === id); if (b.dataset.t !== 'tPecas') b.disabled = !v.itens.length; }
+  for (const b of $('passos').children) { b.classList.toggle('on', b.dataset.t === id); if (b.dataset.t !== 'tPecas') b.disabled = !v.itens.length || soRapida(); }
   if (passo >= 0) { v.tela = id; salvar(); }
   if (id === 'tPecas') desenharPecas();
   if (id === 'tCliente') { preencherCliente(); if (!v.cliente.nome && !$('iBusca').value) buscarBase(); }
@@ -499,7 +515,7 @@ function rodape() {
   $('bQtd').textContent = q ? `${q} peça${q > 1 ? 's' : ''}` : 'Nenhuma peça';
   $('bTot').textContent = reais(on === 'tFechar' || on === 'tCliente' ? aCobrar() : somaVenda());
   $('bQtd').textContent += on === 'tPecas' || !q || !frete() ? '' : ` + frete ${reais(frete())}`;
-  $('btSeguir').textContent = on === 'tPecas' ? 'Seguir para o cliente' : on === 'tCliente' ? 'Seguir para o pagamento' : teste ? 'Testar a venda' : v.pagamentos.some(p => cobraMp(p.forma)) ? 'Gerar cobrança' : 'Criar pedido no Bling';
+  $('btSeguir').textContent = on === 'tPecas' ? soRapida() ? 'Cobrar com Pix ou link' : 'Seguir para o cliente' : on === 'tCliente' ? 'Seguir para o pagamento' : teste ? 'Testar a venda' : v.pagamentos.some(p => cobraMp(p.forma)) ? 'Gerar cobrança' : 'Criar pedido no Bling';
   if (on === 'tFechar' && v.rapida && !teste) $('btSeguir').textContent = 'Criar pedido no Bling';
   $('btSeguir').disabled = !v.itens.length || enviando;
   faixaPago();
@@ -508,7 +524,7 @@ $('btSeguir').addEventListener('click', () => {
   if (naTroca()) return registrarTroca();
   if ($('tPecas').classList.contains('on')) {
     const i = v.itens.find(i => !(i.valor > 0)); if (i) { msg('mPecas', 'Falta o preço de ' + i.descricao + '.'); scrollTo(0, 0); return; }
-    return tela('tCliente');
+    return soRapida() ? cobrarJa() : tela('tCliente');
   }
   if ($('tCliente').classList.contains('on')) { const p = faltaCliente(); msg('mCliente', p); return p ? $('mCliente').scrollIntoView({ block: 'center' }) : tela('tFechar'); }
   if (!teste && !v.rapida && v.pagamentos.some(p => cobraMp(p.forma))) cobrar(); else vender();
@@ -527,7 +543,7 @@ $('fEntrar').addEventListener('submit', async e => {
   } catch (err) { msg('mEntrar', falhou(err)); sessao = null; }
   finally { $('btEntrar').disabled = false; }
 });
-function abrir() { $('subt').textContent = sessao.nome + ' · Varejo WhatsApp'; vigiar(true); if (tr) { trTeste = tr.teste; return tela('tTroca'); } if (v.cobrando && !v.rapida?.pago && (v.itens.length || v.rapida)) return abrirCobranca(); tela(PASSOS.includes(v.tela) && v.itens.length ? v.tela : 'tPecas'); }
+function abrir() { $('subt').textContent = sessao.nome + ' · Varejo WhatsApp'; vigiar(true); if (tr) { trTeste = tr.teste; return tela('tTroca'); } if (v.cobrando && !v.rapida?.pago && (v.itens.length || v.rapida)) return abrirCobranca(); tela(PASSOS.includes(v.tela) && v.itens.length && !soRapida() ? v.tela : 'tPecas'); }
 $('btSair').addEventListener('click', async () => {
   if (v.itens.length && await pergunta('Sair?', 'A venda em andamento fica guardada neste celular.', ['Sair', 'Continuar vendendo']) !== 0) return;
   guarda.del('sessao'); sessao = null; abertas = []; tela('tEntrar');
@@ -571,7 +587,7 @@ function faixaPago() {
   const d = passa(), n = v.itens.length;
   $('fxPago').className = 'msg ' + (n && d > FOLGA ? 'erro' : 'info');
   $('fxPago').textContent = `${dono(v.cliente)} já pagou ${reais(quitado())}${frete() ? `, com ${reais(frete())} de frete` : ''}. ` +
-    (!n ? 'Agora bipe as peças.' : d < 0 ? `Ainda faltam ${reais(-d)} em peças.` : d > FOLGA ? `As peças passam ${reais(d)} do que foi pago. Assim não libera.` : d ? `Peças certas. A diferença de ${reais(d)} vira desconto.` : 'As peças batem com o pagamento.');
+    (!n ? 'Agora bipe as peças ou escolha pelo nome.' : d < 0 ? `Ainda faltam ${reais(-d)} em peças.` : d > FOLGA ? `As peças passam ${reais(d)} do que foi pago. Assim não libera.` : d ? `Peças certas. A diferença de ${reais(d)} vira desconto.` : 'As peças batem com o pagamento.');
 }
 // o que ela já bipou fica no celular enquanto atende outro cliente
 function guardaBipadas(tira) { const l = guarda.get('bipadas', {}); if (tira) delete l[v.chave]; else if (v.rapida) l[v.chave] = v; else return; guarda.set('bipadas', l); }
@@ -586,6 +602,7 @@ function limpaRapida() { for (const i of ['rNome', 'rCel', 'rDoc', 'rPecas', 'rF
 function cobrarJa() {
   const n = v.itens.length, i = v.itens.find(i => !(i.valor > 0));
   if (i) { tela('tPecas'); return msg('mPecas', 'Falta o preço de ' + i.descricao + '.'); }
+  const passou = passouSaldo(); if (passou) { tela('tPecas'); return msg('mPecas', passou); }
   limpaRapida(); voltaRapida = $('tCliente').classList.contains('on') ? 'tCliente' : 'tPecas';
   $('rTit').textContent = n ? 'Cobrar agora e cadastrar depois' : 'Cobrar antes de bipar';
   $('rExp').textContent = n ? 'O Pix ou o link sai agora. Depois do pagamento você cadastra o cliente, e só então o pedido é criado.' : 'O Pix ou o link sai agora. O pedido só é criado depois, quando as peças bipadas baterem com o que foi pago.';
@@ -651,10 +668,10 @@ function desenharPecas() {
       <input class="pr" inputmode="decimal" value="${campo(i.valor)}" aria-label="Preço de cada uma">
       <button class="br${i.brinde ? ' on' : ''}" data-a="brinde" aria-pressed="${!!i.brinde}">Brinde</button></div></div>`).join('')
     : '<div class="vazio"><b>Bipe a primeira peça.</b><br>O nome e o preço vêm do Bling.</div>';
-  for (const b of $('passos').children) if (b.dataset.t !== 'tPecas') b.disabled = !v.itens.length;
+  for (const b of $('passos').children) if (b.dataset.t !== 'tPecas') b.disabled = !v.itens.length || soRapida();
   $('btLimpar').hidden = !v.itens.length;
   $('btLimpar').textContent = v.rapida ? 'Tirar todas as peças' : 'Limpar e começar outra venda';
-  $('btRapida').hidden = !!v.rapida; $('btRapida').textContent = v.itens.length ? 'Cobrar agora e cadastrar depois' : 'Cobrar antes de bipar'; $('btRapida').className = v.itens.length ? 'sec' : 'prim'; $('btRapida').style.width = '100%'; $('btVerPago').hidden = $('btDepois').hidden = !v.rapida;
+  $('btSem').textContent = v.rapida ? 'Escolher a peça sem bipar' : v.itens.length ? 'Escolher mais peças sem bipar' : 'Vender sem bipar'; $('btRapida').hidden = !!v.rapida || soRapida(); $('btRapida').textContent = v.itens.length ? 'Cobrar agora e cadastrar depois' : 'Cobrar antes de bipar'; $('btRapida').className = v.itens.length ? 'sec' : 'prim'; $('btRapida').style.width = '100%'; $('btVerPago').hidden = $('btDepois').hidden = !v.rapida;
   rodape();
 }
 $('btLimpar').addEventListener('click', async () => {
@@ -707,7 +724,37 @@ function juntar(p) {
   if (i) { i.q++; i.saldo = p.saldo; } else v.itens.unshift(i = { id: p.id, codigo: p.codigo, descricao: p.descricao, valor: Math.round(p.preco * 100), q: 1, saldo: p.saldo });
   ultima = p.id; mudouPecas(); desenharPecas();
 }
-function focaScan() { setTimeout(() => { if (!$('alerta').classList.contains('on') && !$('dlg').open && temBipe() && document.activeElement?.tagName !== 'INPUT') $('iScan').focus({ preventScroll: true }); }, 60); }
+// ---------- escolher a peça pelo nome, sem bipar: só na venda rápida. Quem bipa é a separação ----------
+const semBipe = () => v.itens.some(i => i.semBipe), soRapida = () => semBipe() && !v.rapida;
+const passouSaldo = () => { const i = v.itens.find(i => i.semBipe && i.saldo != null && i.q > i.saldo); return i ? `O Bling mostra só ${i.saldo} de ${i.descricao}. Tire a que passou antes de cobrar.` : ''; };
+let achadas = [], vezSem = 0;
+function desenharSem() {
+  const g = new Map(), q = v.itens.reduce((a, i) => a + i.q, 0);
+  for (const p of achadas) { const [, nome, cor] = p.descricao.match(/^(.*?)\s*(?:Cor\s*:\s*([^;]*?)\s*(?:;.*)?)?$/i), k = nome + '|' + (cor || ''); g.set(k, [...(g.get(k) || []), p]); }
+  $('sConta').textContent = q ? `Na venda: ${q} ${q > 1 ? 'peças' : 'peça'}, ${reais(somaVenda())}` : '';
+  $('sAchou').innerHTML = [...g].map(([k, ps]) => { const [nome, cor] = k.split('|'); return `<div class="lugar"><div class="d">${esc(nome)}</div><div class="l2">${esc([cor, reais(Math.round(ps[0].preco * 100))].filter(Boolean).join(' · '))}</div><div class="tams">` +
+    ps.map(p => { const na = v.itens.filter(i => i.id === p.id).reduce((a, i) => a + i.q, 0), tam = (p.descricao.match(/Tamanho\s*:\s*([^;]+)/i) || [, 'Único'])[1].trim();
+      return `<button type="button" data-id="${p.id}" class="${na ? 'on' : ''}"${p.saldo != null && p.saldo <= na ? ' disabled' : ''}>${esc(tam)}<small>${na ? na + ' na venda' : p.saldo == null ? 'sem saldo' : p.saldo > 0 ? 'tem ' + p.saldo : 'acabou'}</small></button>`; }).join('') + '</div></div>'; }).join('');
+}
+async function buscarSem() {
+  const vez = ++vezSem; $('iSem').blur(); achadas = []; desenharSem(); $('sAchou').innerHTML = '<div class="vazio">Buscando no Bling…</div>';
+  const recado = t => { $('sAchou').innerHTML = `<div class="msg erro">${esc(t)}</div>`; };
+  try {
+    const j = await api('achar', { busca: $('iSem').value }, [0, 1500]); if (vez !== vezSem) return;
+    if (!j.ok) return recado(j.ocupado ? 'O Bling está ocupado. Toque em buscar de novo.' : j.erro);
+    achadas = j.pecas; if (!achadas.length) return recado('Não achei nenhuma peça assim. Tente só a OF, ou só o nome do modelo.');
+    desenharSem(); if (j.mais) $('sAchou').insertAdjacentHTML('beforeend', '<p class="vazio">Tem mais peças além destas. Escreva a OF ou o tamanho para achar a certa.</p>');
+  } catch (e) { if (vez === vezSem) recado(falhou(e)); }
+}
+$('btSem').addEventListener('click', () => { achadas = []; $('iSem').value = ''; desenharSem(); $('sAchou').innerHTML = '<div class="vazio">Escreva o nome ou a OF e toque em buscar.<br>Depois toque no tamanho.</div>'; $('sem').showModal(); $('iSem').focus(); });
+$('btFechaSem').addEventListener('click', () => $('sem').close());
+$('sem').addEventListener('close', () => { vezSem++; ultima = 0; desenharPecas(); focaScan(); });
+$('fSem').addEventListener('submit', e => { e.preventDefault(); buscarSem(); });
+$('sAchou').addEventListener('click', e => {
+  const b = e.target.closest('button'), p = b && achadas.find(x => String(x.id) === b.dataset.id); if (!p) return;
+  juntar(p); v.itens.find(i => i.id === p.id && !i.brinde).semBipe = true; v.levou = false; salvar(); som('ok'); desenharPecas(); desenharSem();
+});
+function focaScan() { setTimeout(() => { if (!$('alerta').classList.contains('on') && !$('dlg').open && !$('sem').open && temBipe() && document.activeElement?.tagName !== 'INPUT') $('iScan').focus({ preventScroll: true }); }, 60); }
 $('fScan').addEventListener('submit', e => { e.preventDefault(); const t = $('iScan').value; $('iScan').value = ''; bipar(t); });
 $('iScan').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); const t = $('iScan').value; $('iScan').value = ''; bipar(t); } });
 $('btTeclado').addEventListener('click', () => { const i = $('iScan'); i.inputMode = i.inputMode === 'none' ? 'text' : 'none'; i.blur(); setTimeout(() => i.focus(), 30); });
@@ -727,7 +774,7 @@ function preencherCliente() {
   for (const [id, k] of Object.entries(CAMPOS)) $(id).value = v.cliente[k] || '';
   $('cFrete').value = v.freteCobrado || ''; $('cLevou').checked = v.levou; $('cNaLoja').checked = !!v.naLoja;
   for (const b of $('entrega').children) { b.classList.toggle('on', b.dataset.e === v.entrega); b.setAttribute('aria-pressed', b.dataset.e === v.entrega); }
-  $('lLevou').hidden = $('lNaLoja').hidden = v.entrega !== 'retirada';
+  $('lNaLoja').hidden = v.entrega !== 'retirada'; $('lLevou').hidden = v.entrega !== 'retirada' || semBipe();   // sem bipar, precisa passar pela separação
   mostrarFrete(); cotar();
   $('dEnd').hidden = !v.entrega || v.entrega === 'retirada';
   mostrarMoto();
@@ -902,6 +949,7 @@ $('btMaisPg').addEventListener('click', () => { if (v.pagamentos.every(p => p.va
 
 function faltaFechar() {
   const p = faltaCliente(); if (p) return p;
+  if (soRapida()) return 'Peça escolhida sem bipar só vale na venda rápida. Volte em Peças e toque em Cobrar com Pix ou link.';
   if (!(total() > 0)) return 'Falta o valor das peças.';
   if (total() > somaCheia()) return 'O valor está maior que a soma das peças. Volte em Peças e corrija o preço.';
   if (v.rapida) return faltaRapida();
@@ -918,7 +966,7 @@ function corpoVenda() {
   const c = v.cliente;
   return { chave: v.chave, rapida: !!v.rapida, entrega: v.entrega, moto: v.entrega === 'uber' ? { quando: (v.moto || {}).quando || '', recebe: (v.moto || {}).recebe || '', tel: (v.moto || {}).tel || '', ref: (v.moto || {}).ref || '' } : undefined, levou: v.levou, naLoja: !!v.naLoja, frete: frete() / 100, custoFrete: cent(v.frete) / 100, obs: v.obs || '', total: total() / 100,
     cliente: { nome: c.nome, doc: c.doc, celular: c.celular, email: c.email, endereco: v.entrega === 'retirada' ? {} : { cep: c.cep, endereco: c.endereco, numero: c.numero, complemento: c.complemento, bairro: c.bairro, municipio: c.municipio, uf: c.uf } },
-    itens: v.itens.map(i => ({ id: i.id, codigo: i.codigo, descricao: i.descricao, quantidade: i.q, valor: i.valor / 100 })),
+    itens: v.itens.map(i => ({ id: i.id, codigo: i.codigo, descricao: i.descricao, quantidade: i.q, valor: i.valor / 100, ...(i.semBipe && { semBipe: true }) })),
     pagamentos: v.pagamentos.map((p, n) => ({ forma: p.forma, valor: valorPg(n) / 100 })) };
 }
 // venda que falhou e depois mudou (cliente, peças ou valor) é outra venda: ganha identificação nova
