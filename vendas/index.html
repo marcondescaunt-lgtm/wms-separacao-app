@@ -18,7 +18,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 h1,h2,h3,.num{font-family:"Inter Tight",Inter,system-ui,sans-serif}
 button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:0 18px;font-weight:600}
 button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
-input,textarea{font:inherit;font-size:18px;width:100%;min-height:52px;border:2px solid var(--linha);border-radius:14px;padding:0 14px;background:#fff;color:var(--ink)}
+input,textarea,select{font:inherit;font-size:18px;width:100%;min-height:52px;border:2px solid var(--linha);border-radius:14px;padding:0 14px;background:#fff;color:var(--ink)}
 label{display:block;font-weight:600;margin:14px 0 6px}
 header{background:var(--verde);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
 header h1{font-size:22px;margin:0;flex:1;line-height:1.1}
@@ -262,11 +262,20 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
     </div>
     <div class="bloco">
       <h2>Entrega</h2>
-      <div class="esc" id="entrega"><button data-e="sedex">SEDEX</button><button data-e="jet">J&amp;T</button><button data-e="uber">Uber</button><button data-e="retirada">Retirada</button></div>
+      <div class="esc" id="entrega"><button data-e="sedex">SEDEX</button><button data-e="jet">J&amp;T</button><button data-e="uber">Moto</button><button data-e="retirada">Retirada</button></div>
       <label class="chk" id="lLevou" hidden style="border:0"><input type="checkbox" id="cLevou"> <span>O cliente já levou as peças (o pedido vai direto para Atendido)</span></label>
       <label class="chk loja" id="lNaLoja" hidden><input type="checkbox" id="cNaLoja"> <span><b>Cliente está na loja esperando</b><br>O pedido vai para o topo da separação, com aviso no celular e na TV.</span></label>
       <div id="dFrete"><label for="cFrete" id="lFrete"></label><input id="cFrete" inputmode="decimal" autocomplete="off" placeholder="0,00"></div>
       <div id="fTxt" aria-live="polite"></div>
+      <div id="dMoto" hidden>
+        <label for="mQuando">Quando entregar</label><select id="mQuando"></select>
+        <div class="dupla">
+          <div><label for="mRecebe">Quem recebe</label><input id="mRecebe" autocomplete="off" autocapitalize="words" maxlength="60" placeholder="O próprio cliente"></div>
+          <div><label for="mTel">Telefone de quem recebe</label><input id="mTel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="O do cliente"></div>
+        </div>
+        <label for="mRef">Ponto de referência</label><input id="mRef" autocomplete="off" maxlength="100">
+        <div class="msg info">Confirme com o cliente que alguém vai estar no endereço. Quando o pedido for criado, a expedição recebe o aviso sozinha e chama a moto.</div>
+      </div>
       <div id="dEnd">
         <div class="dupla cep">
           <div><label for="eCep">CEP</label><input id="eCep" inputmode="numeric" autocomplete="off" maxlength="9"></div>
@@ -526,7 +535,7 @@ $('btSair').addEventListener('click', async () => {
 const somaVenda = () => v.itens.reduce((a, i) => a + (i.brinde ? 0 : i.valor * i.q), 0);       // o que o cliente paga pelas peças
 const somaCheia = () => v.itens.reduce((a, i) => a + i.valor * i.q, 0);                          // com os brindes, para o desconto do pedido
 const total = () => v.total == null ? somaVenda() : v.total;   // só as peças
-// SEDEX: contrato dos Correios. J&T e frete grátis: o mesmo do site. Uber: a vendedora digita.
+// SEDEX: contrato dos Correios. J&T e frete grátis: o mesmo do site. Moto: a vendedora digita.
 const prazo = n => n + (n > 1 ? ' dias úteis' : ' dia útil');
 const daPlataforma = () => v.entrega === 'sedex' || v.entrega === 'jet';
 const sigFrete = () => [dig(v.cliente.cep), String(v.cliente.uf || '').trim().toUpperCase(), total(), v.itens.reduce((a, i) => a + i.q, 0)].join('|');
@@ -547,7 +556,7 @@ const cobrado = () => v.rapida ? quitado() : aCobrar();
 const passa = () => aCobrar() - quitado();   // positivo: as peças valem mais do que foi pago
 function faltaRapida() {
   const d = passa();
-  if (v.entrega === 'retirada' && frete()) return `O cliente pagou ${reais(frete())} de frete. Escolha SEDEX, J&T ou Uber.`;
+  if (v.entrega === 'retirada' && frete()) return `O cliente pagou ${reais(frete())} de frete. Escolha SEDEX, J&T ou Moto.`;
   if (d < 0) return `Ainda faltam ${reais(-d)} em peças para bater com o que o cliente pagou.`;
   if (d > FOLGA) return `As peças passam ${reais(d)} do que o cliente pagou. Só libero com até ${reais(FOLGA)} de diferença.`;
   return '';
@@ -701,13 +710,38 @@ function preencherCliente() {
   $('lLevou').hidden = $('lNaLoja').hidden = v.entrega !== 'retirada';
   mostrarFrete(); cotar();
   $('dEnd').hidden = !v.entrega || v.entrega === 'retirada';
+  mostrarMoto();
 }
+// ---------- entrega por moto (30/12, Marcondes) ----------
+// Mesmas regras do Lucas: segunda a sexta, das 8h às 17h; janelas de 2 horas. O prazo oficial é recalculado no n8n (nó "Moto da venda") quando o pedido nasce.
+const MOTO_FECHADO = ['2027-01-01'], MOTO_JANELAS = [[9, 11], [11, 13], [13, 15], [15, 17]];
+const MOTO_DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+function opcoesMoto() {
+  const n = new Date(Date.now() - 3 * 3600e3), hm = n.getUTCHours() + n.getUTCMinutes() / 60, iso = x => x.toISOString().slice(0, 10);
+  const util = x => x.getUTCDay() >= 1 && x.getUTCDay() <= 5 && !MOTO_FECHADO.includes(iso(x)), fmt = x => MOTO_DIAS[x.getUTCDay()] + ', ' + iso(x).slice(8) + '/' + iso(x).slice(5, 7);
+  const out = [], dias = [];
+  for (let d = n, k = 0; dias.length < 4 && k < 14; k++, d = new Date(d.getTime() + 864e5)) if (util(d) && (k || hm < 16)) dias.push(d);
+  if (util(n) && hm >= 8 && hm < 17) out.push(['', 'Agora: chega em 2 a 3 horas']);
+  else { const d = util(n) && hm < 8 ? n : dias.find(x => iso(x) > iso(n)); out.push(['', d ? 'O quanto antes: ' + fmt(d) : 'O quanto antes']); }
+  for (const d of dias) for (const [a, b] of MOTO_JANELAS) if (iso(d) !== iso(n) || hm <= a + 1) out.push([iso(d) + '|' + a, `${iso(d) === iso(n) ? 'Hoje' : fmt(d)}, das ${a}h às ${b}h`]);
+  return out;
+}
+function mostrarMoto() {
+  $('dMoto').hidden = v.entrega !== 'uber';
+  if (v.entrega !== 'uber') return;
+  v.moto = v.moto || {};
+  const op = opcoesMoto();
+  if (!op.some(o => o[0] === (v.moto.quando || ''))) v.moto.quando = '';   // o horário escolhido já passou
+  $('mQuando').innerHTML = op.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');
+  $('mQuando').value = v.moto.quando || ''; $('mRecebe').value = v.moto.recebe || ''; $('mTel').value = v.moto.tel || ''; $('mRef').value = v.moto.ref || '';
+}
+for (const [id, k] of [['mQuando', 'quando'], ['mRecebe', 'recebe'], ['mTel', 'tel'], ['mRef', 'ref']]) $(id).addEventListener('input', () => { v.moto = v.moto || {}; v.moto[k] = $(id).value; salvar(); });
 let vezFrete = 0, esperaFrete;
 function mostrarFrete() {
   if (v.rapida) { $('dFrete').hidden = true; $('fTxt').innerHTML = `<div class="msg info">Frete já cobrado: ${esc(reais(frete()))}.</div>`; return; }
   const c = cotado(), preco = k => c[k] == null ? 'não disponível' : c[k] ? reais(Math.round(c[k] * 100)) : 'grátis';
   $('dFrete').hidden = !digitaFrete();
-  $('lFrete').textContent = v.entrega === 'uber' ? 'Valor do Uber que o cliente paga (soma na cobrança; 0 se não for cobrar)' : 'Não consegui puxar o frete. Digite o valor:';
+  $('lFrete').textContent = v.entrega === 'uber' ? 'Valor da moto que o cliente paga (soma na cobrança; 0 se não for cobrar)' : 'Não consegui puxar o frete. Digite o valor:';
   $('fTxt').innerHTML = !daPlataforma() ? '' : `<div class="msg info">${esc(c ? `Frete: SEDEX ${preco('sedex')}${c.prazoSedex && c.sedex != null ? ` (${prazo(c.prazoSedex)})` : ''}, J&T ${preco('jet')}.` : dig(v.cliente.cep).length === 8 ? 'Buscando o valor do frete…' : 'Preencha o CEP para puxar o frete.')}</div>`;
 }
 // espera ela parar de digitar; a resposta de um CEP ou total antigo é descartada
@@ -796,7 +830,7 @@ function faltaCliente() {
   const c = v.cliente, t = k => String(c[k] || '').trim();
   if (t('nome').length < 3) return 'Falta o nome do cliente.';
   if (!docValido(dig(c.doc))) return 'Confira o CPF ou CNPJ do cliente.';
-  if (!v.entrega) return 'Escolha SEDEX, J&T, Uber ou Retirada.';
+  if (!v.entrega) return 'Escolha SEDEX, J&T, Moto ou Retirada.';
   if (daPlataforma()) {
     const f = [];
     if (dig(c.cep).length !== 8) f.push('CEP');
@@ -805,12 +839,18 @@ function faltaCliente() {
     if (t('uf').length !== 2) f.push('UF');
     if (f.length) return `Para ${v.entrega === 'jet' ? 'a J&T' : 'o SEDEX'}, confira: ` + f.join(', ') + '.';
   }
+  // cobrança já feita não trava: a expedição recebe o aviso dizendo o que faltou
+  if (v.entrega === 'uber' && !v.cobrando) {
+    const f = [['endereco', 'rua'], ['numero', 'número (use S/N se não tiver)'], ['bairro', 'bairro'], ['municipio', 'cidade']].filter(([k]) => !t(k)).map(x => x[1]);
+    if (dig((v.moto || {}).tel).length < 10 && dig(c.celular).length < 10) f.push('telefone de quem recebe');
+    if (f.length) return 'Para a moto, falta: ' + f.join(', ') + '.';
+  }
   return '';
 }
 
 // ---------- 3. fechar ----------
 function desenharFechar() {
-  $('resumo').innerHTML = `<div class="card" style="margin:0"><b>${esc(v.cliente.nome || 'Cliente não informado')}</b><div class="l2">${esc({ sedex: 'SEDEX', jet: 'J&T', uber: 'Uber', retirada: v.levou ? 'Retirada, já levou' : v.naLoja ? 'Retirada, cliente na loja esperando' : 'Retirada' }[v.entrega] || 'Entrega não escolhida')}</div>` +
+  $('resumo').innerHTML = `<div class="card" style="margin:0"><b>${esc(v.cliente.nome || 'Cliente não informado')}</b><div class="l2">${esc({ sedex: 'SEDEX', jet: 'J&T', uber: 'Moto, ' + ((opcoesMoto().find(o => o[0] === ((v.moto || {}).quando || '')) || ['', 'o quanto antes'])[1]).toLowerCase(), retirada: v.levou ? 'Retirada, já levou' : v.naLoja ? 'Retirada, cliente na loja esperando' : 'Retirada' }[v.entrega] || 'Entrega não escolhida')}</div>` +
     v.itens.map(i => `<div class="soma"><span>${i.q}x ${esc(i.descricao)}</span><span style="white-space:nowrap">${i.brinde ? 'Brinde' : reais(i.valor * i.q)}</span></div>`).join('') + '</div>';
   $('iTotal').value = campo(total()); $('iObs').value = v.obs || '';
   desenharDesc(); desenharPgs(); cotar();
@@ -847,7 +887,7 @@ function faltaFechar() {
   if (v.rapida) return faltaRapida();
   if (!v.cobrando && semFrete()) { cotar(); return 'Buscando o valor do frete. Espere um instante.'; }
   if (!v.cobrando && daPlataforma() && digitaFrete() && !String(v.freteCobrado || '').trim()) return 'Não consegui puxar o frete. Volte em Cliente e digite o valor, ou 0 se não for cobrar.';
-  if (!v.cobrando && v.entrega === 'uber' && !String(v.freteCobrado || '').trim()) return 'Falta o valor do Uber. Volte em Cliente e digite quanto o cliente vai pagar, ou 0 se não for cobrar.';
+  if (!v.cobrando && v.entrega === 'uber' && !String(v.freteCobrado || '').trim()) return 'Falta o valor da moto. Volte em Cliente e digite quanto o cliente vai pagar, ou 0 se não for cobrar.';
   if (v.pagamentos.some(p => !p.forma)) return 'Escolha a forma de pagamento.';
   const s = v.pagamentos.reduce((a, _, n) => a + valorPg(n), 0);
   if (v.pagamentos.some((_, n) => !(valorPg(n) > 0)) || s !== aCobrar()) return `Os pagamentos somam ${reais(s)} e a venda é ${reais(aCobrar())}.`;
@@ -856,7 +896,7 @@ function faltaFechar() {
 // o que vai para o servidor, igual para cobrar e para criar o pedido
 function corpoVenda() {
   const c = v.cliente;
-  return { chave: v.chave, rapida: !!v.rapida, entrega: v.entrega, levou: v.levou, naLoja: !!v.naLoja, frete: frete() / 100, custoFrete: cent(v.frete) / 100, obs: v.obs || '', total: total() / 100,
+  return { chave: v.chave, rapida: !!v.rapida, entrega: v.entrega, moto: v.entrega === 'uber' ? { quando: (v.moto || {}).quando || '', recebe: (v.moto || {}).recebe || '', tel: (v.moto || {}).tel || '', ref: (v.moto || {}).ref || '' } : undefined, levou: v.levou, naLoja: !!v.naLoja, frete: frete() / 100, custoFrete: cent(v.frete) / 100, obs: v.obs || '', total: total() / 100,
     cliente: { nome: c.nome, doc: c.doc, celular: c.celular, email: c.email, endereco: v.entrega === 'retirada' ? {} : { cep: c.cep, endereco: c.endereco, numero: c.numero, complemento: c.complemento, bairro: c.bairro, municipio: c.municipio, uf: c.uf } },
     itens: v.itens.map(i => ({ id: i.id, codigo: i.codigo, descricao: i.descricao, quantidade: i.q, valor: i.valor / 100 })),
     pagamentos: v.pagamentos.map((p, n) => ({ forma: p.forma, valor: valorPg(n) / 100 })) };
@@ -887,7 +927,7 @@ async function vender(forcar) {
 function pronto(j) {
   som('fim');
   $('pTit').textContent = j.teste ? 'Teste certo' : 'Pedido ' + (j.numero ? '#' + j.numero : 'criado');
-  $('pTxt').textContent = j.teste ? `A venda de ${reais(cobrado())} está completa. Nada foi criado no Bling.` : `${v.cobrando ? 'Pagamento aprovado. ' : ''}${reais(cobrado())} para ${v.cliente.nome}. ` + (v.levou ? 'Já está como Atendido.' : v.naLoja ? 'Vai para o topo da separação, com o aviso de cliente em loja.' : 'Está em Separar no Bling, pronto para a separação.');
+  $('pTxt').textContent = j.teste ? `A venda de ${reais(cobrado())} está completa. Nada foi criado no Bling.` : `${v.cobrando ? 'Pagamento aprovado. ' : ''}${reais(cobrado())} para ${v.cliente.nome}. ` + (v.levou ? 'Já está como Atendido.' : v.naLoja ? 'Vai para o topo da separação, com o aviso de cliente em loja.' : v.entrega === 'uber' ? 'Vai para o topo da separação. A expedição recebe o aviso com o endereço e o horário e chama a moto: você não precisa pedir.' : 'Está em Separar no Bling, pronto para a separação.');
   $('pAvisos').innerHTML = (j.avisos || []).map(a => `<div class="msg erro">${esc(a)} Avise o Marcondes.</div>`).join('');
   abertas = abertas.filter(c => c.chave !== v.chave);
   guardaBipadas(true);
