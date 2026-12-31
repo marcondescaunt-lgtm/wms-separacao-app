@@ -187,16 +187,17 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
   </section>
 
   <section class="tela" id="tRapida">
-    <h2 style="font-size:26px;margin:0 0 4px">Cobrar antes de bipar</h2>
-    <p style="color:var(--sub);margin:0 0 12px">O Pix ou o link sai agora. O pedido só é criado depois, quando as peças bipadas baterem com o que foi pago.</p>
+    <h2 style="font-size:26px;margin:0 0 4px" id="rTit">Cobrar antes de bipar</h2>
+    <p style="color:var(--sub);margin:0 0 12px" id="rExp">O Pix ou o link sai agora. O pedido só é criado depois, quando as peças bipadas baterem com o que foi pago.</p>
     <form id="fRapida">
-      <label for="rNome">Nome do cliente</label><input id="rNome" autocomplete="off" maxlength="120">
-      <label for="rCel">WhatsApp (opcional)</label><input id="rCel" inputmode="tel" autocomplete="off">
-      <label for="rDoc">CPF ou CNPJ (opcional agora)</label><input id="rDoc" inputmode="numeric" autocomplete="off">
       <label for="rPecas">Valor das peças</label><input id="rPecas" inputmode="decimal" autocomplete="off">
       <label for="rFrete">Frete (0 se não for cobrar)</label>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px"><input id="rFrete" inputmode="decimal" autocomplete="off"><button type="button" class="sec" id="rCotar">Cotar</button></div>
       <label for="rForma">Como o cliente paga</label><select id="rForma"></select>
+      <p style="color:var(--sub);margin:16px 0 0">O cliente pode ficar para depois. O nome ajuda a achar esta cobrança.</p>
+      <label for="rNome">Nome do cliente (opcional agora)</label><input id="rNome" autocomplete="off" maxlength="120">
+      <label for="rCel">WhatsApp (opcional)</label><input id="rCel" inputmode="tel" autocomplete="off">
+      <label for="rDoc">CPF ou CNPJ (opcional agora)</label><input id="rDoc" inputmode="numeric" autocomplete="off">
       <div class="soma" style="font-weight:800;margin-top:14px"><span>Total a cobrar</span><span id="rTotal"></span></div>
       <div id="mRapida"></div>
       <button class="prim" id="btGeraRapida" style="margin-top:12px">Gerar cobrança</button>
@@ -291,6 +292,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
       </div>
     </div>
     <div id="mCliente"></div>
+    <button type="button" class="sec" id="btJa" style="width:100%;margin-top:14px">Cobrar agora e cadastrar depois</button>
   </section>
 
   <section class="tela" id="tFechar">
@@ -554,6 +556,7 @@ const FOLGA = 500;   // o mesmo limite do Pix a menos; quem decide é o servidor
 const quitado = () => v.pagamentos.reduce((a, p) => a + (p.valor || 0), 0);
 const cobrado = () => v.rapida ? quitado() : aCobrar();
 const passa = () => aCobrar() - quitado();   // positivo: as peças valem mais do que foi pago
+const depoisDePago = () => v.itens.length && passa() >= 0 && passa() <= FOLGA ? 'tCliente' : 'tPecas';
 function faltaRapida() {
   const d = passa();
   if (v.entrega === 'retirada' && frete()) return `O cliente pagou ${reais(frete())} de frete. Escolha SEDEX, J&T ou Moto.`;
@@ -561,12 +564,13 @@ function faltaRapida() {
   if (d > FOLGA) return `As peças passam ${reais(d)} do que o cliente pagou. Só libero com até ${reais(FOLGA)} de diferença.`;
   return '';
 }
+const semNome = 'Cliente sem cadastro', dono = c => String(c?.nome || '').trim() || semNome;
 function faixaPago() {
   const on = !!v.rapida?.pago && PASSOS.some(t => $(t).classList.contains('on'));
   $('fxPago').hidden = !on; if (!on) return;
   const d = passa(), n = v.itens.length;
   $('fxPago').className = 'msg ' + (n && d > FOLGA ? 'erro' : 'info');
-  $('fxPago').textContent = `${v.cliente.nome} já pagou ${reais(quitado())}${frete() ? `, com ${reais(frete())} de frete` : ''}. ` +
+  $('fxPago').textContent = `${dono(v.cliente)} já pagou ${reais(quitado())}${frete() ? `, com ${reais(frete())} de frete` : ''}. ` +
     (!n ? 'Agora bipe as peças.' : d < 0 ? `Ainda faltam ${reais(-d)} em peças.` : d > FOLGA ? `As peças passam ${reais(d)} do que foi pago. Assim não libera.` : d ? `Peças certas. A diferença de ${reais(d)} vira desconto.` : 'As peças batem com o pagamento.');
 }
 // o que ela já bipou fica no celular enquanto atende outro cliente
@@ -578,20 +582,35 @@ function abrirRapida(x = {}) {
 const somaRapida = () => { $('rTotal').textContent = reais((cent($('rPecas').value) || 0) + (cent($('rFrete').value) || 0)); };
 let entregaR = '';   // entrega escolhida na cotação, para já vir marcada
 function limpaRapida() { for (const i of ['rNome', 'rCel', 'rDoc', 'rPecas', 'rFrete', 'qCep', 'qPecas', 'qValor']) $(i).value = ''; entregaR = ''; $('cotas').innerHTML = ''; msg('mRapida', ''); msg('mCotar', ''); }
-$('btRapida').addEventListener('click', () => { limpaRapida(); abrirRapida(); $('rNome').focus(); });
-$('rVolta').addEventListener('click', () => { if (!enviando) tela('tPecas'); });
+// com peças na tela, a cobrança já vem com o valor delas e com o que ela tiver preenchido do cliente
+function cobrarJa() {
+  const n = v.itens.length, i = v.itens.find(i => !(i.valor > 0));
+  if (i) { tela('tPecas'); return msg('mPecas', 'Falta o preço de ' + i.descricao + '.'); }
+  limpaRapida(); voltaRapida = $('tCliente').classList.contains('on') ? 'tCliente' : 'tPecas';
+  $('rTit').textContent = n ? 'Cobrar agora e cadastrar depois' : 'Cobrar antes de bipar';
+  $('rExp').textContent = n ? 'O Pix ou o link sai agora. Depois do pagamento você cadastra o cliente, e só então o pedido é criado.' : 'O Pix ou o link sai agora. O pedido só é criado depois, quando as peças bipadas baterem com o que foi pago.';
+  if (n) { $('rNome').value = v.cliente.nome || ''; $('rCel').value = v.cliente.celular || ''; $('rDoc').value = v.cliente.doc || ''; $('qCep').value = v.cliente.cep || ''; $('qPecas').value = v.itens.reduce((a, i) => a + i.q, 0); entregaR = v.entrega; }
+  const sabe = n && (v.entrega === 'retirada' || (v.entrega && !semFrete() && (!digitaFrete() || String(v.freteCobrado || '').trim())));
+  abrirRapida(n ? { pecas: total(), frete: sabe ? frete() : null } : {}); $(n ? 'rFrete' : 'rPecas').focus();
+}
+let voltaRapida = 'tPecas';
+$('btRapida').addEventListener('click', cobrarJa); $('btJa').addEventListener('click', cobrarJa);
+$('rVolta').addEventListener('click', () => { if (!enviando) tela(voltaRapida); });
 $('fRapida').addEventListener('input', somaRapida);
 $('fRapida').addEventListener('submit', async e => {
   e.preventDefault(); if (enviando) return;
   const nome = $('rNome').value.trim(), doc = dig($('rDoc').value), pecas = cent($('rPecas').value), fr = $('rFrete').value.trim(), forma = Number($('rForma').value);
-  const p = nome.length < 3 ? 'Falta o nome do cliente.' : doc && !docValido(doc) ? 'Confira o CPF ou CNPJ, ou deixe em branco por enquanto.' : !(pecas > 0) ? 'Falta o valor das peças.' : !fr ? 'Falta o frete. Digite 0 se não for cobrar.' : cent(fr) > 50000 ? 'O frete passou de R$ 500. Confira o valor.' : teste ? 'Em modo teste a cobrança rápida não gera Pix nem link.' : '';
+  const p = nome && nome.length < 3 ? 'Escreva o nome completo ou deixe em branco por enquanto.' : doc && !docValido(doc) ? 'Confira o CPF ou CNPJ, ou deixe em branco por enquanto.' : !(pecas > 0) ? 'Falta o valor das peças.' : !fr ? 'Falta o frete. Digite 0 se não for cobrar.' : cent(fr) > 50000 ? 'O frete passou de R$ 500. Confira o valor.' : entregaR === 'retirada' && cent(fr) ? 'Retirada não tem frete. Digite 0.' : teste ? 'Em modo teste a cobrança rápida não gera Pix nem link.' : '';
   msg('mRapida', p); if (p) return;
+  const antes = JSON.parse(JSON.stringify(v)), cep = entregaR ? dig($('qCep').value) : dig(v.cliente.cep);
   v.rapida = { pecas, frete: cent(fr), pago: false };
-  v.cliente = { nome, doc, celular: $('rCel').value.trim(), cep: entregaR ? dig($('qCep').value) : '' }; v.entrega = entregaR;
+  if (v.itens.length) v.total = pecas < somaVenda() ? pecas : null;   // cobrou menos que a soma: é o desconto que ela deu
+  if (cep !== dig(v.cliente.cep)) for (const k of ['endereco', 'numero', 'complemento', 'bairro', 'municipio', 'uf']) delete v.cliente[k];   // cotou outro CEP: o endereço antigo não vale
+  Object.assign(v.cliente, { nome, doc, celular: $('rCel').value.trim(), cep }); v.entrega = entregaR;
   v.pagamentos = [{ forma, valor: pecas + cent(fr) }];
   $('btGeraRapida').disabled = true;
   try { await cobrar(); } finally { $('btGeraRapida').disabled = false; }
-  if (!v.cobrando) { const { chave, tentou } = v; v = { ...vazia(), chave, tentou }; salvar(); }   // não saiu: a identificação fica, para repetir sem cobrar em dobro
+  if (!v.cobrando) { const { chave, tentou } = v; v = { ...antes, chave, tentou }; salvar(); }   // não saiu: a identificação fica, para repetir sem cobrar em dobro
 });
 $('btVerPago').addEventListener('click', () => { if (!enviando) abrirCobranca(); });
 $('btDepois').addEventListener('click', () => { if (!enviando) $('btOutro').click(); });
@@ -635,7 +654,7 @@ function desenharPecas() {
   for (const b of $('passos').children) if (b.dataset.t !== 'tPecas') b.disabled = !v.itens.length;
   $('btLimpar').hidden = !v.itens.length;
   $('btLimpar').textContent = v.rapida ? 'Tirar todas as peças' : 'Limpar e começar outra venda';
-  $('btRapida').hidden = !!v.itens.length || !!v.rapida; $('btVerPago').hidden = $('btDepois').hidden = !v.rapida;
+  $('btRapida').hidden = !!v.rapida; $('btRapida').textContent = v.itens.length ? 'Cobrar agora e cadastrar depois' : 'Cobrar antes de bipar'; $('btRapida').className = v.itens.length ? 'sec' : 'prim'; $('btRapida').style.width = '100%'; $('btVerPago').hidden = $('btDepois').hidden = !v.rapida;
   rodape();
 }
 $('btLimpar').addEventListener('click', async () => {
@@ -704,6 +723,7 @@ $('aOk').addEventListener('click', () => { $('alerta').className = ''; soltaAler
 // ---------- 2. cliente ----------
 const CAMPOS = { cNome: 'nome', cDoc: 'doc', cCel: 'celular', cEmail: 'email', eCep: 'cep', eRua: 'endereco', eNum: 'numero', eCompl: 'complemento', eBairro: 'bairro', eCid: 'municipio', eUf: 'uf' };
 function preencherCliente() {
+  $('btJa').hidden = !!v.rapida || !!v.cobrando;
   for (const [id, k] of Object.entries(CAMPOS)) $(id).value = v.cliente[k] || '';
   $('cFrete').value = v.freteCobrado || ''; $('cLevou').checked = v.levou; $('cNaLoja').checked = !!v.naLoja;
   for (const b of $('entrega').children) { b.classList.toggle('on', b.dataset.e === v.entrega); b.setAttribute('aria-pressed', b.dataset.e === v.entrega); }
@@ -947,7 +967,7 @@ async function cobrar() {
   try {
     for (const [n, p] of v.pagamentos.entries()) p.valor = valorPg(n);   // o valor cobrado não muda mais
     v.freteFixo = v.rapida ? v.rapida.frete : frete();
-    j = await api('cobrar', { ...corpoVenda(), ...(v.rapida && { total: v.rapida.pecas / 100, frete: v.rapida.frete / 100 }), estado: JSON.stringify({ ...v, cobrando: true }) });
+    j = await api('cobrar', { ...corpoVenda(), ...(v.rapida && { total: v.rapida.pecas / 100, frete: v.rapida.frete / 100, cliente: { ...v.cliente, nome: v.cliente.nome || 'Cliente Caunt' } }), estado: JSON.stringify({ ...v, cobrando: true }) });
     if (!j.ok) { som('erro'); msg(onde, j.erro); $(onde).scrollIntoView({ block: 'center' }); }
   } catch (err) { som('erro'); msg(onde, falhou(err) + ' Tocar de novo não cobra em dobro.'); $(onde).scrollIntoView({ block: 'center' }); }
   finally { enviando = false; rodape(); botoesPagar(); }
@@ -972,7 +992,7 @@ function receber(j) {
   desenharPagar();
   if (v.rapida) {
     const agora = pago && !v.rapida.pago; v.rapida.pago = pago; salvar(); botoesPagar();
-    if (agora) { som('fim'); msg('mPecas', ''); return tela('tPecas'); }   // pagou: hora de bipar
+    if (agora) { som('fim'); msg('mPecas', ''); return tela(depoisDePago()); }   // pagou: hora de bipar, ou de cadastrar se as peças já batem
     if (pago) return;
   }
   if (pago) vender(); else relogio = setTimeout(conferir, Date.now() - desde < 5 * 60e3 ? 5000 : 15000);
@@ -997,7 +1017,7 @@ const situacao = p => p.status === 'recusado' ? `Cartão não aprovado: ${p.deta
 const aberta = p => ['pendente', 'analise', 'recusado'].includes(p.status);
 function desenharPagar() {
   $('gTit').textContent = pago ? 'Pagamento aprovado' : !partes.length ? 'Conferindo o pagamento…' : partes.some(p => p.status === 'recusado') ? 'Pagamento recusado' : partes.some(aberta) ? 'Esperando o pagamento' : 'Pagamento não feito';
-  $('gSub').textContent = `${v.cliente.nome} · ${reais(cobrado())}. ` + (pago ? '' : v.rapida ? 'Quando o pagamento for aprovado, você bipa as peças.' : 'O pedido só é criado quando o pagamento for aprovado.');
+  $('gSub').textContent = `${dono(v.cliente)} · ${reais(cobrado())}. ` + (pago ? '' : v.rapida ? v.itens.length ? 'Quando o pagamento for aprovado, você cadastra o cliente.' : 'Quando o pagamento for aprovado, você bipa as peças.' : 'O pedido só é criado quando o pagamento for aprovado.');
   const html = partes.map(p => `<div class="cob ${esc(p.status)}" data-p="${p.parte}"><h3>${p.tipo === 'pix' ? 'Pix' : 'Link de cartão'}</h3><div class="vl">${reais(Math.round(p.valor * 100))}</div>` +
     (aberta(p) ? (p.tipo === 'pix' && /^[A-Za-z0-9+/=]+$/.test(p.qr) ? `<img alt="QR Code do Pix" src="data:image/png;base64,${p.qr}">` : '') +
       `<div class="cod">${esc(p.codigo || p.link)}</div><div class="bts"><button class="prim" data-a="copiar">${p.tipo === 'pix' ? 'Copiar Pix' : 'Copiar link'}</button><button class="sec" data-a="zap">WhatsApp</button></div>` : '') +
@@ -1007,7 +1027,7 @@ function desenharPagar() {
 }
 function botoesPagar() {
   $('btGerar').hidden = pago || !partes.some(p => ['vencida', 'cancelada', 'devolvida'].includes(p.status));
-  $('btCriar').hidden = !pago; $('btCriar').textContent = v.rapida ? 'Bipar as peças' : 'Criar pedido no Bling';
+  $('btCriar').hidden = !pago; $('btCriar').textContent = v.rapida ? depoisDePago() === 'tCliente' ? 'Cadastrar o cliente' : 'Bipar as peças' : 'Criar pedido no Bling';
   $('btFrete').hidden = pago || !!v.rapida || !partes.length || !(v.entrega === 'uber' || digitaFrete()) || partes.some(p => p.status === 'aprovado');
   $('btFora').hidden = pago || !partes.some(p => p.tipo === 'pix' && ['pendente', 'vencida'].includes(p.status));
   $('btCancelar').hidden = $('btOutro').hidden = false;
@@ -1026,7 +1046,7 @@ $('cobs').addEventListener('click', async e => {
   open(`https://wa.me/${fone}?text=${encodeURIComponent(p.tipo === 'pix' ? t : `Link de pagamento Caunt Jeans, ${reais(Math.round(p.valor * 100))}: ${t}`)}`, '_blank', 'noopener');
 });
 $('btGerar').addEventListener('click', cobrar);
-$('btCriar').addEventListener('click', () => v.rapida ? tela('tPecas') : vender());
+$('btCriar').addEventListener('click', () => v.rapida ? tela(depoisDePago()) : vender());
 const quando = d => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 // Pix mandado direto na chave: acha no Mercado Pago, mostra quanto faltou e a vendedora aceita
 $('btFora').addEventListener('click', async () => {
@@ -1099,13 +1119,14 @@ async function vigiar(agora) {
   } catch (e) {}
   if (sessao && abertas.length) relogioAbertas = setTimeout(() => vigiar(true), 20000);
 }
+const nomeValor = c => nomeDe(c) + (nomeDe(c) === semNome ? ` (${reais(Math.round(c.valor * 100))})` : '');   // sem nome, o valor diz qual é
 const outras = () => abertas.filter(c => c.chave !== v.chave);
-const nomeDe = c => { try { return JSON.parse(c.venda).cliente.nome; } catch (e) { return 'Cliente'; } };
+const nomeDe = c => { try { return dono(JSON.parse(c.venda).cliente); } catch (e) { return 'Cliente'; } };
 function desenharAviso() {
   const o = outras(), p = o.filter(c => c.pago), ruim = o.filter(c => ['recusado', 'vencida', 'devolvida'].includes(c.status));
   $('aviso').hidden = !sessao || !o.length || $('tAbertas').classList.contains('on') || $('tEntrar').classList.contains('on');
-  $('aviso').innerHTML = p.length ? `<button class="pago">Pagamento aprovado: ${esc(p.map(nomeDe).join(', '))}. Toque para continuar.</button>`
-    : ruim.length ? `<button class="perigo">Pagamento não aprovado: ${esc(ruim.map(nomeDe).join(', '))}. Toque para ver.</button>`
+  $('aviso').innerHTML = p.length ? `<button class="pago">Pagamento aprovado: ${esc(p.map(nomeValor).join(', '))}. Toque para continuar.</button>`
+    : ruim.length ? `<button class="perigo">Pagamento não aprovado: ${esc(ruim.map(nomeValor).join(', '))}. Toque para ver.</button>`
     : `<button class="sec">${o.length} ${o.length > 1 ? 'cobranças esperando' : 'cobrança esperando'} pagamento</button>`;
 }
 $('aviso').addEventListener('click', () => { if (enviando) return; const o = outras(); if (o.length === 1) return retomar(o[0]); desenharAbertas(); tela('tAbertas'); });
